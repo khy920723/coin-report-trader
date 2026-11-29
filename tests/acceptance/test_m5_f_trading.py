@@ -485,9 +485,9 @@ class _ProbeVault(FakeVault):
         return super().get(name)
 
 
-def restart(rig: LiveRig) -> tuple[LiveRig, _ProbeVault]:
+def restart(rig: LiveRig, request: pytest.FixtureRequest) -> tuple[LiveRig, _ProbeVault]:
     """앱을 끄고 켠다: 같은 DB, 가짜 업비트, 시계로 새 자료 스레드를 띄운다(보관소는 읽는 때를 적는
-    것으로 바꾼다)."""
+    것으로 바꾼다). 새 스레드는 시험이 끝나면 멈춘다(남으면 다른 시험의 스레드 셈을 흐린다)."""
     rig.worker.stop()
     rig.worker.join(SAFETY)
     rig.sink.items.clear()
@@ -507,13 +507,14 @@ def restart(rig: LiveRig) -> tuple[LiveRig, _ProbeVault]:
     again = LiveRig(
         worker, rig.sink, rig.clock, rig.quote, rig.runner, rig.db, upbit=rig.upbit, vault=vault
     )
+    request.addfinalizer(lambda: (worker.stop(), worker.join(SAFETY)))
     again.start()
     return again, vault
 
 
 @pytest.mark.scenario("F14")
 def test_f14_a_restart_reads_the_key_reconciles_and_keeps_the_direct_order(
-    build: Callable[..., LiveRig],
+    build: Callable[..., LiveRig], request: pytest.FixtureRequest
 ) -> None:
     rig = running(build, coins=(AAA, BBB), live=TWO_COINS, holdings={"AAA": (D(5), D(900))})
     plan(rig, AAA, direction="오를 것", buy_price="990")
@@ -524,7 +525,7 @@ def test_f14_a_restart_reads_the_key_reconciles_and_keeps_the_direct_order(
     rig.upbit.add_direct_order(AAA, "ask", D(1100), D(2))  # 직접 건 주문 하나
     before = len(rig.upbit.requests)
 
-    again, vault = restart(rig)  # 앱을 끄고 켠다
+    again, vault = restart(rig, request)  # 앱을 끄고 켠다
 
     calls = again.upbit.requests[before:]
     names = [(r.method, r.path) for r in calls]
@@ -557,7 +558,7 @@ def test_f14_a_restart_reads_the_key_reconciles_and_keeps_the_direct_order(
 @pytest.mark.scenario("F14")
 @pytest.mark.parametrize("reconcile_fails", [True, False], ids=["reconcile-fails", "control"])
 def test_f14_no_round_runs_before_the_reconcile_is_done(
-    build: Callable[..., LiveRig], reconcile_fails: bool
+    build: Callable[..., LiveRig], reconcile_fails: bool, request: pytest.FixtureRequest
 ) -> None:
     """대조가 계속 실패하면 회차의 때가 지나도 회차가 없다. 같은 틀에서 대조가 되면 회차가
     돈다(`control`: 이 틀에서 회차가 막히는 까닭이 다른 데 있지 않다는 것)."""
@@ -574,7 +575,7 @@ def test_f14_no_round_runs_before_the_reconcile_is_done(
         rig.upbit.script(*[Reply(500)] * 40, method="GET", path=ORDER)
     plan(rig, AAA, previous=True, direction="오를 것", buy_price="990")
     before = len(rig.upbit.requests)
-    again, _ = restart(rig)
+    again, _ = restart(rig, request)
     due = again.status().next_round_utc
     assert due is not None
     assert again.clock.now() < due
