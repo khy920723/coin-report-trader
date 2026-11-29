@@ -384,11 +384,11 @@ def test_f23_scr_06_9_shows_the_budget_each_coin_the_krw_and_the_holdings(
     (shown,) = probe.shown
     assert shown.lines == (
         "실거래 예산 100,000원",
-        "KRW-AAA: 60% · 60,000원",
-        "KRW-BBB: 40% · 40,000원",
+        "AAA: 60% · 60,000원",
+        "BBB: 40% · 40,000원",
         "읽은 원화 잔고(주문 가능) 200,000원",
-        "KRW-AAA 보유: 보유 없음",
-        "KRW-BBB 보유: 10 · 평가 10,000원",
+        "AAA 보유: 보유 없음",
+        "BBB 보유: 10 · 평가 10,000원",
         "원화 잔고와 보유 평가의 합 210,000원",
     )
     assert shown.read_at == "12:00에 읽은 값"
