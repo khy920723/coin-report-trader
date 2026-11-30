@@ -12,6 +12,7 @@ from fakes.quote import FakeQuoteSource
 from fakes.vault import FakeVault
 from PySide6.QtCore import QTimer
 
+from coin_report_trader import __version__
 from coin_report_trader.app import application, run_gui
 from coin_report_trader.app.services import Services
 from coin_report_trader.config.paths import resolve_app_paths
@@ -45,6 +46,8 @@ def old_database(version: int) -> Path:
             for statement in statements:
                 conn.execute(statement)
         conn.execute("INSERT INTO settings VALUES ('coins', '[\"KRW-AAA\"]')")
+        # 같은 판을 다시 켠 것으로 둔다(새 판을 처음 켜면 `before-v…` 하나뿐이다. M4 명세 3.8.2)
+        conn.execute("INSERT INTO settings VALUES ('last_app_version', ?)", (__version__,))
         conn.execute(f"PRAGMA user_version={version}")
         conn.commit()
     finally:
@@ -71,7 +74,8 @@ def test_an_old_database_is_copied_into_backups_before_it_is_raised(env: Any) ->
     copy = open_database(copies[0])
     try:
         assert schema_version(copy) == 2
-        assert copy.execute("SELECT value FROM settings").fetchall() == [('["KRW-AAA"]',)]
+        coins = copy.execute("SELECT value FROM settings WHERE key = 'coins'")
+        assert coins.fetchall() == [('["KRW-AAA"]',)]
     finally:
         copy.close()
     conn = open_database(resolve_app_paths().database_file)

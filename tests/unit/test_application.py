@@ -366,8 +366,13 @@ def test_an_unreadable_settings_row_gives_a_failed_settings_view_and_no_requests
         rows = reopened.execute("SELECT code, category, stage, error_name, coin FROM alerts")
         assert rows.fetchall() == [("A-30", "other", "켜기", "DB 오류", None)]
         # 저장된 설정은 덮어쓰지 않는다.
-        assert reopened.execute("SELECT value FROM settings").fetchall() == [
+        assert reopened.execute("SELECT value FROM settings WHERE key = 'coins'").fetchall() == [
             ("이것은 JSON이 아니다",)
+        ]
+        # 새 판을 처음 켠 것이라 `last_app_version`이 더해진다(M4 명세 3.8.2)
+        assert reopened.execute("SELECT key FROM settings ORDER BY key").fetchall() == [
+            ("coins",),
+            ("last_app_version",),
         ]
     finally:
         reopened.close()
