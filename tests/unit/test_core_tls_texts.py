@@ -113,6 +113,10 @@ def test_stage_names_follow_the_spec() -> None:
         "거래소와 맞춰 보기",
         "DB 백업",
         "멈춤 저장",
+        "네트워크 확인",
+        "손절 점검",
+        "놓친 회차",
+        "예정 시각 저장",
     )
     assert len(set(texts.STAGES)) == len(texts.STAGES)
 
