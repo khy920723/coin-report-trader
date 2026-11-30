@@ -128,6 +128,15 @@ class RoundStage(StrEnum):
     RECORD = "기록"
 
 
+class StartupStep(StrEnum):
+    """켠 직후와 절전에서 돌아온 직후의 차례의 단계(M4 명세 3.4). 값이 곧 단계 이름의 글이다."""
+
+    NETWORK = "네트워크 확인"
+    RECONCILE = "거래소와 맞춰 보기"
+    STOP_CHECK = "손절 점검"
+    MISSED = "놓친 회차"
+
+
 class NoOrderReason(StrEnum):
     """주문하지 않은 까닭. 값이 곧 화면과 기록의 글이다(3.5.2, 3.8.2)."""
 
@@ -171,6 +180,12 @@ CANCEL_CONFIRM_SECONDS: Final = 10
 UNCONFIRMED_CLOSE_SECONDS: Final = 600
 DAILY_CANCEL_LIMIT: Final = 48
 BACKUP_DAYS_RANGE: Final = (1, 365)
+STARTUP_RETRY_SECONDS: Final = 60
+"""켜는 차례의 단계가 실패하면 이만큼 뒤에 그 단계부터 다시 한다(M4 명세 3.4)."""
+STARTUP_ALERT_AFTER: Final = 5
+"""같은 단계가 이만큼 잇달아 실패하면 A-21이다(M4 명세 3.4)."""
+STANDBY_GAP_SECONDS: Final = 180
+"""깰 때 `Clock.suspended_seconds()`가 이만큼 넘게 늘면 절전에서 돌아온 것이다(M4 명세 3.6)."""
 
 
 @dataclass(frozen=True)

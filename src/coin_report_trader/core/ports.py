@@ -1,6 +1,6 @@
 """바깥과 잇는 경계(Protocol). 가짜와 진짜가 같은 꼴을 쓴다."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -185,6 +185,28 @@ class AutostartStore(Protocol):
 
     def delete(self) -> None:
         """등록을 지운다. 없으면 그대로 성공이다."""
+        ...
+
+
+@runtime_checkable
+class TrayPort(Protocol):
+    """작업 표시줄의 알림 영역 아이콘(M4 명세 3.10.1). Qt 타입을 쓰지 않는다. 진짜는 `ui/tray.py`의
+    `TrayIcon`, 가짜는 `tests/fakes/tray.py`의 `FakeTray`다."""
+
+    def available(self) -> bool:
+        """아이콘을 둘 수 있는지."""
+        ...
+
+    def show_icon(self) -> None: ...
+
+    def set_tooltip(self, text: str) -> None: ...
+
+    def on_open(self, callback: Callable[[], None]) -> None:
+        """ "열기"(메뉴나 두 번 누름)의 때에 부를 것."""
+        ...
+
+    def on_quit(self, callback: Callable[[], None]) -> None:
+        """ "끝내기"의 때에 부를 것."""
         ...
 
 
