@@ -13,13 +13,14 @@ import json
 import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Final
 
 from coin_report_trader.core import (
     AI_PARTS,
     AI_SLOT_TITLES,
+    KST,
     ORDER_KIND_TITLES,
     ORDER_SIDE_TITLES,
     REPORT_LIST_LIMIT,
@@ -48,6 +49,7 @@ from coin_report_trader.core import (
     Verdict,
 )
 from coin_report_trader.core.texts import order_summary_text
+from coin_report_trader.storage.backups import DAY_START_HOUR
 from coin_report_trader.storage.database import transaction, translate_errors
 from coin_report_trader.storage.times import format_utc, parse_utc
 
@@ -308,6 +310,18 @@ def max_round_number(conn: sqlite3.Connection, mode: Mode) -> int:
             "SELECT max(number) FROM rounds WHERE mode = ?", (Mode(mode).value,)
         ).fetchone()
     return 0 if number is None else int(number)
+
+
+def count_rounds_on_day(conn: sqlite3.Connection, day: date) -> int:
+    """그날(한국 날짜 `day`의 09:00부터 다음 날 09:00 앞까지)에 `started_utc`가 든 `rounds`의 줄
+    수. 상태, 계기, 모드와 상관없이 센다(끊긴, 버린, 놓친 회차 포함. M4 명세 3.5의 하루 회차 수)."""
+    start = datetime.combine(day, time(DAY_START_HOUR), tzinfo=KST)
+    with translate_errors("회차 읽기"):
+        (count,) = conn.execute(
+            "SELECT count(*) FROM rounds WHERE started_utc >= ? AND started_utc < ?",
+            (format_utc(start), format_utc(start + timedelta(days=1))),
+        ).fetchone()
+    return int(count)
 
 
 def has_running_report(conn: sqlite3.Connection, round_id: int) -> bool:

@@ -1,4 +1,5 @@
-"""DB 백업과 스키마를 바꾸기 전의 사본(M3 명세 3.13, REQ-DATA-009, REQ-MAINT-006).
+"""DB 백업과 스키마를 바꾸기 전의 사본(M3 명세 3.13, REQ-DATA-009, REQ-MAINT-006), 새 판을
+처음 켤 때의 사본(M4 명세 3.8.2).
 
 자리는 자료 폴더 `root` 아래 `backups`다. 만드는 것은 모두 `sqlite3`의 `Connection.backup`이다(파일
 복사가 아니다. WAL의 내용도 든다). 실패는 `StorageError`이고, 부르는 쪽이 알림을 정한다(하루 백업은
@@ -103,3 +104,47 @@ def copy_before_upgrade(conn: sqlite3.Connection, folder: Path, now: datetime) -
     target = Path(folder) / schema_copy_name(now)
     _copy(conn, target)
     return target
+
+
+def version_copy_name(app_version: str, now: datetime) -> str:
+    """`before-v{판}-YYYYMMDD-HHMMSS.db`(한국 시각. M4 명세 3.8.2)."""
+    local = now.astimezone(KST)
+    return f"before-v{app_version}-{local.strftime('%Y%m%d-%H%M%S')}.db"
+
+
+def has_version_copy(folder: Path, app_version: str) -> bool:
+    """그 판의 `before-v{판}-….db`가 `folder`에 이미 있는지."""
+    pattern = re.compile(rf"before-v{re.escape(app_version)}-\d{{8}}-\d{{6}}\.db")
+    root = Path(folder)
+    try:
+        return root.is_dir() and any(pattern.fullmatch(item.name) for item in root.iterdir())
+    except OSError as exc:
+        raise StorageError(f"DB 백업을 살피지 못했습니다: {type(exc).__name__}") from exc
+
+
+def copy_before_start(
+    conn: sqlite3.Connection,
+    folder: Path,
+    now: datetime,
+    app_version: str,
+    last_version: str | None,
+) -> Path | None:
+    """켤 때 `migrate` 앞에 만드는 사본(M4 명세 3.8.2). 사본이 없으면 `None`이다.
+
+    - `user_version`이 0이면(새 DB) 만들지 않는다.
+    - `last_version`(마지막으로 켠 판)이 없거나 `app_version`과 다르면 "새 판을 처음 켬"이다.
+      `before-v{판}-….db` 하나만 만든다(스키마를 올려야 하면 올리기 전의 DB를 담고, 스키마 사본은
+      따로 만들지 않는다). 그 판의 사본이 `folder`에 이미 있으면 새로 만들지 않는다.
+    - 같은 판이면 지금처럼 스키마를 올리기 전의 사본만이다(`copy_before_upgrade`).
+    """
+    with translate_errors("DB 번호 읽기"):
+        version = schema_version(conn)
+    if version < 1:
+        return None
+    if last_version is None or last_version != app_version:
+        if has_version_copy(folder, app_version):
+            return None
+        target = Path(folder) / version_copy_name(app_version, now)
+        _copy(conn, target)
+        return target
+    return copy_before_upgrade(conn, folder, now)

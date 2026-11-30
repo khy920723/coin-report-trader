@@ -12,7 +12,8 @@
 마치면 `"3"`이고 `"3"`은 내려가지 않는다. 5단계(M5 명세 3.9): `trade_mode`(`paper`/`live`. 없으면
 `paper`), `upbit_key_created`(`YYYY-MM-DD`), `live_rounds_n`(10, 30, 100, 200. 없으면 30),
 실거래 설정 셋(`live_budget`, `live_coin_ratio:{마켓 코드}`, `live_daily_loss_limit`. 없으면 비어
-있음).
+있음). 4단계(M4 명세 3.10.2): `round_last_due_utc`(마지막 예정 시각. 시각 글), `last_app_version`
+(마지막으로 켠 판. `__version__`의 글).
 """
 
 import json
@@ -69,6 +70,8 @@ KEY_LIVE_ROUNDS_N: Final = "live_rounds_n"
 KEY_LIVE_BUDGET: Final = "live_budget"
 KEY_LIVE_COIN_RATIO_PREFIX: Final = "live_coin_ratio:"
 KEY_LIVE_DAILY_LOSS_LIMIT: Final = "live_daily_loss_limit"
+KEY_ROUND_LAST_DUE: Final = "round_last_due_utc"
+KEY_LAST_APP_VERSION: Final = "last_app_version"
 LIVE_ROUNDS_CHOICES: Final = (10, 30, 100, 200)
 LIVE_ROUNDS_DEFAULT: Final = 30
 YES: Final = "yes"
@@ -318,6 +321,36 @@ def write_live_rounds_n(conn: sqlite3.Connection, n: int) -> None:
         raise ValueError(f"N은 {LIVE_ROUNDS_CHOICES} 가운데 하나여야 합니다")
     with translate_errors("설정 저장"), transaction(conn):
         _put(conn, KEY_LIVE_ROUNDS_N, str(n))
+
+
+def read_round_last_due(conn: sqlite3.Connection) -> datetime | None:
+    """마지막 예정 시각(`round_last_due_utc`). 없으면 `None`, 글의 꼴이 맞지 않으면
+    `StorageError`다(M4 명세 3.5, 3.10.2)."""
+    with translate_errors("설정 읽기"):
+        text = _stored(conn, KEY_ROUND_LAST_DUE)
+    return None if text is None else parse_utc(text)
+
+
+def write_round_last_due(conn: sqlite3.Connection, moment: datetime) -> None:
+    """마지막 예정 시각을 시각 글로 쓴다(같은 키는 덮어쓴다). 매매 DB 쓰기다(M4 명세 3.5)."""
+    text = format_utc(moment)
+    with translate_errors("예정 시각 저장"), transaction(conn):
+        _put(conn, KEY_ROUND_LAST_DUE, text)
+
+
+def read_last_app_version(conn: sqlite3.Connection) -> str | None:
+    """마지막으로 켠 판(`last_app_version`). 없으면 `None`(M4 명세 3.8.2, 3.10.2). `settings`
+    표는 스키마 1부터 있으므로 `migrate` 전에도 읽는다(스키마 0의 DB에서는 부르지 않는다)."""
+    with translate_errors("설정 읽기"):
+        return _stored(conn, KEY_LAST_APP_VERSION)
+
+
+def write_last_app_version(conn: sqlite3.Connection, version: str) -> None:
+    """지금 판을 `last_app_version`으로 쓴다. 빈 글은 `ValueError`다."""
+    if not version:
+        raise ValueError("판의 글이 비어 있다")
+    with translate_errors("설정 저장"), transaction(conn):
+        _put(conn, KEY_LAST_APP_VERSION, version)
 
 
 def read_fetched_at(conn: sqlite3.Connection, market: str) -> datetime | None:

@@ -97,7 +97,7 @@ def test_a_copy_that_cannot_be_made_stops_before_raising_with_a_startup_a29(
     def broken(*args: Any, **kwargs: Any) -> None:
         raise StorageError("DB 백업에 실패했습니다: OSError")
 
-    monkeypatch.setattr(application, "copy_before_upgrade", broken)
+    monkeypatch.setattr(application, "copy_before_start", broken)
     with pytest.raises(StorageError, match="DB 백업"):
         run_gui([], services=services())
     conn = open_database(resolve_app_paths().database_file)

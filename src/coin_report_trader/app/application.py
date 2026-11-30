@@ -24,13 +24,14 @@ from coin_report_trader.config.paths import (
     resolve_app_paths,
 )
 from coin_report_trader.core import APP_ID, Clock, StorageError, UiContext
-from coin_report_trader.storage.backups import BACKUPS_FOLDER, copy_before_upgrade
+from coin_report_trader.storage.backups import BACKUPS_FOLDER, copy_before_start
 from coin_report_trader.storage.database import (
     SCHEMA_VERSION,
     migrate,
     open_database,
     schema_version,
 )
+from coin_report_trader.storage.settings import read_last_app_version, write_last_app_version
 
 if TYPE_CHECKING:
     from .single_instance import Started
@@ -44,7 +45,12 @@ JOIN_SECONDS = 2.0
 """끝낼 때 각 스레드가 닫히기를 기다리는 가장 긴 실제 시간(하던 일은 기다리지 않는다)."""
 
 
-def run_gui(argv: Sequence[str] | None = None, *, services: Services | None = None) -> int:
+def run_gui(
+    argv: Sequence[str] | None = None,
+    *,
+    services: Services | None = None,
+    app_version: str | None = None,
+) -> int:
     """자료 폴더를 만들고, 로그를 열고, DB를 열어 확인하고 올린 뒤 창을 띄운다.
 
     `services`는 바깥과 잇는 것(시세, 디스코드, 보관소, 시계)을 넣는 자리다. 없는 것은 진짜를
@@ -53,19 +59,22 @@ def run_gui(argv: Sequence[str] | None = None, *, services: Services | None = No
 
     `QApplication.instance()`가 있으면 그것을 쓰고 없을 때만 만든다. 이벤트 루프가 끝나면
     종료 코드를 돌려준다. 준비나 창 만들기에서 난 오류는 로그에 쓰고 다시 낸다.
+
+    `app_version`은 판 비교(M4 명세 3.8.2)에 쓰는 판의 글이다. 없으면 `__version__`이다(시험이
+    새 판을 처음 켜는 길을 보려고 넣는다. 명령줄 옵션과 환경 변수는 두지 않는다).
     """
     try:
-        return _run_gui(argv, services)
+        return _run_gui(argv, services, __version__ if app_version is None else app_version)
     finally:
         _release_qt_objects()  # `_run_gui`의 지역 변수(한 번 더 켜기의 창 참조 포함)가 이미 없다
 
 
-def _run_gui(argv: Sequence[str] | None, services: Services | None) -> int:
+def _run_gui(argv: Sequence[str] | None, services: Services | None, app_version: str) -> int:
     instance = _claim_instance(argv)
     if instance is not None and instance.later:
         return 0  # 먼저 켠 쪽에 알렸다. 로그, DB, 창을 만들지 않는다.
     try:
-        return _run(argv, services, instance)
+        return _run(argv, services, instance, app_version)
     finally:
         if instance is not None:
             instance.close()
@@ -97,7 +106,12 @@ def _ensure_application(argv: Sequence[str] | None) -> None:
         QApplication([program, *(argv or ())])
 
 
-def _run(argv: Sequence[str] | None, services: Services | None, instance: "Started | None") -> int:
+def _run(
+    argv: Sequence[str] | None,
+    services: Services | None,
+    instance: "Started | None",
+    app_version: str,
+) -> int:
     paths = resolve_app_paths()
     paths.ensure()
     handler = configure_logging(paths.log_file)
@@ -109,7 +123,7 @@ def _run(argv: Sequence[str] | None, services: Services | None, instance: "Start
             log.warning("%s", instance.note)  # 그대로 켠다(한 번 더 켜기만 막지 못한다)
         try:
             _check_database(paths)
-            _migrate_database(paths, clock)
+            _migrate_database(paths, clock, app_version)
         except Exception as exc:
             _record_startup_error(paths, clock, exc)
             raise
@@ -133,15 +147,24 @@ def _check_database(paths: AppPaths) -> None:
         )
 
 
-def _migrate_database(paths: AppPaths, clock: Clock) -> None:
-    """스키마를 이 프로그램이 아는 번호로 올린다(`open_database`는 열기만 한다).
+def _migrate_database(paths: AppPaths, clock: Clock, app_version: str) -> None:
+    """판 비교와 사본, 스키마 올리기, `last_app_version` 쓰기(M4 명세 3.8.2, M3 명세 3.13).
 
-    올려야 하고 번호가 1 이상인 DB는 올리기 전에 `backups`에 사본을 만든다(M3 명세 3.13). 사본을
-    만들지 못하면 올리지 않고 `StorageError`로 끝낸다(창을 띄우지 못한 오류, A-29 "켜기").
+    더 새 DB의 점검(`_check_database`) 뒤, `migrate` 앞에 사본을 만든다. 새 판을 처음 켜면
+    `before-v{판}-…db` 하나이고(스키마도 올려야 하면 올리기 전의 DB를 담는다), 같은 판이면 올려야
+    할 때만 `before-schema-…db`다. 사본을 만들지 못하면 올리지 않고 `StorageError`로 끝난다(창을
+    띄우지 못한 오류, A-29 "켜기"). `migrate` 뒤 `last_app_version`을 쓰고, 쓰지 못하면 로그에
+    가린 글을 남기고 그대로 켠다(알림도 오류 멈춤도 없다).
     """
     with contextlib.closing(open_database(paths.database_file)) as conn:
-        copy_before_upgrade(conn, paths.root / BACKUPS_FOLDER, clock.now())
+        last_version = read_last_app_version(conn) if schema_version(conn) >= 1 else None
+        copy_before_start(conn, paths.root / BACKUPS_FOLDER, clock.now(), app_version, last_version)
         migrate(conn)
+        if last_version != app_version:
+            try:
+                write_last_app_version(conn, app_version)
+            except StorageError as exc:
+                log.warning("마지막으로 켠 판을 쓰지 못했습니다: %s", describe_error(exc))
 
 
 def _record_startup_error(paths: AppPaths, clock: Clock, exc: Exception) -> None:
