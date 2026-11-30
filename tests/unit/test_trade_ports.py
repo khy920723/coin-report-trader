@@ -55,7 +55,7 @@ def test_the_eight_stage_names_follow_the_spec_and_end_the_stage_list_in_order()
         "계정 읽기", "주문", "주문 저장", "손절", "긴급 매도", "거래소와 맞춰 보기", "DB 백업",
         "멈춤 저장",
     )  # fmt: skip
-    assert texts.STAGES[-8:] == names
+    assert texts.STAGES[-12:-4] == names
     assert len(set(texts.STAGES)) == len(texts.STAGES)
 
 
@@ -205,7 +205,7 @@ def test_the_data_thread_queues_the_pause_and_history_calls_and_not_the_settings
 
 
 def test_the_services_get_book_and_min_order_last_and_none_by_default() -> None:
-    assert [f.name for f in dataclasses.fields(Services)][-3:-1] == ["book", "min_order"]
+    assert [f.name for f in dataclasses.fields(Services)][-4:-2] == ["book", "min_order"]
     services = Services()
     assert (services.book, services.min_order) == (None, None)
     assert Services(min_order=Decimal("5000")).min_order == Decimal("5000")

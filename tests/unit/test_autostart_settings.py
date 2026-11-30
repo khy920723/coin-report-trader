@@ -66,7 +66,7 @@ def test_save_settings_of_the_port_gets_autostart_last_as_a_keyword_with_none() 
 def test_the_two_texts_and_the_services_field_follow_the_spec() -> None:
     assert texts.AUTOSTART_REGISTER_FAILED == "시작 앱에 등록하지 못했습니다."
     assert texts.AUTOSTART_REMOVE_FAILED == "시작 앱에서 지우지 못했습니다."
-    assert [f.name for f in dataclasses.fields(Services)][-4] == "autostart"
+    assert [f.name for f in dataclasses.fields(Services)][-5] == "autostart"
     assert Services().autostart is None
 
 

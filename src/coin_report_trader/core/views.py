@@ -28,6 +28,7 @@ from coin_report_trader.core.trade import (
     OrderRecord,
     PaperHolding,
     RoundStage,
+    StartupStep,
     TradeSettings,
 )
 
@@ -301,7 +302,7 @@ class TradeStatusView:
     """거래소 오류면 {오류 종류}."""
     stop_loss_off: bool
     """"지금 손절이 동작하지 않음"."""
-    starting_step: str | None
+    starting_step: StartupStep | str | None
     """켜는 중의 글."""
     next_round_utc: datetime | None
     blocked_until: datetime | None = None
@@ -311,6 +312,8 @@ class TradeStatusView:
     as_of: datetime | None = None
     mode: Mode = Mode.PAPER
     """그때의 모드(M5 명세 3.4)."""
+    starting_retry: bool = False
+    """켜는 차례의 단계가 실패해 다시 시도하는 중이다(`error` 토큰의 색. M4 명세 3.4, 3.10.1)."""
 
 
 @dataclass(frozen=True)

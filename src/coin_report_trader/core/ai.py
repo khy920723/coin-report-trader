@@ -131,9 +131,10 @@ class SkipReason(StrEnum):
 
 
 class RoundTrigger(StrEnum):
-    """놓친 회차의 값은 4단계가 더한다(REQ-PC-004)."""
+    """놓친 회차(`MISSED`)는 4단계가 더했다(M4 명세 3.10.1, REQ-PC-004)."""
 
     BAR_CLOSE = "bar_close"
+    MISSED = "missed"
 
 
 class AiStatus(StrEnum):

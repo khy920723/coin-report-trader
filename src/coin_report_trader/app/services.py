@@ -16,6 +16,7 @@ from coin_report_trader.core import (
     QuoteSource,
     SecretStore,
     SystemClock,
+    TrayPort,
     UpbitTransport,
     WebhookSender,
 )
@@ -38,6 +39,9 @@ class Services:
     """3단계: 시험만 넣는 최소 주문 금액. `None`이면 `MIN_ORDER_FALLBACK`(5,000원)이다."""
     exchange_transport: UpbitTransport | None = None
     """5단계: 시험이 가짜를 넣는다. `None`이면 진짜 `httpx` 운반이다(M5 명세 3.4)."""
+    tray: TrayPort | None = None
+    """4단계: 시험만 넣는다. `None`이면 화면이 정한다(M4 명세 3.10.1). `run_gui`가 `UiContext`로
+    넘긴다(9번)."""
 
 
 def resolve_clock(services: Services | None) -> Clock:

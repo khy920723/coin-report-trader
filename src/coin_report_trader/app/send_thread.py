@@ -97,6 +97,9 @@ class _StopClock:
     def wait(self, event: threading.Event, seconds: float) -> bool:
         return self._clock.wait(event, seconds)
 
+    def suspended_seconds(self) -> float:
+        return self._clock.suspended_seconds()
+
 
 @dataclass(frozen=True)
 class _SaveJob:

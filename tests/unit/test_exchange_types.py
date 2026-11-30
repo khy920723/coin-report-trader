@@ -323,7 +323,7 @@ def test_the_old_views_get_the_m5_fields_last_with_defaults() -> None:
     assert names(SettingsView)[-1] == "live"
     assert SettingsView().live is None
     assert SettingsView(live=LiveSettings()).live == LiveSettings()
-    assert names(TradeStatusView)[-1] == "mode"
+    assert names(TradeStatusView)[-2] == "mode"
     assert TradeStatusView(False, False, None, None, False, None, None).mode is Mode.PAPER
     assert HistoryTab.EXTERNAL.value == "external"
     assert list(HistoryTab)[-1] is HistoryTab.EXTERNAL
@@ -450,7 +450,7 @@ def test_the_texts_and_the_services_field_follow_the_spec() -> None:
         texts.CODE_EXTERNAL,
         texts.CODE_KEY_EXPIRY,
     ] == ["A-6", "A-7", "A-20", "A-22", "A-32"]
-    assert [f.name for f in dataclasses.fields(Services)][-1] == "exchange_transport"
+    assert [f.name for f in dataclasses.fields(Services)][-2] == "exchange_transport"
     assert Services().exchange_transport is None
 
     class Fake:

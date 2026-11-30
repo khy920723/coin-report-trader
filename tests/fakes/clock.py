@@ -52,6 +52,7 @@ class FakeClock:
         self._monotonic = float(monotonic_start)
         if math.isnan(self._monotonic) or math.isinf(self._monotonic):
             raise ValueError(f"monotonic_start: 유한한 초여야 한다: {monotonic_start!r}")
+        self._suspended = 0.0
         self.sleeps: list[float] = []
         """`sleep`에 넘어온 초(부른 차례대로)."""
         self.waits: list[float] = []
@@ -87,6 +88,18 @@ class FakeClock:
             with self._lock:
                 if self._monotonic >= deadline:
                     return event.is_set()
+
+    def suspended_seconds(self) -> float:
+        """절전으로 흐른 초의 합. `suspend`만 늘린다(M4 명세 3.6, 3.10.1)."""
+        with self._lock:
+            return self._suspended
+
+    def suspend(self, seconds: float) -> None:
+        """`advance`처럼 두 시각을 옮기고 절전으로 흐른 초도 그만큼 늘린다."""
+        step = _seconds(seconds, "suspend")
+        with self._lock:
+            self._move(step)
+            self._suspended += step
 
     def advance(self, seconds: float) -> None:
         """시험이 두 시각을 `seconds`만큼 함께 옮긴다."""

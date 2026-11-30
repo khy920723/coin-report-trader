@@ -11,6 +11,7 @@ from typing import Final
 
 from coin_report_trader.core.clock import KST
 from coin_report_trader.core.market import CANDLE_UNIT_TITLES, CandleUnit
+from coin_report_trader.core.trade import StartupStep
 
 # --- 단계 이름("단계"에 쓴다) ---
 STAGE_MARKETS: Final = "코인 목록 받기"
@@ -34,6 +35,12 @@ STAGE_SELL_ALL: Final = "긴급 매도"
 STAGE_RECONCILE: Final = "거래소와 맞춰 보기"
 STAGE_BACKUP: Final = "DB 백업"
 STAGE_PAUSE_SAVE: Final = "멈춤 저장"
+STAGE_NETWORK: Final = StartupStep.NETWORK.value
+STAGE_STOP_CHECK: Final = StartupStep.STOP_CHECK.value
+STAGE_MISSED: Final = StartupStep.MISSED.value
+STAGE_DUE_SAVE: Final = "예정 시각 저장"
+"""4단계의 단계 이름 넷(M4 명세 3.10.1). "거래소와 맞춰 보기"는 `STAGE_RECONCILE`과 같은 글이라
+더하지 않는다."""
 STAGE_KEY_SAVE: Final = "업비트 키 저장"
 STAGE_LIVE_ON: Final = "실거래 켜기"
 STAGE_EXCHANGE_ACCOUNT: Final = STAGE_ACCOUNT
@@ -60,6 +67,10 @@ STAGES: Final = (
     STAGE_RECONCILE,
     STAGE_BACKUP,
     STAGE_PAUSE_SAVE,
+    STAGE_NETWORK,
+    STAGE_STOP_CHECK,
+    STAGE_MISSED,
+    STAGE_DUE_SAVE,
 )
 
 # --- 알림 번호(설계서 12) ---
@@ -84,6 +95,7 @@ CODE_MIN_ORDER_CHANGED: Final = "A-15"
 CODE_COIN_REMOVED: Final = "A-16"
 CODE_ERROR_PAUSE: Final = "A-23"
 CODE_UNKNOWN_EXCHANGE: Final = "A-24"
+CODE_STARTUP_FAILED: Final = "A-21"
 CODE_SELL_ALL_LEFT: Final = "A-25"
 CODE_ORDER_PLACED: Final = "A-27"
 CODE_FILLED: Final = "A-28"
@@ -210,6 +222,9 @@ AFTER_SAVE_FAILED: Final[Mapping[str, str]] = MappingProxyType(
         STAGE_BACKUP: (
             "백업을 만들거나 오래된 백업을 지우지 못했습니다. 다음 하루가 바뀌는 때에 다시 합니다."
         ),
+        STAGE_DUE_SAVE: (
+            "놓친 회차를 셀 마지막 예정 시각을 쓰지 못했습니다. 다음 예정 시각에 다시 씁니다."
+        ),
     }
 )
 AFTER_UNEXPECTED: Final = "그 일을 그만두고 다음 일을 계속합니다."
@@ -333,6 +348,41 @@ def order_placed_summary_text(summary: str) -> str:
     """보고서 SCR-03-14(M3 명세 3.17.3)."""
     return f"이 판단으로 낸 주문: {summary}"
 
+
+def startup_step_text(step: StartupStep) -> str:
+    """상태 띠의 켜는 중 글(M4 명세 3.10.1): "켜는 중: 네트워크 확인", "켜는 중: 거래소와 맞춰
+    보는 중", "켜는 중: 손절 점검", "켜는 중: 놓친 회차"."""
+    step = StartupStep(step)
+    if step is StartupStep.RECONCILE:
+        return "켜는 중: 거래소와 맞춰 보는 중"
+    return f"켜는 중: {step.value}"
+
+
+def text_startup_failed(step: StartupStep) -> str:
+    """A-21의 보이는 글(M4 명세 3.4의 예)."""
+    return (
+        f"켜거나 절전에서 돌아온 뒤의 점검({StartupStep(step).value})을 마치지 못했습니다."
+        " 다시 시도하는 중입니다."
+    )
+
+
+def content_startup_failed(step: StartupStep, count: int) -> str:
+    """A-21의 내용(M4 명세 3.4의 표)."""
+    return (
+        f"켜거나 절전에서 돌아온 뒤 {StartupStep(step).value}를 {count}번 잇달아 마치지 못했습니다."
+    )
+
+
+def after_startup_failed(time_text: str) -> str:
+    """A-21의 "그 뒤에 한 일"(`time_text`는 다음 시도의 때를 `kst_when_text`로 쓴 글)."""
+    return f"{time_text}에 다시 시도합니다."
+
+
+CONTENT_NETWORK_UNLISTED: Final = "네트워크 확인에서 거래소가 목록에 없는 오류를 냈습니다."
+AFTER_NETWORK_UNLISTED: Final = (
+    "거래소가 답했으므로 네트워크는 이어진 것으로 보고 다음 단계로 갑니다."
+)
+"""네트워크 확인의 A-24의 내용과 그 뒤에 한 일(M4 명세 3.4의 표)."""
 
 STARTING_RECONCILE: Final = "켜는 중: 거래소와 맞춰 보는 중"
 STARTING_STOP_CHECK: Final = "켜는 중: 손절 점검"

@@ -216,3 +216,38 @@ def test_several_threads_can_use_the_clock_together() -> None:
     for thread in threads:
         thread.join(SAFETY)
     assert outcomes == [False] * 4
+
+
+# --- 절전으로 흐른 초(M4 명세 3.6, 3.10.1) ------------------------------------------------------
+
+
+def test_suspended_seconds_start_at_zero_and_only_suspend_adds_to_them() -> None:
+    clock = FakeClock()
+    assert clock.suspended_seconds() == 0.0
+    start_now, start_mono = clock.now(), clock.monotonic()
+    clock.advance(3600)
+    clock.sleep(10)
+    clock.set_now(start_now)
+    assert clock.suspended_seconds() == 0.0  # `advance`, `sleep`, `set_now`는 절전이 아니다
+    clock.set_now(start_now)
+    clock.suspend(9300)
+    assert clock.suspended_seconds() == 9300.0
+    assert clock.now() == start_now + timedelta(seconds=9300)  # 두 시각도 옮긴다
+    assert clock.monotonic() == start_mono + 3600 + 10 + 9300
+
+
+def test_suspended_seconds_add_up_and_never_shrink() -> None:
+    clock = FakeClock()
+    clock.suspend(100)
+    clock.suspend(80.5)
+    first = clock.suspended_seconds()
+    clock.advance(5000)
+    assert (first, clock.suspended_seconds()) == (180.5, 180.5)
+
+
+@pytest.mark.parametrize("bad", [-1, math.nan, math.inf])
+def test_suspend_refuses_a_bad_amount(bad: float) -> None:
+    clock = FakeClock()
+    with pytest.raises(ValueError, match="suspend"):
+        clock.suspend(bad)
+    assert clock.suspended_seconds() == 0.0
