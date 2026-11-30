@@ -267,6 +267,7 @@ def test_the_views_have_the_fields_of_the_spec_in_order_with_the_defaults() -> N
     assert names(TradeStatusView) == [
         "user_paused", "error_paused", "error_cause", "error_detail", "stop_loss_off",
         "starting_step", "next_round_utc", "blocked_until", "uncanceled", "as_of", "mode",
+        "starting_retry",
     ]  # fmt: skip
     status = TradeStatusView(False, False, None, None, False, None, None)
     assert (status.blocked_until, status.uncanceled, status.as_of) == (None, (), None)
