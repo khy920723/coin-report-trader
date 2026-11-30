@@ -59,6 +59,9 @@
     감싼다.
   - 한계: 장치를 걸기 전에 `from winreg import SetValueEx`처럼 함수를 따로 가져간 이름, `ctypes`로
     부르는 Windows API, 자식 프로세스, 원래 함수를 일부러 되돌리는 코드는 막지 못한다.
+- `setQuitOnLastWindowClosed` 되돌리기(M4 명세 3.11): autouse 픽스처가 시험마다 끝에 그 값을
+  `True`로 되돌린다(`QApplication`이 이미 있을 때만. 없으면 만들지 않고 Qt도 불러오지 않는다). 그
+  값은 앱 전체의 값이라 트레이를 쓰는 창을 만든 시험의 `False`가 다음 시험에 남지 않게 한다.
 - 수용 시나리오: `@pytest.mark.scenario("A1")`처럼 명세의 번호를 붙인다. A12(M0), B22(M1 명세 6절),
   C30(M2 명세 6절) 시험은 수집한 시험의 맨 끝으로 옮겨(`LAST_SCENARIOS`), 앞에서 돈 시나리오의 막힌
   시도 기록을 본다.
@@ -120,6 +123,18 @@ def _data_dir_in_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     """모든 시험에서 자료 폴더의 기준(`LOCALAPPDATA`, `XDG_DATA_HOME`)을 `tmp_path`로 바꾼다."""
     for name in DATA_DIR_VARIABLES:
         monkeypatch.setenv(name, str(tmp_path))
+
+
+@pytest.fixture(autouse=True)
+def _restore_quit_on_last_window_closed() -> Iterator[None]:
+    """시험이 끝나면 `QApplication.setQuitOnLastWindowClosed`를 `True`로 되돌린다(M4 명세 3.11).
+    `QApplication`이 이미 있을 때만 한다. Qt를 불러오지 않은 시험에서는 아무것도 하지 않는다."""
+    yield
+    widgets = sys.modules.get("PySide6.QtWidgets")
+    if widgets is None:
+        return
+    if widgets.QApplication.instance() is not None:
+        widgets.QApplication.setQuitOnLastWindowClosed(True)
 
 
 # --- 네트워크 차단 ---------------------------------------------------------------------------
