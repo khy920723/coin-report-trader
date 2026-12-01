@@ -40,6 +40,7 @@ from fakes.vault import FakeVault
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLabel
 
+from coin_report_trader import __version__
 from coin_report_trader.ai.answers import FINAL_JUDGMENT_COLUMNS
 from coin_report_trader.ai.csv_files import write_csv
 from coin_report_trader.app import run_gui
@@ -323,6 +324,8 @@ def test_d32_a_schema_two_database_gets_a_copy_before_it_is_raised(
             for statement in statements:
                 conn.execute(statement)
         conn.execute("INSERT INTO settings VALUES ('coins', '[\"KRW-AAA\"]')")
+        # 같은 판을 다시 켠 것으로 둔다(새 판을 처음 켜면 `before-v…` 하나뿐이다. M4 명세 3.8.2)
+        conn.execute("INSERT INTO settings VALUES ('last_app_version', ?)", (__version__,))
         conn.execute("PRAGMA user_version=2")
         conn.commit()
     finally:
@@ -359,7 +362,7 @@ def _judged_reports(conn: Any) -> None:
     for number, close in enumerate(("00:00", "01:00", "02:00", "01:30"), start=1):
         at = f"2026-01-05T{close}:00Z"
         conn.execute(
-            "INSERT INTO rounds (mode, number, \"trigger\", unit, close_utc, next_utc, started_utc,"
+            'INSERT INTO rounds (mode, number, "trigger", unit, close_utc, next_utc, started_utc,'
             " ended_utc, state) VALUES ('paper', ?, 'bar_close', ?, ?, ?, ?, ?, 'done')",
             (number, HOUR.value, at, at, at, at),
         )
@@ -418,4 +421,3 @@ def _label(parent: Any, name: str) -> str:
     found = parent.findChild(QLabel, name)
     assert found is not None, name
     return str(found.text())
-
