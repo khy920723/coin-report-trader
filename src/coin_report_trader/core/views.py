@@ -528,6 +528,21 @@ class UpbitKeyView:
     """지우지 못함 등."""
 
 
+@dataclass(frozen=True)
+class CoinQuoteListView:
+    """`refresh_coin_quotes`의 결과: 처음 설정의 코인 표에 보일 시세(처음 설정 명세 3.3, 3.11).
+
+    이 값은 어디에도 저장하지 않는다. 읽지 못하면 `quotes`가 비고 `error_name`이 있다(화면이
+    마지막 값을 흐리게 보인다).
+    """
+
+    quotes: tuple[CoinQuote, ...] = ()
+    as_of: datetime | None = None
+    """읽은 때(UTC). 읽지 못했으면 `None`."""
+    error_name: str | None = None
+    """읽지 못했을 때의 오류 이름(`ERROR_…`). 읽었으면 `None`."""
+
+
 UiUpdate = (
     CoinView
     | MarketsView
@@ -549,19 +564,5 @@ UiUpdate = (
     | LiveStatusView
     | UpbitKeyView
     | LiveConfirmView
+    | CoinQuoteListView
 )
-
-
-@dataclass(frozen=True)
-class CoinQuoteListView:
-    """`refresh_coin_quotes`의 결과: 처음 설정의 코인 표에 보일 시세(처음 설정 명세 3.3, 3.11).
-
-    이 값은 어디에도 저장하지 않는다. 읽지 못하면 `quotes`가 비고 `error_name`이 있다(화면이
-    마지막 값을 흐리게 보인다).
-    """
-
-    quotes: tuple[CoinQuote, ...] = ()
-    as_of: datetime | None = None
-    """읽은 때(UTC). 읽지 못했으면 `None`."""
-    error_name: str | None = None
-    """읽지 못했을 때의 오류 이름(`ERROR_…`). 읽었으면 `None`."""
