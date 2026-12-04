@@ -237,7 +237,9 @@ def test_the_three_groups_and_their_info_icons_exist(window):
 # --- 업비트 키 ---
 
 
-def test_the_key_state_dates_and_expiry_colors(window):
+def test_the_key_state_dates_and_expiry_colors(window, monkeypatch):
+    # 오늘은 이 PC의 시계가 아니라 고정한 날짜다(PC 날짜가 가면 만료까지의 날수가 달라진다).
+    monkeypatch.setattr(window, "_today_kst", lambda: TODAY)
     _done(window)
     assert _text(window, "settingsUpbitKeyState") == "넣지 않음"
     window.apply(_key(present=True, created=TODAY))
@@ -245,11 +247,10 @@ def test_the_key_state_dates_and_expiry_colors(window):
     assert _text(window, "settingsUpbitKeyCreated") == "만든 날: 2026-01-02"
     assert _text(window, "settingsUpbitKeyExpires") == "만료일: 2027-01-02"
     expires = _find(_settings(window), QLabel, "settingsUpbitKeyExpires")
-    assert expires.styleSheet() == ""  # 30일을 넘게 남음
-    today = datetime.now(UTC).astimezone().date()
-    window.apply(_key(created=today - timedelta(days=340)))  # 만료까지 25일
+    assert expires.styleSheet() == ""  # 365일 남음: 30일을 넘게 남음
+    window.apply(_key(created=TODAY - timedelta(days=340)))  # 만료까지 25일
     assert theme.CAUTION.lower() in expires.styleSheet().lower()
-    window.apply(_key(created=today - timedelta(days=370)))  # 지났다
+    window.apply(_key(created=TODAY - timedelta(days=370)))  # 지났다
     assert theme.ERROR.lower() in expires.styleSheet().lower()
 
 
