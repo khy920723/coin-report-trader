@@ -190,7 +190,7 @@ def test_the_new_views_have_the_fields_of_the_spec_in_order() -> None:
 
 
 def test_the_old_views_get_their_new_fields_last_with_defaults() -> None:
-    assert [f.name for f in dataclasses.fields(SettingsView)][-8:-5] == [
+    assert [f.name for f in dataclasses.fields(SettingsView)][-9:-6] == [
         "candle_unit",
         "candle_count",
         "ai_choices",

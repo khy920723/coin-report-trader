@@ -73,6 +73,9 @@ class FakeActions:
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 
+    def refresh_coin_quotes(self) -> None:
+        self.calls.append(("refresh_coin_quotes",))
+
     def save_settings(
         self,
         coins,

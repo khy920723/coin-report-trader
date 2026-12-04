@@ -399,6 +399,8 @@ class _ClockWithoutWait:
 class _Actions:
     def refresh_markets(self) -> None: ...
 
+    def refresh_coin_quotes(self) -> None: ...
+
     def save_settings(
         self, coins: tuple[str, ...], retention_days: int, *, first_setup: bool
     ) -> None: ...
@@ -520,6 +522,7 @@ def test_ui_actions_has_the_actions_of_the_spec() -> None:
     names = {name for name in dir(UiActions) if not name.startswith("_")}
     assert names == {
         "refresh_markets",
+        "refresh_coin_quotes",
         "save_settings",
         "load_reports",
         "load_report",

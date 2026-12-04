@@ -24,7 +24,6 @@ from coin_report_trader.core.exchange import (
 )
 from coin_report_trader.core.market import Candle, CandleUnit, CoinQuote, Market
 from coin_report_trader.core.trade import (
-    CoinTradeSettings,
     FillRecord,
     OrderPlan,
     OrderRecord,
@@ -374,14 +373,14 @@ class UiActions(Protocol):
         trade: TradeSettings | None = None,
         accept_below_stop: tuple[str, ...] = (),
         live: LiveSettings | None = None,
-        coin_settings: Mapping[str, CoinTradeSettings] | None = None,
     ) -> None:
         """설정과 처음 설정을 저장한다(처음 설정의 저장도 `first_setup=True`인 이 동작이다).
 
-        `coin_settings`(처음 설정 명세 3.11)는 코인마다 값이다. 키는 고른 코인(`coins`)과 같고
-        `None`이면 코인마다 값을 건드리지 않는다. 주면 `trade`, `candle_count`, `ai_choices`의
-        전체 하나의 값보다 앞선다. 그 셋은 코인마다 값으로 다 옮겨 갈 때까지 지금 뜻 그대로 남긴
-        과도기의 인자다(처음 설정 명세 4절의 3번).
+        코인마다 값(처음 설정 명세 3.11)은 `trade.coin_settings`로 넘긴다(`CoinTradeSettings`가
+        봉 개수와 모델·노력까지 든다). 서명은 바꾸지 않는다: 인자를 더하면 `app/`의 동작이 같은
+        서명을 지켜야 하는데 그것은 11번의 일이다(처음 설정 명세 4절의 3번이 정한 것). 키는 고른
+        코인(`coins`)과 같고, `trade.coin_settings`가 비어 있으면 코인마다 값이 없는 것이다.
+        `candle_count`와 `ai_choices`는 코인마다 값으로 다 옮겨 갈 때까지 남긴 과도기의 인자다.
         """
         ...
 

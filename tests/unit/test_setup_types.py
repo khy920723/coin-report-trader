@@ -278,16 +278,29 @@ def test_the_quote_source_boundary_is_matched_by_shape() -> None:
 # --- UiActions(3.11, 4절의 3번이 정한 서명) -----------------------------------------------------
 
 
-def test_ui_actions_gets_the_refresh_and_the_coin_settings_argument() -> None:
+def test_ui_actions_gets_the_refresh_and_keeps_the_save_settings_signature() -> None:
     assert "refresh_coin_quotes" in dir(UiActions)
     assert list(inspect.signature(UiActions.refresh_coin_quotes).parameters) == ["self"]
     save = inspect.signature(UiActions.save_settings).parameters
-    assert list(save)[-1] == "coin_settings"  # 맨 뒤. 앞의 인자는 그대로다
-    assert save["coin_settings"].default is None
-    assert save["coin_settings"].kind is inspect.Parameter.KEYWORD_ONLY
-    assert list(save)[:3] == ["self", "coins", "retention_days"]
-    for legacy in ("candle_count", "ai_choices", "trade", "live", "accept_below_stop"):
-        assert legacy in save  # 코인마다 값으로 다 옮겨 갈 때까지 남긴다
+    # 서명은 그대로다. 코인마다 값은 `trade.coin_settings`로 넘긴다(3번이 정한 것)
+    assert list(save) == [
+        "self", "coins", "retention_days", "first_setup", "candle_unit", "candle_count",
+        "ai_choices", "autostart", "trade", "accept_below_stop", "live",
+    ]  # fmt: skip
+    assert "coin_settings" not in save
+
+
+def test_the_per_coin_values_travel_in_the_trade_settings_argument() -> None:
+    sent: list[TradeSettings] = []
+
+    class Spy:
+        def save_settings(self, coins, retention_days, *, first_setup, trade=None, **_):
+            sent.append(trade)
+
+    mine = trade(coin_settings={"KRW-AAA": coin(candle_count=500), "KRW-BBB": coin()})
+    Spy().save_settings(("KRW-AAA", "KRW-BBB"), 30, first_setup=True, trade=mine)
+    assert sent[0].coin("KRW-AAA").candle_count == 500
+    assert sent[0].coin("KRW-BBB").ai == PROFILES[ModelProfile.BALANCED]
 
 
 # --- 글(3.2, 3.5, 3.6, 3.10) -------------------------------------------------------------------
