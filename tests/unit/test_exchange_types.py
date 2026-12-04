@@ -320,7 +320,7 @@ def test_the_live_and_key_views_follow_the_spec() -> None:
 
 
 def test_the_old_views_get_the_m5_fields_last_with_defaults() -> None:
-    assert names(SettingsView)[-1] == "live"
+    assert names(SettingsView)[-2] == "live"
     assert SettingsView().live is None
     assert SettingsView(live=LiveSettings()).live == LiveSettings()
     assert names(TradeStatusView)[-2] == "mode"

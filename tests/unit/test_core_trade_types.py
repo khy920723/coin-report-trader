@@ -212,7 +212,7 @@ def test_the_numbers_of_the_spec() -> None:
     assert STOP_CHECK_SECONDS == 60
     assert (CANCEL_CONFIRM_SECONDS, UNCONFIRMED_CLOSE_SECONDS) == (10, 600)
     assert DAILY_CANCEL_LIMIT == 48
-    assert BACKUP_DAYS_RANGE == (1, 365)
+    assert BACKUP_DAYS_RANGE == (1, 730)  # 처음 설정 개편이 365에서 늘렸다
     for value in (PAPER_FEE_RATE, MIN_ORDER_FALLBACK, SAFETY_UP, SAFETY_DOWN, SAFETY_SELL_UP):
         assert isinstance(value, Decimal)
 
@@ -224,7 +224,7 @@ def test_trade_settings_have_the_fields_of_the_spec_in_order_and_are_frozen() ->
     assert names(TradeSettings) == [
         "budget", "coin_ratios", "first_ratio", "mr_first_ratio", "add_ratio", "tolerance",
         "stop_ratio", "daily_loss_limit", "order_interval_s", "method", "pause_stop_loss",
-        "mr_sell_unknown_fee", "mr_tolerable_loss", "paper_funds", "backup_days",
+        "mr_sell_unknown_fee", "mr_tolerable_loss", "paper_funds", "backup_days", "coin_settings",
     ]  # fmt: skip
     with pytest.raises(dataclasses.FrozenInstanceError):
         settings().budget = D("1")  # type: ignore[misc]
@@ -317,7 +317,7 @@ def test_the_new_views_are_ui_updates_and_the_helper_rows_are_not() -> None:
 
 def test_the_old_views_get_the_new_fields_last_with_defaults() -> None:
     assert names(ReportView)[-3:] == ["order_summary", "no_order_reason", "elapsed_order_seconds"]
-    assert names(SettingsView)[-2] == "trade"
+    assert names(SettingsView)[-3] == "trade"
     assert SettingsView().trade is None
     assert names(SaveResult)[-1] == "field_errors"
     plain = SaveResult("settings", True)

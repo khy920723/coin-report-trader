@@ -162,7 +162,9 @@ def test_order_interval_range(value: int, ok: bool) -> None:
         assert got["order_interval_s"] == "1초에서 3,600초 사이로 넣으세요."
 
 
-@pytest.mark.parametrize(("value", "ok"), [(0, False), (1, True), (365, True), (366, False)])
+@pytest.mark.parametrize(
+    ("value", "ok"), [(0, False), (1, True), (365, True), (730, True), (731, False)]
+)
 def test_backup_days_range(value: int, ok: bool) -> None:
     got = errors(backup_days=value)
     assert ("backup_days" not in got) is ok

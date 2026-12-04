@@ -5,10 +5,11 @@ M1 명세 3.9절과 화면 설계서(8.4, 12)의 글이다. `{시각}`처럼 값
 
 from collections.abc import Mapping
 from datetime import datetime
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from types import MappingProxyType
 from typing import Final
 
+from coin_report_trader.core.ai import ModelProfile
 from coin_report_trader.core.clock import KST
 from coin_report_trader.core.market import CANDLE_UNIT_TITLES, CandleUnit
 from coin_report_trader.core.trade import StartupStep
@@ -391,3 +392,67 @@ STOP_ONLY_LEFT: Final = "매도 주문을 다시 걸지 못했습니다. 다음 
 """손절만 남음의 덧붙임(M3 명세 3.14.1)."""
 BELOW_STOP_PRICE_UNREAD: Final = "현재가를 읽지 못해 확인하지 못했습니다. 다시 저장하세요."
 """손절선 아래인 보유를 보려다 현재가를 읽지 못함(M3 명세 3.11.4)."""
+
+
+# --- 처음 설정 개편(처음 설정 명세 3.2, 3.5, 3.6, 3.10) ---
+SETUP_PER_COIN_LABEL: Final = "코인마다 따로 정하기"
+"""단계 화면의 확인란(3.2.2)."""
+SETUP_SAME_FOR_ALL_TITLE: Final = "모든 코인에 같게 할까요?"
+SETUP_SAME_FOR_ALL_BODY: Final = "맨 위 코인의 값이 모든 코인에 쓰입니다."
+"""코인마다 값이 다른 채 확인란을 끌 때의 확인 창(3.2.2). 단추는 "확인", "취소"(기본)다."""
+SETUP_EXAMPLE_NOTICE: Final = "예시 값이고 투자 판단이 아닙니다."
+"""기본값 곁의 글(3.2.3)."""
+SETUP_COINS_INFO: Final = (
+    "코인은 1개에서 3개까지 고릅니다. 표를 누르면 고르고 다시 누르면 풉니다. 현재가, 전일대비,"
+    " 거래대금은 거래소 공개 시세에서 읽은 값입니다."
+)
+SETUP_BUDGET_INFO: Final = (
+    "예산은 고른 코인 전체의 매수 상한이고, 코인 예산은 예산 × 투자 비율입니다."
+    " 모의매매 가상 자금은 모의매매의 가상 원화이고 시작한 뒤에는 고칠 수 없습니다."
+    " 값은 예시 값이고 투자 판단이 아닙니다."
+)
+"""S1과 S2의 'ⓘ'(3.2.3)."""
+TEXT_BUDGET_RANGE: Final = "100,000원에서 100,000,000원 사이로 넣으세요."
+"""예산과 가상 자금이 범위 밖일 때 칸 아래의 글(3.2.3, 3.5.1)."""
+TEXT_BACKUP_DAYS_RANGE: Final = "1일에서 730일 사이로 넣으세요."
+"""저장된 DB 백업 날 수가 범위 밖일 때의 글(3.10)."""
+
+
+def _won(amount: Decimal) -> str:
+    """원 아래를 올려 쉼표를 붙인 글(최소 예산. 3.5.2)."""
+    return f"{int(amount.to_integral_value(rounding=ROUND_CEILING)):,}"
+
+
+def text_min_budget_hint(amount: Decimal) -> str:
+    """S2의 예산 칸과 S3의 매수 비율 칸 곁의 글(3.5.2). 최소 예산을 셈한 때만 보인다."""
+    return f"이 값으로 시작하려면 예산이 {_won(amount)}원 이상이어야 합니다."
+
+
+def text_min_budget_error(amount: Decimal) -> str:
+    """예산이 최소 예산보다 작을 때 칸 아래의 글(3.5.2. `error` 토큰의 색)."""
+    return f"지금 고른 코인과 비율로는 예산이 {_won(amount)}원 이상이어야 합니다."
+
+
+MODEL_PROFILE_INFO: Final[Mapping[ModelProfile, str]] = MappingProxyType(
+    {
+        ModelProfile.BALANCED: (
+            "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 씁니다."
+        ),
+        ModelProfile.SAVER: "절약형: 한도를 아끼는 구성입니다.",
+        ModelProfile.PRECISE: "정밀형: 판별에 더 무거운 모델을 씁니다.",
+        ModelProfile.CUSTOM: "사용자 지정: 네 칸의 모델과 노력을 직접 고른 값입니다.",
+    }
+)
+"""구성 고르기의 'ⓘ'에 한 줄씩(3.6). 앞의 셋은 명세의 글이고 '사용자 지정'의 글은 3번이 정했다."""
+MODEL_PROFILE_CUSTOMIZED: Final = "칸을 바꿔서 '사용자 지정'이 되었습니다."
+"""칸을 하나라도 바꿔 구성이 '사용자 지정'으로 바뀔 때의 글(3.6. 3번이 정한 초안, 7절의 4)."""
+
+
+def backup_days_text(days: int) -> str:
+    """DB 백업 고르기와 요약 표의 글(3.10): 730일은 "2년", 그 밖은 "{n}일"."""
+    return "2년" if days == 730 else f"{days}일"
+
+
+def backup_days_out_of_range_text(days: int) -> str:
+    """저장된 값이 1~730 밖일 때 목록 맨 위에 보이는 글(3.10)."""
+    return f"{days}일(범위 밖)"
