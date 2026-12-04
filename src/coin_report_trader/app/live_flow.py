@@ -785,6 +785,7 @@ class LiveMixin:
                 self._post(SaveResult(SAVE_TARGET_SETTINGS, False, TEXT_NEW_COIN_LIVE))
                 return False, None
             old = current.trade
+            # 전체 하나의 값(옛 호출의 서명)과 코인마다 값을 모두 본다(옛 호출은 코인마다 값이 없다)
             method_changed = (
                 trade is not None
                 and old is not None

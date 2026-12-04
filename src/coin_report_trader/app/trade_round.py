@@ -446,10 +446,14 @@ class TradeMixin:
             old = before.trade
             if old is not None:
                 for market in after.coins:
+                    if market not in before.coins:  # 새 코인은 '코인 더함'만 남긴다
+                        continue
                     method = trade.coin(market).method
                     if old.coin(market).method != method:
                         self._setting_event(trade_store.SETTING_METHOD_CHANGED, market, method, now)
             for market in after.coins:
+                if market not in before.coins:
+                    continue
                 was = coin_candle_count(before, market)
                 now_count = coin_candle_count(after, market)
                 if was is not None and was != now_count:

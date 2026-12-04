@@ -1057,8 +1057,7 @@ class DataWorker(
         try:
             stats = self._client.read_market_stats(tuple(sorted(listed)))
         except QuoteError as exc:
-            if exc.error_name == ERROR_BLOCKED:
-                self._set_block(exc.retry_after)
+            # 차단이어도 `_set_block`을 부르지 않는다: 보여 주기만 하는 읽기는 거래를 막지 않는다
             self._post(CoinQuoteListView(error_name=exc.error_name))
         except Exception as exc:
             self._post(CoinQuoteListView(error_name=type(exc).__name__))
@@ -1442,8 +1441,10 @@ class DataWorker(
         """저장된 봉 단위와 봉 개수. 둘 중 하나라도 없으면 `None`(받지도 `CoinView`를 보내지도
         않는다. 3.5.4). `market`이 있으면 그 코인의 봉 개수다(코인마다 값. 처음 설정 명세 3.4.1)."""
         settings = self._settings
-        if settings is None or settings.candle_unit is None or settings.candle_count is None:
+        if settings is None or settings.candle_unit is None:
             return None
+        if market is None and settings.coins:  # 코인을 말하지 않으면 맨 앞 코인의 값이다
+            market = settings.coins[0]
         count = settings.candle_count if market is None else coin_candle_count(settings, market)
         if count is None:
             return None
