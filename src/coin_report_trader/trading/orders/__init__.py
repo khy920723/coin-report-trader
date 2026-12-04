@@ -18,6 +18,7 @@ from coin_report_trader.trading.orders.errors import (
     error_branch,
 )
 from coin_report_trader.trading.orders.limits import BuyContext, check_buy, check_cancel_cap
+from coin_report_trader.trading.orders.min_budget import min_budget
 from coin_report_trader.trading.orders.prices import buy_qty, price_guard_ok, round_to_tick
 from coin_report_trader.trading.orders.settings_check import (
     check_trade_settings,
@@ -51,6 +52,7 @@ __all__ = [
     "decide",
     "error_branch",
     "first_buy_floor",
+    "min_budget",
     "new_uid",
     "price_guard_ok",
     "round_to_tick",

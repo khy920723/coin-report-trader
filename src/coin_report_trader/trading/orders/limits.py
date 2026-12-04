@@ -21,7 +21,8 @@
   않는다. 남은 금액에 맞춰 줄여서 사지 않는다(REQ-RISK-002).
 - 가상 원화: `krw − locked_krw < 가격 × 수량 × (1 + f)`이면 모자란다(f는 `PAPER_FEE_RATE`).
 - 하루 손실 한도: 그날 프로그램이 판 체결의 실현 손익 합이 −하루 손실 한도 이하이면 닿은 것이다.
-- 주문 간격: 마지막 프로그램 주문을 저장한 때 + 주문 간격 > 지금이면 걸린다.
+- 주문 간격: 마지막 프로그램 주문을 저장한 때 + 그 코인의 주문 간격(`settings.coin(market)`) >
+  지금이면 걸린다. 하루 손실 한도와 예산은 고른 코인 합산 하나다(처음 설정 명세 3.4.1).
 """
 
 from collections.abc import Iterable
@@ -89,7 +90,7 @@ def check_buy(
     if ctx.settings_check_failed:
         return NoOrderReason.SETTINGS_CHECK
     if ctx.last_order_utc is not None and (
-        ctx.last_order_utc + timedelta(seconds=settings.order_interval_s) > now
+        ctx.last_order_utc + timedelta(seconds=settings.coin(plan.market).order_interval_s) > now
     ):
         return NoOrderReason.ORDER_INTERVAL
     if _spent(ctx, (plan.market,)) + plan.amount > settings.coin_budget(plan.market):

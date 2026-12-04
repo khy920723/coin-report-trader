@@ -11,6 +11,8 @@
   "아무것도 하지 않음"이다. 매수 금액은 코인 예산 × 그 비율, 매도 수량은 팔 수 있는 수량이다.
 - 차례: 넓히기 → 호가 단위 맞추기 → (평균회귀의 매도 조건) → 가격 안전 검사 → 수량 → 최소 주문
   금액. 평균회귀의 매도 조건은 넓혀 맞춘 가격 P로 본다.
+- 코인마다 값(첫 매수 비율, 추가 비율, 허용 범위, 평균회귀의 매도 값)은 `settings.coin(market)`으로
+  읽는다(처음 설정 명세 3.4.1). `method`는 부르는 쪽이 그 코인의 값을 넘긴다.
 - 보유 중은 `holding.qty > 0`이다(팔 수 없는 잔량만 있어도 보유 중. 2절).
 - 알림: 평균 매수가가 없거나 0이면 A-9, 가격 안전 검사에 걸리면 A-4, 매도가 최소 주문 금액보다
   작으면 A-3이다. 알림을 낼지(되풀이)는 `app`이 정한다(3.14.1).
@@ -21,6 +23,7 @@ from decimal import Decimal
 
 from coin_report_trader.core.ai import Direction, ReportState
 from coin_report_trader.core.trade import (
+    CoinTradeSettings,
     NoOrderReason,
     OrderKind,
     OrderPlan,
@@ -76,6 +79,7 @@ def decide(
     if price <= 0:
         raise ValueError("현재가는 0보다 커야 한다")
     market = report.market
+    coin = settings.coin(market)
     held = holding is not None and holding.qty > 0
     if report.state is not ReportState.OK:
         return _skip(NoOrderReason.NO_JUDGMENT)
@@ -83,9 +87,7 @@ def decide(
         if not held:
             if direction is Direction.DOWN:
                 return _skip(NoOrderReason.NOTHING)
-            return _buy(
-                market, report.buy_price, _ratio(settings.first_ratio), price, settings, rules
-            )
+            return _buy(market, report.buy_price, _ratio(coin.first_ratio), price, settings, rules)
         assert holding is not None
         if direction is Direction.DOWN:
             return _sell(market, report.sell_price, holding, price, settings, rules, None)
@@ -94,18 +96,18 @@ def decide(
         assert holding.avg_price is not None
         if price <= holding.avg_price:
             return _skip(NoOrderReason.PRICE_NOT_ABOVE_AVG)
-        return _buy(market, report.buy_price, settings.add_ratio, price, settings, rules)
+        return _buy(market, report.buy_price, coin.add_ratio, price, settings, rules)
     if not held:
         if direction is Direction.UP:
             return _skip(NoOrderReason.NOTHING)
         return _buy(
-            market, report.predicted_price, _ratio(settings.mr_first_ratio), price, settings, rules
+            market, report.predicted_price, _ratio(coin.mr_first_ratio), price, settings, rules
         )
     assert holding is not None
     if not _has_avg(holding):
         return _skip(NoOrderReason.NO_AVG_PRICE, _ALERT_NO_AVG)
     if direction is Direction.DOWN:
-        return _buy(market, report.predicted_price, settings.add_ratio, price, settings, rules)
+        return _buy(market, report.predicted_price, coin.add_ratio, price, settings, rules)
     return _sell(
         market,
         report.predicted_price,
@@ -113,14 +115,15 @@ def decide(
         price,
         settings,
         rules,
-        _MeanReversionSell(fee_rate, settings),
+        _MeanReversionSell(fee_rate, coin),
     )
 
 
 @dataclass(frozen=True)
 class _MeanReversionSell:
     fee_rate: Decimal | None
-    settings: TradeSettings
+    coin: CoinTradeSettings
+    """그 코인의 값(`settings.coin(market)`)."""
 
     def blocked(self, sell_price: Decimal, avg_price: Decimal) -> NoOrderReason | None:
         """평균회귀의 매도 조건(4절, REQ-TRADE-011, REQ-TRADE-025). P는 넓혀 맞춘 가격이다."""
@@ -129,9 +132,9 @@ class _MeanReversionSell:
             if sell_price * (1 - f) > avg_price * (1 + f):
                 return None
             return NoOrderReason.NOT_OVER_AVG_AND_FEE
-        if not self.settings.mr_sell_unknown_fee:
+        if not self.coin.mr_sell_unknown_fee:
             return NoOrderReason.FEE_UNKNOWN
-        floor = avg_price * (1 - self.settings.mr_tolerable_loss / _HUNDRED)
+        floor = avg_price * (1 - self.coin.mr_tolerable_loss / _HUNDRED)
         return None if sell_price >= floor else NoOrderReason.NOT_OVER_AVG_AND_FEE
 
 
@@ -145,7 +148,7 @@ def _buy(
 ) -> Decision:
     if base is None or base <= 0:
         return _skip(NoOrderReason.NO_JUDGMENT)
-    price = widen_price(base, OrderSide.BUY, settings.tolerance, rules.tick_size)
+    price = widen_price(base, OrderSide.BUY, settings.coin(market).tolerance, rules.tick_size)
     if not price_guard_ok(price, OrderSide.BUY, current):
         return _skip(NoOrderReason.PRICE_GUARD, _ALERT_PRICE_GUARD)
     amount = _coin_budget(settings, market) * ratio / _HUNDRED
@@ -166,7 +169,7 @@ def _sell(
 ) -> Decision:
     if base is None or base <= 0:
         return _skip(NoOrderReason.NO_JUDGMENT)
-    price = widen_price(base, OrderSide.SELL, settings.tolerance, rules.tick_size)
+    price = widen_price(base, OrderSide.SELL, settings.coin(market).tolerance, rules.tick_size)
     if mean_reversion is not None:
         assert holding.avg_price is not None
         blocked = mean_reversion.blocked(price, holding.avg_price)

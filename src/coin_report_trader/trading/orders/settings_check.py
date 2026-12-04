@@ -9,6 +9,10 @@
 - 첫 매수 비율의 검사는 고른 방식의 칸에 늘 걸고, 고르지 않은 방식의 칸에는 채웠을 때만 건다.
 - 금액의 글: 하한과 최소 주문 금액의 1.1배는 원 아래를 올려, 첫 매수와 추가 한 번의 금액은 원
   아래를 버려 쉼표를 붙인다. {합}은 소수 둘째 자리까지 쉼표 없이 보인다.
+- 코인마다 값(첫 매수 비율, 추가 비율, 허용 범위, 손절 비율, 주문 간격, 매매 방식, 감내할 손해)은
+  `settings.coin(market)`으로 코인마다 본다(처음 설정 명세 3.4.1). 칸 이름은 그대로이고, 같은 칸에
+  같은 글이 여러 코인에서 나오면 한 번만 둔다. 고른 코인이 없으면 `coin_settings`에 없는 코인의
+  값(전체 하나의 값)을 본다.
 - {코인}은 마켓 코드에서 앞의 `KRW-`를 뗀 기호다(`coin_label`).
 """
 
@@ -16,10 +20,12 @@ from collections.abc import Iterable, Mapping
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 
 from coin_report_trader.core.market import coin_label
+from coin_report_trader.core.texts import TEXT_BACKUP_DAYS_RANGE
 from coin_report_trader.core.trade import (
     BACKUP_DAYS_RANGE,
     FIRST_BUY_FLOOR_FACTOR,
     TOLERANCE_MAX,
+    CoinTradeSettings,
     TradeMethod,
     TradeSettings,
 )
@@ -30,7 +36,6 @@ TEXT_STOP_RATIO = "손절 비율은 0보다 크고 100%보다 작아야 합니�
 TEXT_TOLERABLE_LOSS = "0% 이상 100% 미만으로 넣으세요."
 TEXT_TOLERANCE = "0%에서 2% 사이로 넣으세요."
 TEXT_ORDER_INTERVAL = "1초에서 3,600초 사이로 넣으세요."
-TEXT_BACKUP_DAYS = "1일에서 365일 사이로 넣으세요."
 
 KEY_BUDGET = "budget"
 KEY_COIN_RATIOS = "coin_ratios"
@@ -95,9 +100,13 @@ def check_trade_settings(
     markets = tuple(coins)
 
     def add(key: str, text: str) -> None:
-        errors.setdefault(key, []).append(text)
+        texts = errors.setdefault(key, [])
+        if text not in texts:
+            texts.append(text)
 
-    first_keys = _first_ratio_keys(settings)
+    per_coin = {market: settings.coin(market) for market in markets}
+    # 고른 코인이 없으면 전체 하나의 값(코인마다 값에 없는 코인의 값)을 본다.
+    checked = list(per_coin.values()) or [settings.coin("")]
     # 0 이하
     if settings.budget <= 0:
         add(KEY_BUDGET, TEXT_POSITIVE)
@@ -110,13 +119,14 @@ def check_trade_settings(
         ratios[market] = ratio
         if ratio <= 0:
             add(coin_ratio_key(market), TEXT_POSITIVE)
-    for key, value in first_keys:
-        if value is None:
-            add(key, TEXT_REQUIRED)
-        elif value <= 0:
-            add(key, TEXT_POSITIVE)
-    if settings.add_ratio <= 0:
-        add(KEY_ADD_RATIO, TEXT_POSITIVE)
+    for coin in checked:
+        for key, value in _first_ratio_keys(coin):
+            if value is None:
+                add(key, TEXT_REQUIRED)
+            elif value <= 0:
+                add(key, TEXT_POSITIVE)
+        if coin.add_ratio <= 0:
+            add(KEY_ADD_RATIO, TEXT_POSITIVE)
     if settings.daily_loss_limit <= 0:
         add(KEY_DAILY_LOSS_LIMIT, TEXT_POSITIVE)
     if settings.paper_funds <= 0:
@@ -126,53 +136,55 @@ def check_trade_settings(
     if markets and total != _HUNDRED:
         add(KEY_COIN_RATIOS, text_ratio_sum(total))
     # 범위
-    stop_ok = 0 < settings.stop_ratio < _HUNDRED
-    if not stop_ok:
-        add(KEY_STOP_RATIO, TEXT_STOP_RATIO)
-    if not 0 <= settings.mr_tolerable_loss < _HUNDRED:
-        add(KEY_TOLERABLE_LOSS, TEXT_TOLERABLE_LOSS)
-    if not 0 <= settings.tolerance <= TOLERANCE_MAX:
-        add(KEY_TOLERANCE, TEXT_TOLERANCE)
-    low, high = ORDER_INTERVAL_RANGE
-    if not low <= settings.order_interval_s <= high:
-        add(KEY_ORDER_INTERVAL, TEXT_ORDER_INTERVAL)
+    for coin in checked:
+        if not 0 < coin.stop_ratio < _HUNDRED:
+            add(KEY_STOP_RATIO, TEXT_STOP_RATIO)
+        if not 0 <= coin.mr_tolerable_loss < _HUNDRED:
+            add(KEY_TOLERABLE_LOSS, TEXT_TOLERABLE_LOSS)
+        if not 0 <= coin.tolerance <= TOLERANCE_MAX:
+            add(KEY_TOLERANCE, TEXT_TOLERANCE)
+        low, high = ORDER_INTERVAL_RANGE
+        if not low <= coin.order_interval_s <= high:
+            add(KEY_ORDER_INTERVAL, TEXT_ORDER_INTERVAL)
     low, high = BACKUP_DAYS_RANGE
     if not low <= settings.backup_days <= high:
-        add(KEY_BACKUP_DAYS, TEXT_BACKUP_DAYS)
+        add(KEY_BACKUP_DAYS, TEXT_BACKUP_DAYS_RANGE)
     # 금액의 하한과 코인 예산(쓸 수 있는 값일 때만 셈한다)
-    if settings.budget > 0 and stop_ok:
-        first_floor = first_buy_floor(min_order, settings.stop_ratio)
+    if settings.budget > 0:
         add_floor = min_order * FIRST_BUY_FLOOR_FACTOR
         for market, ratio in ratios.items():
-            if ratio <= 0:
+            coin = per_coin[market]
+            if ratio <= 0 or not 0 < coin.stop_ratio < _HUNDRED:
                 continue
+            first_floor = first_buy_floor(min_order, coin.stop_ratio)
             coin_budget = settings.budget * ratio / _HUNDRED
+            first_keys = _first_ratio_keys(coin)
             for key, value in first_keys:
                 if value is None or value <= 0:
                     continue
                 amount = coin_budget * value / _HUNDRED
                 if amount < first_floor:
                     add(key, text_first_floor(market, amount, first_floor))
-            if settings.add_ratio > 0:
-                amount = coin_budget * settings.add_ratio / _HUNDRED
+            if coin.add_ratio > 0:
+                amount = coin_budget * coin.add_ratio / _HUNDRED
                 if amount < add_floor:
                     add(KEY_ADD_RATIO, text_add_floor(market, amount, add_floor))
                 for _, value in first_keys:
                     if value is None or value <= 0:
                         continue
-                    if coin_budget * (value + settings.add_ratio) / _HUNDRED > coin_budget:
+                    if coin_budget * (value + coin.add_ratio) / _HUNDRED > coin_budget:
                         add(coin_ratio_key(market), text_over_coin_budget(market))
                         break
     return {key: "\n".join(texts) for key, texts in errors.items()}
 
 
-def _first_ratio_keys(settings: TradeSettings) -> tuple[tuple[str, Decimal | None], ...]:
+def _first_ratio_keys(coin: CoinTradeSettings) -> tuple[tuple[str, Decimal | None], ...]:
     """검사할 첫 매수 비율 칸: 고른 방식의 칸은 늘, 고르지 않은 방식의 칸은 채웠을 때만."""
-    chosen = KEY_FIRST_RATIO if settings.method is TradeMethod.TREND else KEY_MR_FIRST_RATIO
+    chosen = KEY_FIRST_RATIO if coin.method is TradeMethod.TREND else KEY_MR_FIRST_RATIO
     keys: list[tuple[str, Decimal | None]] = []
     for key, value in (
-        (KEY_FIRST_RATIO, settings.first_ratio),
-        (KEY_MR_FIRST_RATIO, settings.mr_first_ratio),
+        (KEY_FIRST_RATIO, coin.first_ratio),
+        (KEY_MR_FIRST_RATIO, coin.mr_first_ratio),
     ):
         if key == chosen or value is not None:
             keys.append((key, value))
