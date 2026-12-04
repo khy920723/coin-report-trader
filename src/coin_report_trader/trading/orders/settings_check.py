@@ -19,6 +19,7 @@
 from collections.abc import Iterable, Mapping
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 
+from coin_report_trader.core.budget import first_buy_floor as first_buy_floor
 from coin_report_trader.core.market import coin_label
 from coin_report_trader.core.texts import TEXT_BACKUP_DAYS_RANGE
 from coin_report_trader.core.trade import (
@@ -82,11 +83,6 @@ def text_add_floor(market: str, amount: Decimal, floor: Decimal) -> str:
 
 def text_over_coin_budget(market: str) -> str:
     return f"첫 매수와 추가 한 번을 합친 금액이 {coin_label(market)}의 예산보다 큽니다."
-
-
-def first_buy_floor(min_order: Decimal, stop_ratio: Decimal) -> Decimal:
-    """첫 매수 금액의 하한: 최소 주문 금액 ÷ (1 − 손절 비율) × 1.1(5.5절)."""
-    return min_order / (1 - stop_ratio / _HUNDRED) * FIRST_BUY_FLOOR_FACTOR
 
 
 def check_trade_settings(

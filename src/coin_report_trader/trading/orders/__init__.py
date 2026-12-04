@@ -7,8 +7,9 @@
 - `limits`: 한도(3.8.2). `states`: 식별과 상태(3.8.3). `errors`: 오류의 세 갈래(3.8.4).
 - `settings_check`: 설정의 받지 않는 값(3.11.2).
 
-`__all__`에는 이 폴더에서 정의한 이름만 넣는다(`core/trade.py`의 타입을 다시 내보내지 않는다.
-M3 명세 4절 3번).
+`min_budget`과 `first_buy_floor`는 `core/budget.py`에 있고(화면도 쓴다) 여기서는 다시 내보내기만
+한다(`__all__`에는 넣지 않는다). `__all__`에는 이 폴더에서 정의한 이름만 넣는다(`core/trade.py`의
+타입을 다시 내보내지 않는다. M3 명세 4절 3번).
 """
 
 from coin_report_trader.trading.orders.decide import Decision, decide
@@ -18,12 +19,14 @@ from coin_report_trader.trading.orders.errors import (
     error_branch,
 )
 from coin_report_trader.trading.orders.limits import BuyContext, check_buy, check_cancel_cap
-from coin_report_trader.trading.orders.min_budget import min_budget
+from coin_report_trader.trading.orders.min_budget import min_budget as min_budget
 from coin_report_trader.trading.orders.prices import buy_qty, price_guard_ok, round_to_tick
 from coin_report_trader.trading.orders.settings_check import (
     check_trade_settings,
     coin_ratio_key,
-    first_buy_floor,
+)
+from coin_report_trader.trading.orders.settings_check import (
+    first_buy_floor as first_buy_floor,
 )
 from coin_report_trader.trading.orders.states import (
     STATE_CHANGES,
@@ -51,8 +54,6 @@ __all__ = [
     "coin_ratio_key",
     "decide",
     "error_branch",
-    "first_buy_floor",
-    "min_budget",
     "new_uid",
     "price_guard_ok",
     "round_to_tick",
