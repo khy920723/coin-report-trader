@@ -45,6 +45,8 @@ from coin_report_trader.core import (
     BookSource,
     CandleUnit,
     Clock,
+    CoinQuote,
+    CoinQuoteListView,
     CoinView,
     ErrorPauseCause,
     HistoryTab,
@@ -115,7 +117,7 @@ from coin_report_trader.storage.candles import (
 )
 from coin_report_trader.storage.database import open_database
 from coin_report_trader.storage.settings import (
-    FIRST_SETUP_LEVEL_STAGE3,
+    migrate_to_coin_settings,
     read_fetched_at,
     read_first_setup_level,
     read_settings,
@@ -135,6 +137,7 @@ from .alert_rules import (
     RepeatRules,
 )
 from .autostart import WindowsAutostart, current_command
+from .coin_values import coin_candle_count, coin_rows_for_legacy_save
 from .live_engine import LiveEngineMixin
 from .live_flow import KeyTask, LiveMixin, LiveTask
 from .memory_alerts import MemoryAlert, MemoryAlerts
@@ -183,6 +186,12 @@ CLEANUP_INTERVAL: Final = 3600.0
 STATES_WAIT_SECONDS: Final = 30.0
 """켤 때 차례 1에서 보내기 스레드의 주소 상태를 기다리는 가장 긴 실제 시간. 지나면 모두 읽지
 못한 것으로 보고 이어간다(보내기 스레드가 보관소에서 막혀도 받기가 시작되도록)."""
+
+
+def _level_is_stage3(level: str | None) -> bool:
+    """`first_setup_level`이 3단계 이후의 값이다("3"과 코인마다 값이 있는 "4"는 처음 설정을 마친
+    기록이다. 처음 설정 명세 3.4.4)."""
+    return level is not None and level.isascii() and level.isdigit() and int(level) >= 3
 
 
 def _four_choices(choices: tuple[AiChoice, ...] | None) -> tuple[AiChoice, ...] | None:
@@ -470,6 +479,11 @@ class DataWorker(
     def refresh_markets(self) -> None:
         self._put("refresh")
 
+    def refresh_coin_quotes(self) -> None:
+        """처음 설정의 코인 표(S1)의 시세를 읽는다. 결과는 `CoinQuoteListView`로 온다(처음 설정
+        명세 3.3, 3.11). 부르는 때(S1을 열 때, 새로 고침, 보이는 동안 60초마다)는 화면이 정한다."""
+        self._put("quotes")
+
     def save_settings(
         self,
         coins: tuple[str, ...],
@@ -684,11 +698,28 @@ class DataWorker(
             self._alerts_open = True
             self._post_alerts(STAGE_STARTUP)
 
+    def _migrate_settings(self) -> StorageError | None:
+        """켤 때 이전 설정을 코인마다 값으로 한 번 옮긴다(처음 설정 명세 3.4.3). 쓰지 못하면
+        그 오류를 돌려주고(부르는 쪽이 읽은 뒤 A-29, 단계 "설정 저장"을 남긴다) 읽기 폴백으로
+        계속한다(오류 멈춤에 들지 않는다)."""
+        assert self._conn is not None
+        try:
+            migrated = migrate_to_coin_settings(self._conn)
+        except StorageError as exc:
+            return exc
+        except Exception as exc:  # 옮기지 못해도 읽기 폴백으로 계속한다
+            log.error("설정을 옮기지 못했습니다: %s", type(exc).__name__)
+            return None
+        if migrated:
+            self._rules.a29_succeeded(STAGE_SETTINGS_SAVE, None)
+        return None
+
     def _read_settings_and_start(self) -> None:
         if self._conn is None:
             self._settings_unreadable()
             self._publish_alerts_first()
             return
+        migrate_error = self._migrate_settings()
         try:
             view = self._stage3_view(read_settings(self._conn))
         except Exception as exc:  # 읽기의 실패와 그 밖의 예외 모두 "설정을 읽지 못함"이다
@@ -696,6 +727,8 @@ class DataWorker(
             self._settings_unreadable()
             self._publish_alerts_first()
             return
+        if migrate_error is not None:  # 읽을 수 있을 때만 남긴다(읽기 실패의 알림과 겹치지 않게)
+            self._emit_save_failed(STAGE_SETTINGS_SAVE, None, migrate_error)
         view = self._match_autostart_at_start(view)
         self._settings = view
         self._settings_failed = False
@@ -855,6 +888,8 @@ class DataWorker(
             self._guard(action, STAGE_RECONCILE)
         elif task == "refresh":
             self._guard(self._refresh_markets, STAGE_MARKETS)
+        elif task == "quotes":
+            self._refresh_coin_quotes()
         elif task == "retry":
             self._guard(self._retry_candles)
 
@@ -1006,6 +1041,34 @@ class DataWorker(
             self._rules.a31_succeeded()
             self._post(self._markets_view(LoadState.READY, markets=tuple(markets)))
 
+    def _refresh_coin_quotes(self) -> None:
+        """처음 설정의 코인 표(S1)의 시세를 한 번 읽어 `CoinQuoteListView`로 보낸다(처음 설정 명세
+        3.3). 요청은 봉 받기와 같은 요청 한도 장치를 거친다(`QuoteClient.read_market_stats`).
+        시세는 보여 주기만 한다: 저장하지 않고 로그, 알림에도 쓰지 않으며, 읽지 못해도 알림과 오류
+        멈춤을 만들지 않는다(오류 이름만 화면에 간다). 코인 목록을 아직 받지 못했으면
+        읽지 않는다."""
+        listed = self._markets_listed
+        if listed is None or self._stop.is_set():
+            return
+        if self._is_blocked():
+            self._post(CoinQuoteListView(error_name=ERROR_BLOCKED))
+            return
+        assert self._client is not None
+        try:
+            stats = self._client.read_market_stats(tuple(sorted(listed)))
+        except QuoteError as exc:
+            if exc.error_name == ERROR_BLOCKED:
+                self._set_block(exc.retry_after)
+            self._post(CoinQuoteListView(error_name=exc.error_name))
+        except Exception as exc:
+            self._post(CoinQuoteListView(error_name=type(exc).__name__))
+        else:
+            quotes = tuple(
+                CoinQuote(stat.market, stat.price, stat.change_rate, stat.trade_value)
+                for stat in stats
+            )
+            self._post(CoinQuoteListView(quotes, as_of=self._clock.now()))
+
     def _save_settings(self, task: _SaveTask) -> None:
         current = self._settings
         assert current is not None
@@ -1043,6 +1106,10 @@ class DataWorker(
         autostart = current.autostart if task.autostart is None else task.autostart
         four = _four_choices(task.ai_choices)
         stored_choices = current.ai_choices if four is None else four
+        legacy_rows = coin_rows_for_legacy_save(
+            current, task.trade, task.coins, task.candle_count, four
+        )
+        write_trade = task.trade if legacy_rows is None else legacy_rows
         new = SettingsView(
             task.coins,
             task.retention_days,
@@ -1053,7 +1120,7 @@ class DataWorker(
             autostart_supported=current.autostart_supported,
             autostart_error=current.autostart_error,
             ai_choices=four or (),  # 빈 묶음은 저장된 칸을 그대로 둔다(M2 명세 3.10)
-            trade=task.trade,  # `None`이면 저장된 매매 칸을 건드리지 않는다(M3 명세 3.11.2)
+            trade=write_trade,  # `None`이면 저장된 매매 칸을 건드리지 않는다(M3 명세 3.11.2)
             live=live,  # `None`이면 저장된 실거래 설정을 건드리지 않는다(M5 명세 3.7.5)
         )
         try:
@@ -1083,6 +1150,10 @@ class DataWorker(
             trade=stored.trade,
             live=stored.live,
         )
+        coin_rows = {} if write_trade is None else write_trade.coin_settings
+        by_coin = bool(coin_rows)
+        if by_coin:  # 코인마다 값으로 저장하면 전체 하나의 값은 맨 앞 코인의 값을 읽어 온 것이다
+            new = replace(new, candle_count=stored.candle_count, ai_choices=stored.ai_choices)
         first_trade = new.first_setup_done and not current.first_setup_done
         if task.autostart is not None and new.autostart_supported:
             # 저장 때 맞추기(3.16.2): 설정 값의 저장은 이미 됐고, 레지스트리의 실패는 글로만 남는다.
@@ -1102,7 +1173,8 @@ class DataWorker(
             self._guard(self._backup_check, STAGE_BACKUP)
         self._guard(lambda: self._after_trade_save(current, new, first_trade), STAGE_ORDER)
         self._guard(self._post_live_views, STAGE_SETTINGS_SAVE)
-        if four is not None:  # 네 칸을 저장한 때(저장이 성공한 뒤) `check()`(M2 명세 3.5.4)
+        coin_ai = any(coin.ai for coin in coin_rows.values())
+        if four is not None or coin_ai:  # 네 칸을 저장한 뒤 `check()`(M2 명세 3.5.4)
             self._guard(self._after_ai_choices_saved, STAGE_REPORT)
         self._cleanup_old(always_post=True)  # 보관 기간을 저장한 직후(3.9)
         if unit_changed:
@@ -1115,13 +1187,14 @@ class DataWorker(
                 self._fetch_round()
 
     def _stage3_view(self, view: SettingsView) -> SettingsView:
-        """3단계의 `first_setup_done`(M3 명세 3.11.3): `first_setup_level`이 "3"이고 3단계의 꼭
-        넣는 키가 모두 있을 때만 참이다. 예전 기록("1", "2")은 처음 설정을 다시 보인다."""
+        """3단계의 `first_setup_done`(M3 명세 3.11.3): `first_setup_level`이 "3" 이상("4"는 코인마다
+        값이 있는 처음 설정을 마친 기록. 처음 설정 명세 3.4.4)이고 3단계의 꼭 넣는 키가 모두 있을
+        때만 참이다. 예전 기록("1", "2")은 처음 설정을 다시 보인다."""
         if not view.first_setup_done:
             return view
         assert self._conn is not None
         level = read_first_setup_level(self._conn)
-        done = level == FIRST_SETUP_LEVEL_STAGE3 and view.trade is not None
+        done = _level_is_stage3(level) and view.trade is not None
         return view if done else replace(view, first_setup_done=False)
 
     def _coins_listed(self, coins: tuple[str, ...]) -> bool:
@@ -1263,7 +1336,7 @@ class DataWorker(
     def _fetch_coin(self, market: str) -> _CoinResult:
         assert self._client is not None
         assert self._conn is not None
-        chosen = self._chosen()
+        chosen = self._chosen(market)
         assert chosen is not None
         unit, count = chosen
         result = _CoinResult(market)
@@ -1365,18 +1438,21 @@ class DataWorker(
 
     # --- 값과 `CoinView`, `MarketsView` ---------------------------------------------------------
 
-    def _chosen(self) -> tuple[CandleUnit, int] | None:
+    def _chosen(self, market: str | None = None) -> tuple[CandleUnit, int] | None:
         """저장된 봉 단위와 봉 개수. 둘 중 하나라도 없으면 `None`(받지도 `CoinView`를 보내지도
-        않는다. 3.5.4)."""
+        않는다. 3.5.4). `market`이 있으면 그 코인의 봉 개수다(코인마다 값. 처음 설정 명세 3.4.1)."""
         settings = self._settings
         if settings is None or settings.candle_unit is None or settings.candle_count is None:
             return None
-        return CandleUnit(settings.candle_unit), settings.candle_count
+        count = settings.candle_count if market is None else coin_candle_count(settings, market)
+        if count is None:
+            return None
+        return CandleUnit(settings.candle_unit), count
 
     def _read_stats(self, market: str) -> tuple[BarStats, bool]:
         """저장된 봉으로 봉 통계와 `last_incomplete`를 셈한다."""
         assert self._conn is not None
-        chosen = self._chosen()
+        chosen = self._chosen(market)
         assert chosen is not None
         unit, count = chosen
         now = self._clock.now()
@@ -1441,7 +1517,7 @@ class DataWorker(
         blocked_until = self._blocked_until if blocked else None
         fetched_at = self._fetched_at(market)
         as_of = self._clock.now()
-        chosen = self._chosen()
+        chosen = self._chosen(market)
         if computed is None and chosen is not None:
             # 셈한 값이 없어도 `stats`는 늘 담는다(3.4). 봉이 하나도 없는 값이다.
             computed = (empty_bar_stats(market, chosen[0], chosen[1]), False)

@@ -18,7 +18,7 @@
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Final
@@ -73,12 +73,13 @@ from coin_report_trader.trading.live import (
     LIVE_TRADING_ALLOWED,
     RoundReport,
     SettingEvent,
-    count_paper_rounds,
     live_account_for_limits,
     live_blocks,
     live_budget_fits,
     live_settings_ok,
+    paper_round_counts,
     select_exchange,
+    with_default_live_budget,
 )
 from coin_report_trader.trading.orders import check_trade_settings
 from coin_report_trader.trading.orders.settings_check import (
@@ -106,6 +107,7 @@ from coin_report_trader.vault import (
 )
 
 from . import alert_rules
+from .coin_values import coin_candle_count
 from .trade_round import _summary
 
 log = logging.getLogger(__name__)
@@ -309,9 +311,12 @@ class LiveMixin:
                 log.warning("업비트 연결을 닫지 못했습니다: %s", type(exc).__name__)
 
     def _key_editable(self) -> bool:
-        """키를 넣고 지울 수 있는지: 모의매매의 멈춤 상태(사용자 멈춤이나 오류 멈춤. 3.7.4, 3.8)."""
+        """키를 넣고 지울 수 있는지: 모의매매의 멈춤 상태(사용자 멈춤이나 오류 멈춤. 3.7.4, 3.8).
+        처음 설정을 마치기 전에는 멈춤 상태로 본다(처음 설정 명세 3.7)."""
+        if not self._trade_active():
+            return True
         state = self._pause
-        return self._trade_active() and self._mode is Mode.PAPER and (state.user or state.error)
+        return self._mode is Mode.PAPER and (state.user or state.error)
 
     def _key_view(self, message: str | None = None) -> UpbitKeyView:
         created = self._key_created if self._key_present else None
@@ -325,8 +330,11 @@ class LiveMixin:
         )
 
     def _post_key_view(self, message: str | None = None) -> None:
-        if self._trade_active():
-            self._post(self._key_view(message))
+        if self._conn is None:
+            return
+        if not self._key_read:
+            self._load_key()
+        self._post(self._key_view(message))
 
     def _do_save_key(self, task: KeyTask) -> None:
         if not self._key_editable():
@@ -368,7 +376,8 @@ class LiveMixin:
         self._on_key_changed()
 
     def _do_delete_key(self) -> None:
-        if not self._key_editable():
+        # 키 지우기는 처음 설정에 없다(설정 화면에서만. 처음 설정 명세 3.7)
+        if not self._trade_active() or not self._key_editable():
             self._post(SaveResult(SAVE_TARGET_UPBIT_KEY, False, TEXT_KEY_LOCKED))
             self._post_key_view()
             return
@@ -458,6 +467,10 @@ class LiveMixin:
     def _post_live_views(self) -> None:
         """켤 때 차례 5와 바뀔 때마다: `LiveStatusView`와 `UpbitKeyView`."""
         if not self._trade_active():
+            if not self._key_read:
+                self._load_key()
+            if self._key_present:  # 처음 설정의 S8이 있는 키의 상태를 본다(처음 설정 명세 3.7)
+                self._post_key_view()
             return
         self._post_live_status()
         self._post_key_view()
@@ -482,11 +495,16 @@ class LiveMixin:
             SettingEvent(kind=event.kind, market=event.market, utc=event.utc)
             for event in trade_store.list_setting_events(self._conn, Mode.PAPER)
         ]
-        counts = {coin: count_paper_rounds(coin, trade.method, reports, events) for coin in coins}
+        counts = paper_round_counts(coins, trade, reports, events)
         return counts, read_live_rounds_n(self._conn)
 
-    def _live_block_texts(self) -> tuple[tuple[str, ...], dict[str, int], int, bool]:
-        """(막힌 까닭의 글, 코인마다 센 수, N, 전량 매도 기록)."""
+    def _live_block_texts(
+        self, fill_budget: bool = False
+    ) -> tuple[tuple[str, ...], dict[str, int], int, bool]:
+        """(막힌 까닭의 글, 코인마다 센 수, N, 전량 매도 기록).
+
+        `fill_budget`: 실거래 예산이 비어 있어도 조건 7에서 막지 않는다(켜는 차례가 읽은 원화로
+        채운다. 처음 설정 명세 3.5.3)."""
         settings: SettingsView = self._settings
         trade: TradeSettings | None = None if settings is None else settings.trade
         coins = () if settings is None else tuple(settings.coins)
@@ -494,7 +512,10 @@ class LiveMixin:
             return (LiveBlock.NO_SETTINGS.value,), {}, 0, False
         counts, rounds_n = self._live_counts(trade, coins)
         sold = trade_store.has_sold_all(self._conn, Mode.PAPER)
-        ok = live_settings_ok(settings.live, trade, coins, self._min_order)
+        checked = settings.live
+        if fill_budget and checked is not None and checked.budget is None:
+            checked = replace(checked, budget=trade.budget)
+        ok = live_settings_ok(checked, trade, coins, self._min_order)
         blocks = live_blocks(
             allowed=_allowed(),
             key_present=self._key_present,
@@ -615,7 +636,7 @@ class LiveMixin:
         if self._mode is Mode.LIVE:
             self._post_live_status()
             return None
-        texts, _, _, _ = self._live_block_texts()
+        texts, _, _, _ = self._live_block_texts(fill_budget=True)
         if texts:
             self._post_live_status()
             return None
@@ -625,6 +646,14 @@ class LiveMixin:
             self._post(SaveResult(SAVE_TARGET_LIVE_ON, False, read))
             return None
         account, prices = read
+        live = with_default_live_budget(live, account)  # 비어 있으면 읽은 원화(3.5.3)
+        coins = self._trade_coins()
+        if live.budget is None or live.budget <= 0:
+            self._post(SaveResult(SAVE_TARGET_LIVE_ON, False, TEXT_POSITIVE))
+            return None
+        if not live_settings_ok(live, self._settings.trade, coins, self._min_order):
+            self._post_live_status((LiveBlock.NO_SETTINGS.value,))  # 채운 예산이 받지 않는 값
+            return None
         view = self._live_confirm(live, account, prices)
         if view is None:
             return None
@@ -652,7 +681,7 @@ class LiveMixin:
             holding = holding_of(limits, coin)
             if holding is None or holding.qty <= 0 or holding.avg_price is None:
                 continue
-            line = stop_line(holding.avg_price, trade.stop_ratio)
+            line = stop_line(holding.avg_price, trade.coin(coin).stop_ratio)
             price = prices.get(coin)
             if line is None or price is None or price > line or coin in self._live_below_shown:
                 continue
@@ -756,8 +785,20 @@ class LiveMixin:
                 self._post(SaveResult(SAVE_TARGET_SETTINGS, False, TEXT_NEW_COIN_LIVE))
                 return False, None
             old = current.trade
-            method_changed = trade is not None and old is not None and trade.method != old.method
-            count_changed = candle_count is not None and candle_count != current.candle_count
+            method_changed = (
+                trade is not None
+                and old is not None
+                and (
+                    trade.method != old.method
+                    or any(trade.coin(coin).method != old.coin(coin).method for coin in coins)
+                )
+            )
+            count_changed = (
+                candle_count is not None and candle_count != current.candle_count
+            ) or any(
+                _count_differs(_new_count(trade, coin, candle_count), current, coin)
+                for coin in coins
+            )
             if method_changed or count_changed:
                 self._post(SaveResult(SAVE_TARGET_SETTINGS, False, TEXT_PAPER_ONLY))
                 return False, None
@@ -832,3 +873,16 @@ def _rename_live_errors(checked: Mapping[str, str], coins: tuple[str, ...]) -> d
 def _allowed() -> bool:
     """실거래 허용 값(3.7.1). 시험이 이 모듈의 이름을 바꿔 거짓의 판을 흉내 낸다(F20)."""
     return bool(LIVE_TRADING_ALLOWED)
+
+
+def _new_count(trade: TradeSettings | None, coin: str, candle_count: int | None) -> int | None:
+    """저장하려는 그 코인의 봉 개수. 코인마다 값에 있으면 그것이고, 없으면 전체 하나의 값이다."""
+    if trade is not None:
+        count = trade.coin_settings.get(coin)
+        if count is not None and count.candle_count is not None:
+            return int(count.candle_count)
+    return candle_count
+
+
+def _count_differs(new: int | None, current: SettingsView, coin: str) -> bool:
+    return new is not None and new != coin_candle_count(current, coin)

@@ -1,7 +1,7 @@
 """화면이 부르는 `UiActions`(M1 명세 3.8의 동작 표). 동작마다 맡은 스레드의 큐에 넣고 바로 돌아온다.
 
-- 자료 스레드의 큐: `refresh_markets`, `save_settings`, `retry_candles`, `mark_seen`,
-  `delete_alert`, `clear_alerts`
+- 자료 스레드의 큐: `refresh_markets`, `refresh_coin_quotes`, `save_settings`, `retry_candles`,
+  `mark_seen`, `delete_alert`, `clear_alerts`
 - 보내기 스레드의 큐: `save_webhook`, `delete_webhook`, `send_test`(자료 스레드를 거치지 않는다)
 
 모두 Qt의 주 스레드에서 부른다.
@@ -32,6 +32,9 @@ class AppActions:
 
     def refresh_markets(self) -> None:
         self._data.refresh_markets()
+
+    def refresh_coin_quotes(self) -> None:
+        self._data.refresh_coin_quotes()
 
     def save_settings(
         self,
