@@ -3,8 +3,10 @@
 값 이름, 필드, 글은 명세 그대로다. 값이 곧 CSV와 화면의 글이다(3.8).
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Final
 
 
@@ -58,6 +60,57 @@ class AiChoice:
     model: str
     """`CLAUDE_MODELS`의 하나."""
     effort: Effort
+
+
+class ModelProfile(StrEnum):
+    """모델 구성(처음 설정 명세 3.6). 구성의 이름은 저장하지 않는다. 네 칸의 값이 구성 하나와 같으면
+    그 구성이고 아니면 `CUSTOM`이다(`profile_of`)."""
+
+    BALANCED = "균형형"
+    SAVER = "절약형"
+    PRECISE = "정밀형"
+    CUSTOM = "사용자 지정"
+
+
+def _profile(session: tuple[str, Effort], search: tuple[str, Effort], candle: tuple[str, Effort],
+             final: tuple[str, Effort]) -> Mapping[AiSlot, AiChoice]:  # fmt: skip
+    pairs = {AiSlot.SESSION: session, AiSlot.SEARCH: search, AiSlot.CANDLE: candle,
+             AiSlot.FINAL: final}  # fmt: skip
+    return MappingProxyType(
+        {slot: AiChoice(slot, model, effort) for slot, (model, effort) in pairs.items()}
+    )
+
+
+PROFILES: Final[Mapping[ModelProfile, Mapping[AiSlot, AiChoice]]] = MappingProxyType(
+    {
+        ModelProfile.BALANCED: _profile(
+            ("haiku", Effort.LOW), ("haiku", Effort.MEDIUM),
+            ("sonnet", Effort.MEDIUM), ("opus", Effort.HIGH),
+        ),
+        ModelProfile.SAVER: _profile(
+            ("haiku", Effort.LOW), ("haiku", Effort.MEDIUM),
+            ("haiku", Effort.HIGH), ("sonnet", Effort.HIGH),
+        ),
+        ModelProfile.PRECISE: _profile(
+            ("haiku", Effort.LOW), ("sonnet", Effort.MEDIUM),
+            ("sonnet", Effort.HIGH), ("opus", Effort.HIGH),
+        ),
+    }
+)  # fmt: skip
+"""구성 셋의 네 칸(처음 설정 명세 3.6의 표). `CUSTOM`은 값이 없다. 처음 값은 `BALANCED`다."""
+
+
+def profile_of(ai: Mapping[AiSlot, AiChoice]) -> ModelProfile:
+    """네 칸의 모델과 노력이 구성 하나의 값과 같으면 그 구성, 아니면 `CUSTOM`이다. 칸이 하나라도
+    없으면 `CUSTOM`이다."""
+    for profile, values in PROFILES.items():
+        if all(
+            (choice := ai.get(slot)) is not None
+            and (choice.model, choice.effort) == (want.model, want.effort)
+            for slot, want in values.items()
+        ):
+            return profile
+    return ModelProfile.CUSTOM
 
 
 class SearchJudgment(StrEnum):

@@ -22,8 +22,9 @@ from coin_report_trader.core.exchange import (
     OrderSnapshot,
     PlaceResult,
 )
-from coin_report_trader.core.market import Candle, CandleUnit, Market
+from coin_report_trader.core.market import Candle, CandleUnit, CoinQuote, Market
 from coin_report_trader.core.trade import (
+    CoinTradeSettings,
     FillRecord,
     OrderPlan,
     OrderRecord,
@@ -67,6 +68,17 @@ class MultiPriceSource(Protocol):
 
     def get_prices(self, markets: tuple[str, ...]) -> Mapping[str, Decimal]:
         """여러 마켓의 현재가를 요청 한 번으로 읽는다. 실패는 `QuoteError`다."""
+        ...
+
+
+@runtime_checkable
+class CoinQuoteSource(Protocol):
+    """처음 설정의 코인 표의 시세(처음 설정 명세 3.3, 3.11). `QuoteSource`에 더하지 않고
+    따로 둔다."""
+
+    def get_coin_quotes(self, markets: tuple[str, ...]) -> tuple[CoinQuote, ...]:
+        """물은 마켓의 현재가, 전일대비, 거래대금을 물은 차례대로 준다. 거래소 요청 한 번이고 실패는
+        `QuoteError`다. 값이 없는 칸은 `None`이다."""
         ...
 
 
@@ -344,6 +356,11 @@ class UiActions(Protocol):
 
     def refresh_markets(self) -> None: ...
 
+    def refresh_coin_quotes(self) -> None:
+        """코인 표(처음 설정 S1)의 시세를 읽는다. 결과로 `CoinQuoteListView`가 온다(처음 설정
+        명세 3.11)."""
+        ...
+
     def save_settings(
         self,
         coins: tuple[str, ...],
@@ -357,7 +374,16 @@ class UiActions(Protocol):
         trade: TradeSettings | None = None,
         accept_below_stop: tuple[str, ...] = (),
         live: LiveSettings | None = None,
-    ) -> None: ...
+        coin_settings: Mapping[str, CoinTradeSettings] | None = None,
+    ) -> None:
+        """설정과 처음 설정을 저장한다(처음 설정의 저장도 `first_setup=True`인 이 동작이다).
+
+        `coin_settings`(처음 설정 명세 3.11)는 코인마다 값이다. 키는 고른 코인(`coins`)과 같고
+        `None`이면 코인마다 값을 건드리지 않는다. 주면 `trade`, `candle_count`, `ai_choices`의
+        전체 하나의 값보다 앞선다. 그 셋은 코인마다 값으로 다 옮겨 갈 때까지 지금 뜻 그대로 남긴
+        과도기의 인자다(처음 설정 명세 4절의 3번).
+        """
+        ...
 
     def load_reports(self, market: str, mode: Mode | None = None) -> None: ...
 

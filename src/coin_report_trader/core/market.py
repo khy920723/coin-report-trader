@@ -73,3 +73,17 @@ class Market:
 def coin_label(market: str) -> str:
     """화면과 디스코드에 보이는 코인 글: 마켓 코드에서 앞의 `KRW-`를 뗀 기호."""
     return market.removeprefix(MARKET_PREFIX)
+
+
+@dataclass(frozen=True)
+class CoinQuote:
+    """처음 설정의 코인 표(S1)에 보이는 시세 한 줄(처음 설정 명세 3.3, 3.11). 값이 없으면
+    `None`이다."""
+
+    market: str
+    price: Decimal | None
+    """현재가(원)."""
+    change_rate: Decimal | None
+    """전일대비: 전일 종가 대비 변화율(소수, 부호 있음. 0.0123은 +1.23%)."""
+    trade_value: Decimal | None
+    """24시간 누적 거래대금(원)."""

@@ -5,13 +5,14 @@
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
 
+from coin_report_trader.core.ai import AiChoice, AiSlot
 from coin_report_trader.core.alerts import Mode
 
 
@@ -179,7 +180,19 @@ STOP_CHECK_SECONDS: Final = 60
 CANCEL_CONFIRM_SECONDS: Final = 10
 UNCONFIRMED_CLOSE_SECONDS: Final = 600
 DAILY_CANCEL_LIMIT: Final = 48
-BACKUP_DAYS_RANGE: Final = (1, 365)
+BACKUP_DAYS_RANGE: Final = (1, 730)
+"""DB 백업을 남기는 날 수의 범위(처음 설정 명세 3.10)."""
+BACKUP_DAYS_OPTIONS: Final = (30, 90, 180, 365, 730)
+"""DB 백업 고르기의 목록(30·90·180·365일, 2년=730일. 처음 값은 30일)."""
+BUDGET_RANGE: Final = (Decimal(100000), Decimal(100000000))
+"""예산(원)의 범위. 정수(처음 설정 명세 3.5.1)."""
+PAPER_FUNDS_RANGE: Final = BUDGET_RANGE
+"""모의매매 가상 자금(원)의 범위. 예산과 같다."""
+QUOTE_REFRESH_SECONDS: Final = 60
+"""코인 표(S1)가 보이는 동안 시세를 다시 읽는 간격(처음 설정 명세 3.3)."""
+FIRST_SETUP_LEVEL_COIN_SETTINGS: Final = "4"
+"""`first_setup_level`의 새 값: 코인마다 값이 있는 처음 설정을 마친 기록(처음 설정 명세 3.4.4).
+`"3"`(`FIRST_SETUP_LEVEL_STAGE3`)보다 크고, 글로 견주어도 그렇다."""
 STARTUP_RETRY_SECONDS: Final = 60
 """켜는 차례의 단계가 실패하면 이만큼 뒤에 그 단계부터 다시 한다(M4 명세 3.4)."""
 STARTUP_ALERT_AFTER: Final = 5
@@ -189,13 +202,44 @@ STANDBY_GAP_SECONDS: Final = 180
 
 
 @dataclass(frozen=True)
+class CoinTradeSettings:
+    """코인마다 정하는 값(처음 설정 명세 3.4.1, 3.11). 필드의 타입은 `TradeSettings`의 같은 이름과
+    같다."""
+
+    first_ratio: Decimal | None
+    """추세추종 첫 매수 비율(%). 고르지 않은 방식이면 `None`일 수 있다."""
+    mr_first_ratio: Decimal | None
+    """평균회귀 첫 매수 비율(%). 고르지 않은 방식이면 `None`일 수 있다."""
+    add_ratio: Decimal
+    """추가 한 번의 비율(%)."""
+    tolerance: Decimal
+    """허용 범위(%)(M3 명세 3.8.5)."""
+    stop_ratio: Decimal
+    """손절 비율(%)."""
+    order_interval_s: int
+    method: TradeMethod
+    mr_sell_unknown_fee: bool
+    """'팔지'."""
+    mr_tolerable_loss: Decimal
+    """감내할 손해(%)."""
+    candle_count: int | None
+    """봉 개수(100, 200, 500). 저장되지 않았으면 `None`."""
+    ai: Mapping[AiSlot, AiChoice]
+    """네 칸의 모델과 노력 값. 저장되지 않은 칸은 없다."""
+
+
+@dataclass(frozen=True)
 class TradeSettings:
     budget: Decimal
     """예산(원)."""
     coin_ratios: Mapping[str, Decimal]
     """마켓 코드에서 투자 비율(%)."""
     first_ratio: Decimal | None
-    """추세추종 첫 매수 비율(%). 고르지 않은 방식이면 `None`일 수 있다."""
+    """추세추종 첫 매수 비율(%). 고르지 않은 방식이면 `None`일 수 있다.
+
+    이 필드부터 `mr_tolerable_loss`까지의 일곱 필드와 `order_interval_s`, `method`는 코인마다 값
+    (`coin_settings`)으로 옮겨 가는 중의 지금 필드다. 이 필드를 읽는 층이 다 옮겨 갈 때까지
+    그대로 남기고, 새 코드는 `coin(market)`을 쓴다(처음 설정 명세 4절의 3번)."""
     mr_first_ratio: Decimal | None
     """평균회귀 첫 매수 비율(%). 고르지 않은 방식이면 `None`일 수 있다."""
     add_ratio: Decimal
@@ -216,10 +260,35 @@ class TradeSettings:
     paper_funds: Decimal
     """모의매매 가상 자금(원)."""
     backup_days: int
+    coin_settings: Mapping[str, CoinTradeSettings] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    """마켓 코드에서 코인마다 값(처음 설정 명세 3.11). 없으면 `coin`이 위의 전체 하나의 값으로
+    대신한다(읽기 폴백. 같은 명세 3.4.3)."""
 
     def coin_budget(self, market: str) -> Decimal:
         """코인 예산: `budget × coin_ratios[market] ÷ 100`. 원 아래를 버리지 않는다(5.5절)."""
         return self.budget * self.coin_ratios[market] / Decimal(100)
+
+    def coin(self, market: str) -> CoinTradeSettings:
+        """그 코인의 값. `coin_settings`에 있으면 그것이고, 없으면 전체 하나의 값으로 만든 것이다
+        (봉 개수와 모델·노력은 이 값에 없으므로 `None`과 빈 묶음이다)."""
+        found = self.coin_settings.get(market)
+        if found is not None:
+            return found
+        return CoinTradeSettings(
+            first_ratio=self.first_ratio,
+            mr_first_ratio=self.mr_first_ratio,
+            add_ratio=self.add_ratio,
+            tolerance=self.tolerance,
+            stop_ratio=self.stop_ratio,
+            order_interval_s=self.order_interval_s,
+            method=self.method,
+            mr_sell_unknown_fee=self.mr_sell_unknown_fee,
+            mr_tolerable_loss=self.mr_tolerable_loss,
+            candle_count=None,
+            ai=MappingProxyType({}),
+        )
 
 
 @dataclass(frozen=True)

@@ -21,9 +21,10 @@ from coin_report_trader.core.ai import (
 )
 from coin_report_trader.core.alerts import AlertCategory, Mode
 from coin_report_trader.core.exchange import LiveConfirmView, LiveSettings
-from coin_report_trader.core.market import CandleUnit, Market
+from coin_report_trader.core.market import CandleUnit, CoinQuote, Market
 from coin_report_trader.core.stats import BarStats
 from coin_report_trader.core.trade import (
+    CoinTradeSettings,
     ErrorPauseCause,
     OrderRecord,
     PaperHolding,
@@ -108,6 +109,11 @@ class SettingsView:
     """저장된 매매 칸이 모두 있을 때만 값이 있다. 3단계 전(1·2단계)의 기록은 `None`(M3 명세 3.4)."""
     live: LiveSettings | None = None
     """저장된 실거래 설정(M5 명세 3.4). 3단계 전의 기록은 `None`."""
+    coin_settings: Mapping[str, CoinTradeSettings] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    """마켓 코드에서 코인마다 값(처음 설정 명세 3.11). 없으면 비어 있고, 읽는 쪽이 전체 하나의
+    값으로 대신한다(같은 명세 3.4.3의 읽기 폴백)."""
 
 
 @dataclass(frozen=True)
@@ -544,3 +550,18 @@ UiUpdate = (
     | UpbitKeyView
     | LiveConfirmView
 )
+
+
+@dataclass(frozen=True)
+class CoinQuoteListView:
+    """`refresh_coin_quotes`의 결과: 처음 설정의 코인 표에 보일 시세(처음 설정 명세 3.3, 3.11).
+
+    이 값은 어디에도 저장하지 않는다. 읽지 못하면 `quotes`가 비고 `error_name`이 있다(화면이
+    마지막 값을 흐리게 보인다).
+    """
+
+    quotes: tuple[CoinQuote, ...] = ()
+    as_of: datetime | None = None
+    """읽은 때(UTC). 읽지 못했으면 `None`."""
+    error_name: str | None = None
+    """읽지 못했을 때의 오류 이름(`ERROR_…`). 읽었으면 `None`."""
