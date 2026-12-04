@@ -74,6 +74,7 @@ from coin_report_trader.storage.candles import read_candles
 
 from . import alert_rules
 from .ai_threads import start_session
+from .coin_values import ai_choices_saved, coin_ai_choices
 from .problem_report import problem_source
 from .trade_round import _OrderTarget
 
@@ -145,7 +146,7 @@ class ReportRoundMixin:
     _put: Callable[..., None]
     _insert: Callable[..., bool]
     _emit_alert: Callable[..., bool]
-    _chosen: Callable[[], Any]
+    _chosen: Callable[..., Any]
     _is_blocked: Callable[[], bool]
     _set_block: Callable[..., None]
     _emit_save_failed: Callable[..., None]
@@ -155,7 +156,7 @@ class ReportRoundMixin:
     _round_may_trade: Callable[[], bool]
     _round_cleanup: Callable[..., None]
     _set_stage: Callable[..., None]
-    _mark_method: Callable[[int], None]
+    _mark_method: Callable[[int, str], None]
     _no_order: Callable[..., None]
     _order_for_report: Callable[..., None]
     _final_trades: Callable[[str], str]
@@ -196,7 +197,7 @@ class ReportRoundMixin:
         settings = self._settings
         if settings is None:
             return False
-        return {choice.slot for choice in settings.ai_choices} == set(AiSlot)
+        return ai_choices_saved(settings)
 
     def _set_ai_status(self, status: AiStatus, version: str | None) -> None:
         changed = (status, version) != (self._ai_status, self._ai_version)
@@ -411,7 +412,7 @@ class ReportRoundMixin:
                 finished_at=self._clock.now(),
             )
             report_store.finish_report(self._conn, report_id, record)
-            self._mark_method(report_id)
+            self._mark_method(report_id, market)
             self._no_order(_target(report_id, market, current, None), NoOrderReason.NO_JUDGMENT)
             self._post_report_list(market)
         spec = alert_rules.logged_out(tuple(sorted(self._sold_canceled)))
@@ -426,7 +427,7 @@ class ReportRoundMixin:
             market=market,
             created_at=self._clock.now(),
         )
-        self._mark_method(report_id)
+        self._mark_method(report_id, market)
         try:
             self._start_coin_session(current, market, report_id, stats_ok)
         except StorageError as exc:
@@ -468,7 +469,7 @@ class ReportRoundMixin:
             key=f"r{current.round_id}-{market}",
             market=market,
             files=files,
-            choices=tuple(self._settings.ai_choices),
+            choices=coin_ai_choices(self._settings, market),
             timeout_seconds=float(SESSION_TIMEOUT_SECONDS),
         )
         self._pending[report_id] = pending

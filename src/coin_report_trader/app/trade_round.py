@@ -117,6 +117,7 @@ from coin_report_trader.trading.risk.stop_loss import (
 from coin_report_trader.trading.upbit.errors import ErrorBranch, branch_of
 
 from . import alert_rules
+from .coin_values import coin_candle_count
 
 log = logging.getLogger(__name__)
 
@@ -409,7 +410,7 @@ class TradeMixin:
             holding = holding_of(account, market)
             if holding is None or holding.qty <= 0:
                 continue
-            line = stop_line(holding.avg_price, trade.stop_ratio)
+            line = stop_line(holding.avg_price, trade.coin(market).stop_ratio)
             if line is None or holding.avg_price is None:
                 continue
             price = self._read_quote_price(market)
@@ -432,7 +433,8 @@ class TradeMixin:
         if first:
             for market in after.coins:
                 self._setting_event(trade_store.SETTING_COIN_ADDED, market, None, now)
-                self._setting_event(trade_store.SETTING_METHOD_CHANGED, market, trade.method, now)
+                method = trade.coin(market).method
+                self._setting_event(trade_store.SETTING_METHOD_CHANGED, market, method, now)
         else:
             for market in after.coins:
                 if market not in before.coins:
@@ -442,18 +444,21 @@ class TradeMixin:
                     self._setting_event(trade_store.SETTING_COIN_REMOVED, market, None, now)
                     self._remove_coin(market)
             old = before.trade
-            if old is not None and old.method != trade.method:
+            if old is not None:
                 for market in after.coins:
+                    if market not in before.coins:  # 새 코인은 '코인 더함'만 남긴다
+                        continue
+                    method = trade.coin(market).method
+                    if old.coin(market).method != method:
+                        self._setting_event(trade_store.SETTING_METHOD_CHANGED, market, method, now)
+            for market in after.coins:
+                if market not in before.coins:
+                    continue
+                was = coin_candle_count(before, market)
+                now_count = coin_candle_count(after, market)
+                if was is not None and was != now_count:
                     self._setting_event(
-                        trade_store.SETTING_METHOD_CHANGED, market, trade.method, now
-                    )
-            if before.candle_count is not None and before.candle_count != after.candle_count:
-                for market in after.coins:
-                    self._setting_event(
-                        trade_store.SETTING_CANDLE_COUNT_CHANGED,
-                        market,
-                        str(after.candle_count),
-                        now,
+                        trade_store.SETTING_CANDLE_COUNT_CHANGED, market, str(now_count), now
                     )
         self._check_saved_trade(post_result=False)
         self._post_trade_views()
@@ -1009,10 +1014,10 @@ class TradeMixin:
             )
         return write_csv(FINAL_TRADES_COLUMNS, rows)
 
-    def _mark_method(self, report_id: int) -> None:
+    def _mark_method(self, report_id: int, market: str) -> None:
         trade = self._trade()
         if trade is not None:
-            trade_store.set_report_method(self._conn, report_id, trade.method)
+            trade_store.set_report_method(self._conn, report_id, trade.coin(market).method)
 
     def _no_order(self, target: _OrderTarget, reason: NoOrderReason) -> None:
         """주문하지 않은 까닭과 주문까지 걸린 시간(주문이 없으면 보고서까지와 같다)."""
@@ -1066,7 +1071,7 @@ class TradeMixin:
         rules = OrderRules(tick, min_order)
         holding = holding_of(account, market)
         decision = decide(
-            trade.method, view.direction, holding, price, view, trade, fee_rate, rules
+            trade.coin(market).method, view.direction, holding, price, view, trade, fee_rate, rules
         )
         stop_only = market in self._sold_canceled
         if decision.plan is None:
@@ -1255,11 +1260,11 @@ class TradeMixin:
     ) -> None:
         """`decide`가 정한 알림(A-3, A-4, A-9)."""
         if code == CODE_PRICE_GUARD:
-            predicted = trade.method is TradeMethod.MEAN_REVERSION
+            predicted = trade.coin(market).method is TradeMethod.MEAN_REVERSION
             base = view.predicted_price if predicted else None
             if base is None:
                 base = view.sell_price if view.direction is Direction.DOWN else view.buy_price
-            shown = self._widened(base, view, trade, rules, predicted)
+            shown = self._widened(base, view, market, trade, rules, predicted)
             spec = alert_rules.price_guard(
                 market,
                 predicted=predicted,
@@ -1276,7 +1281,13 @@ class TradeMixin:
             self._emit_alert(spec, self._rules.want_a3(market), module=_MODULE)
 
     def _widened(
-        self, base: Decimal | None, view: Any, trade: TradeSettings, rules: OrderRules, mr: bool
+        self,
+        base: Decimal | None,
+        view: Any,
+        market: str,
+        trade: TradeSettings,
+        rules: OrderRules,
+        mr: bool,
     ) -> Decimal | None:
         """A-4의 {가격}: 허용 범위로 넓혀 맞춘 가격(3.8.5)."""
         if base is None:
@@ -1285,7 +1296,8 @@ class TradeMixin:
             side = OrderSide.BUY if view.direction is Direction.DOWN else OrderSide.SELL
         else:
             side = OrderSide.BUY if view.direction is Direction.UP else OrderSide.SELL
-        widened: Decimal = widen_price(base, side, trade.tolerance, rules.tick_size)
+        tolerance = trade.coin(market).tolerance
+        widened: Decimal = widen_price(base, side, tolerance, rules.tick_size)
         return widened
 
     def _limit_alert(self, market: str, reason: NoOrderReason) -> None:
@@ -1390,7 +1402,9 @@ class TradeMixin:
             holding=holding,
             sellable_qty=sellable_qty(holding),
             value=None if holding is None or price is None else holding.qty * price,
-            stop_line=None if holding is None else stop_line(holding.avg_price, trade.stop_ratio),
+            stop_line=None
+            if holding is None
+            else stop_line(holding.avg_price, trade.coin(market).stop_ratio),
             dust=price is not None and is_dust(holding, price, self._coin_min(market)),
             last_direction=None if last is None else last[0],
             last_round=None if last is None else last[1],
