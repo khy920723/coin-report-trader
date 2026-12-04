@@ -2,9 +2,11 @@
 
 import sqlite3
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -97,6 +99,12 @@ def level(conn: sqlite3.Connection) -> str | None:
     return None if row is None else row[0]
 
 
+def legacy(value: TradeSettings | None) -> TradeSettings | None:
+    """전체 하나 키로 저장한 값을 읽으면 코인마다 값(`coin_settings`)이 읽기 폴백으로 채워진다
+    (처음 설정 명세 3.4.3). 이 파일의 시험은 전체 하나의 값만 견주므로 그 칸을 비운다."""
+    return None if value is None else replace(value, coin_settings=MappingProxyType({}))
+
+
 def keys(conn: sqlite3.Connection) -> dict[str, str]:
     return dict(conn.execute("SELECT key, value FROM settings").fetchall())
 
@@ -127,7 +135,7 @@ def test_the_trade_keys_and_value_texts_follow_the_spec(conn: sqlite3.Connection
         "paper_funds": "100000",
         "backup_days": "7",
     }
-    assert read_settings(conn).trade == trade()
+    assert legacy(read_settings(conn).trade) == trade()
 
 
 def test_the_trade_is_read_only_when_every_required_key_is_stored(
@@ -143,7 +151,7 @@ def test_the_trade_is_read_only_when_every_required_key_is_stored(
     conn.execute("UPDATE settings SET value = 'maybe' WHERE key = 'mr_sell_unknown_fee'")
     assert read_settings(conn).trade is None  # 글이 틀린 칸이 있으면 없음이다
     conn.execute("UPDATE settings SET value = 'yes' WHERE key = 'mr_sell_unknown_fee'")
-    assert read_settings(conn).trade == trade(mr_sell_unknown_fee=True)
+    assert legacy(read_settings(conn).trade) == trade(mr_sell_unknown_fee=True)
     conn.execute("UPDATE settings SET value = '열' WHERE key = 'budget'")
     assert read_settings(conn).trade is None  # 매매 칸 때문에 설정 전체를 읽지 못하지 않는다
     assert read_settings(conn).coins == (AAA, BBB)
@@ -154,7 +162,7 @@ def test_the_chosen_method_needs_its_first_ratio_and_the_other_can_be_empty(
 ) -> None:
     mean = trade(method=TradeMethod.MEAN_REVERSION, first_ratio=None, mr_first_ratio=D("20"))
     write_settings(conn, view(trade=mean), created_at=T0)
-    assert read_settings(conn).trade == mean
+    assert legacy(read_settings(conn).trade) == mean
     assert "first_ratio" not in keys(conn)  # 없음이면 그 키를 지운다
     conn.execute("UPDATE settings SET value = 'trend' WHERE key = 'trade_method'")
     assert read_settings(conn).trade is None  # 추세추종의 첫 매수 비율이 없다
@@ -166,7 +174,7 @@ def test_a_save_without_trade_leaves_the_trade_keys_and_does_not_lower_the_level
     write_settings(conn, view(trade=trade()), created_at=T0)
     write_settings(conn, view())  # `trade=None`
     assert level(conn) == "3"
-    assert read_settings(conn).trade == trade()
+    assert legacy(read_settings(conn).trade) == trade()
 
 
 def test_the_level_is_three_when_the_stage3_keys_are_stored_even_without_trade(

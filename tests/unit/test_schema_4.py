@@ -302,7 +302,10 @@ def test_no_live_settings_are_none_and_the_three_keys_are_written_and_read(
         "live_coin_ratio:KRW-BBB": "40",
         "live_daily_loss_limit": "5000",
     }
-    assert settings.read_settings(conn).trade == view().trade  # 모의매매의 값은 바뀌지 않는다
+    stored_trade = settings.read_settings(conn).trade
+    assert stored_trade is not None
+    # 모의매매의 값은 바뀌지 않는다(코인마다 값은 읽기 폴백으로 채워져 비교에서 뺀다)
+    assert replace(stored_trade, coin_settings={}) == view().trade
 
 
 def test_a_save_without_live_keeps_the_stored_live_settings(conn: sqlite3.Connection) -> None:

@@ -548,7 +548,9 @@ def test_a_first_setup_save_writes_level_three_the_account_and_the_setting_event
     assert rig.sink.of(SaveResult)[-1].ok is True
     view = rig.sink.of(SettingsView)[-1]
     assert view.first_setup_done is True
-    assert view.trade == stage3_trade((AAA,))
+    assert view.trade is not None
+    # 코인마다 값은 읽기 폴백으로 채워져 비교에서 뺀다(처음 설정 명세 3.4.3)
+    assert replace(view.trade, coin_settings={}) == stage3_trade((AAA,))
     conn = open_database(rig.db)
     try:
         assert read_first_setup_level(conn) == "3"
@@ -587,7 +589,9 @@ def test_a_setting_that_fails_the_check_is_not_saved_and_names_the_field(
     assert result.field_errors == {
         "coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 99.00%)."
     }
-    assert rig.sink.of(SettingsView)[-1].trade == saved  # 저장된 값 그대로
+    stored = rig.sink.of(SettingsView)[-1].trade
+    assert stored is not None
+    assert replace(stored, coin_settings={}) == saved  # 저장된 값 그대로
 
 
 def test_adding_a_coin_held_below_its_stop_line_asks_first(build: Callable[..., Rig]) -> None:
