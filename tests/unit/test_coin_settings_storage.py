@@ -668,3 +668,22 @@ def test_the_funds_are_not_checked_again_after_the_account_exists(
     # 가상 자금은 시작한 뒤 고칠 수 없다(쓰지 않는다). 범위 밖의 값이 와도 거절하지 않는다.
     write_settings(conn, view_of(trade_of({AAA: coin()}, paper_funds=D("5"))))
     assert keys(conn)["paper_funds"] == "1000000"
+
+
+def test_a_save_by_coin_does_not_write_the_global_ai_keys_from_the_view(
+    conn: sqlite3.Connection,
+) -> None:
+    seed_v040(conn)
+    migrate_to_coin_settings(conn)
+    other = tuple(AiChoice(slot, "sonnet", Effort.LOW) for slot in AiSlot)
+    trade = trade_of({AAA: coin(), BBB: coin()})
+    write_settings(conn, view_of(trade, ai_choices=other))
+    stored = keys(conn)
+    assert (stored["ai_model:final"], stored["ai_effort:final"]) == ("opus", "high")
+    assert stored[f"coin_ai_model:{AAA}:final"] == "opus"  # 코인마다 값이 쓰인다
+
+
+def test_a_coin_ai_that_is_not_all_four_slots_writes_no_ai_key(conn: sqlite3.Connection) -> None:
+    part = MappingProxyType({AiSlot.SEARCH: AI[AiSlot.SEARCH], AiSlot.FINAL: AI[AiSlot.FINAL]})
+    write_settings(conn, view_of(trade_of({AAA: coin(ai=part)})), created_at=T0)
+    assert not any(k.startswith("coin_ai_") for k in keys(conn))
