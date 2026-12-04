@@ -2,7 +2,9 @@
 
 - `switch`: 실거래 허용 값 `LIVE_TRADING_ALLOWED`(3.7.1).
 - `select`: `select_exchange`와 `LiveNotAllowed`(3.7.1). `UpbitExchange`를 만드는 곳은 여기 하나다.
-- `unlock`: `live_blocks`, 모의 회차를 세는 셈, 조건 7, 자산 검사 `live_budget_fits`(3.7.2).
+- `unlock`: `live_blocks`, 모의 회차를 세는 셈(코인마다 매매 방식), 조건 7, 자산 검사
+  `live_budget_fits`(3.7.2), 실거래 예산이 비었을 때의 기본값 `with_default_live_budget`(처음 설정
+  3.5.3).
 - `upbit_exchange`: `UpbitExchange`(3.6.1~3.6.4)와 체결·손익·원화 잔고의 셈.
 - `reconcile`: 대조의 셈과 외부 변동·A-6·A-7의 셈(3.6.3, 3.6.5, 3.6.6).
 - `account_view`: 계정 화면의 읽기와 셈 `build_account_view`(3.15.2).
@@ -41,6 +43,8 @@ from coin_report_trader.trading.live.unlock import (
     live_blocks,
     live_budget_fits,
     live_settings_ok,
+    paper_round_counts,
+    with_default_live_budget,
 )
 from coin_report_trader.trading.live.upbit_exchange import (
     UPBIT_STATES,
@@ -82,9 +86,11 @@ __all__ = [
     "live_realized_pnl",
     "live_settings_ok",
     "new_trades",
+    "paper_round_counts",
     "program_deltas",
     "program_locked",
     "queried_state",
     "select_exchange",
     "snapshot_rows",
+    "with_default_live_budget",
 ]

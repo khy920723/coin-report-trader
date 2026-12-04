@@ -16,7 +16,7 @@
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Final
@@ -76,6 +76,33 @@ def count_paper_rounds(
         and report.method is method
         and (since is None or report.utc > since)
     )
+
+
+def paper_round_counts(
+    coins: Iterable[str],
+    trade: TradeSettings,
+    reports: Iterable[RoundReport],
+    events: Iterable[SettingEvent],
+) -> dict[str, int]:
+    """코인마다 센 모의 회차의 수(조건 5). 센 방식은 그 코인의 매매 방식이다
+    (`trade.coin(market).method`. 처음 설정 명세 3.4.1)."""
+    stored = tuple(reports)
+    changes = tuple(events)
+    return {
+        market: count_paper_rounds(market, trade.coin(market).method, stored, changes)
+        for market in coins
+    }
+
+
+def with_default_live_budget(live: LiveSettings, account: ExchangeAccount) -> LiveSettings:
+    """실거래 예산이 비어 있으면 읽은 원화(주문 가능)로 채운다(처음 설정 명세 3.5.3).
+
+    이미 있는 예산은 그대로다(사용자가 줄인 값을 덮지 않는다). 그 값이 합 이하인지는
+    `live_budget_fits`가 본다.
+    """
+    if live.budget is not None:
+        return live
+    return replace(live, budget=account.krw)
 
 
 def live_settings_ok(

@@ -65,7 +65,7 @@ def stop_loss_check(
     """현재가 `price`로 손절선에 닿았는지 본다."""
     if holding is None or holding.qty <= 0:
         return StopCheck.NO_HOLDING
-    line = stop_line(holding.avg_price, settings.stop_ratio)
+    line = stop_line(holding.avg_price, settings.coin(holding.market).stop_ratio)
     if line is None:
         return StopCheck.NO_AVG
     return StopCheck.REACHED if price <= line else StopCheck.ABOVE

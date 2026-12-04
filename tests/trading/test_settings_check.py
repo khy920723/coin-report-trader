@@ -169,7 +169,7 @@ def test_backup_days_range(value: int, ok: bool) -> None:
     got = errors(backup_days=value)
     assert ("backup_days" not in got) is ok
     if not ok:
-        assert got["backup_days"] == "1일에서 365일 사이로 넣으세요."
+        assert got["backup_days"] == "1일에서 730일 사이로 넣으세요."
 
 
 # --- 첫 매수 비율의 두 칸 ----------------------------------------------------------------------
