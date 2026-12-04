@@ -6,10 +6,11 @@ Qt 없이 `DataWorker`를 직접 돌린다. 가짜 시세와 가짜 시계를 �
 
 import threading
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -227,11 +228,25 @@ def build(tmp_path: Path, rigs: list[Rig]) -> Any:
     return factory
 
 
-def chosen(coins: tuple[str, ...], days: int | None, done: bool) -> SettingsView:
+def chosen(
+    coins: tuple[str, ...], days: int | None, done: bool, count: int = 100
+) -> SettingsView:
     """고른 봉 단위(60분봉)와 봉 개수(100개)가 저장된 설정(`make_rig`의 기본). 마친 설정에는
     3단계 값(`stage3_trade`)이 있다(M3 명세 3.11.3)."""
     trade = stage3_trade(coins) if done else None
-    return SettingsView(coins, days, done, candle_unit=HOUR, candle_count=100, trade=trade)
+    if trade is not None:  # 전체 하나 키로 저장한 값이라 코인마다 값은 읽기 폴백으로 채워진다
+        filled = {m: replace(trade.coin(m), candle_count=count) for m in trade.coin_ratios}
+        trade = replace(trade, coin_settings=MappingProxyType(filled))
+    return SettingsView(
+        coins, days, done, candle_unit=HOUR, candle_count=count, trade=trade,
+        coin_settings=MappingProxyType({}) if trade is None else trade.coin_settings,
+    )  # fmt: skip
+
+
+def app_view(view: SettingsView) -> SettingsView:
+    """자료 스레드가 저장한 뒤 화면에 보내는 설정: 아직 `SettingsView.coin_settings`를 채우지 않고
+    `trade.coin_settings`만 읽은 값이다(11번이 채운다)."""
+    return replace(view, coin_settings=MappingProxyType({}))
 
 
 def next_in(rig: Rig) -> float:
@@ -1350,7 +1365,7 @@ def test_a_first_setup_save_stores_the_level_and_starts_the_fetch(build: Any) ->
     kinds = [type(u).__name__ for u in rig.sink.items]
     assert kinds[:2] == ["SaveResult", "SettingsView"]
     assert rig.sink.items[0] == SaveResult("settings", True, SETTINGS_SAVED)
-    assert rig.sink.items[1] == chosen((BBB, AAA), 7, True)
+    assert rig.sink.items[1] == app_view(chosen((BBB, AAA), 7, True))
     assert rig.settings() == chosen((BBB, AAA), 7, True)  # 단위와 개수가 있어 마친 것이다
     assert [r.market for r in rig.quote.candle_requests()][:2] == [BBB, AAA]  # 설정 목록의 차례
     assert {r.unit for r in rig.quote.candle_requests()} == {HOUR}  # 고른 단위 하나만 받는다
@@ -1384,7 +1399,7 @@ def test_a_save_from_the_settings_screen_keeps_the_stored_first_setup_level(buil
     assert rig.settings() == chosen((BBB, AAA), 90, True)
     results = rig.sink.of(SaveResult)
     assert results == [SaveResult("settings", True, SETTINGS_SAVED)] * 2
-    assert rig.sink.of(SettingsView)[-1] == chosen((BBB, AAA), 90, True)
+    assert rig.sink.of(SettingsView)[-1] == app_view(chosen((BBB, AAA), 90, True))
 
 
 def test_changing_only_the_retention_saves_and_starts_the_fetch_without_the_market_list(
@@ -1588,9 +1603,7 @@ def test_an_omitted_unit_or_count_keeps_the_stored_value(build: Any) -> None:
     rig.worker.save_settings((AAA,), 7, first_setup=False, candle_unit=HOUR)
     rig.worker.save_settings((AAA,), 7, first_setup=False, candle_count=200)
     rig.settle()
-    assert rig.settings() == SettingsView(
-        (AAA,), 7, True, candle_unit=HOUR, candle_count=200, trade=stage3_trade((AAA,))
-    )  # fmt: skip
+    assert rig.settings() == chosen((AAA,), 7, True, count=200)
     assert len(rig.stored(AAA, HOUR)) == 200  # 같은 단위라 봉을 지우지 않는다
 
 

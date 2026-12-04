@@ -83,7 +83,10 @@ def test_a_method_change_counts_the_rounds_from_zero(build: Callable[..., LiveRi
     trade = rig.worker._settings.trade
     from coin_report_trader.core import TradeMethod
 
-    changed = type(trade)(**{**trade.__dict__, "method": TradeMethod.MEAN_REVERSION})
+    # 옛 화면이 만드는 값처럼 코인마다 값(`coin_settings`) 없이 전체 하나의 값만 바꾼다
+    changed = type(trade)(
+        **{**trade.__dict__, "method": TradeMethod.MEAN_REVERSION, "coin_settings": {}}
+    )
     act(rig, lambda: rig.worker.save_settings((AAA,), 30, first_setup=False, trade=changed))
     assert status(rig).counts == ((AAA, 0, 30),)
 
