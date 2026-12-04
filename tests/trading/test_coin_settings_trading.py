@@ -200,7 +200,6 @@ def test_min_budget_uses_the_first_ratio_of_the_coins_method() -> None:
 def test_min_budget_edges() -> None:
     assert min_budget((), {}, trade(), MIN) == D(0)
     # 투자 비율이 없는 코인과 0인 코인은 건너뛴다.
-    assert budget_for({A: "100"}) == budget_for({A: "100"})
     assert min_budget((A, B), {A: D(100)}, trade(add_ratio=D(20), first_ratio=D(25)), MIN) == D(
         27_500
     )
