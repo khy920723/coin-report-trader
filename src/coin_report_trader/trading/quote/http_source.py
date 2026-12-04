@@ -7,6 +7,8 @@
   같은 변환과 오류 이름이고, 값이 0보다 크지 않거나 다른 마켓의 것이면 "응답 형식 오류"다.
 - `MultiPriceSource`도 갖춘다(M5 명세 3.15.2): `get_prices(markets)`는 `/v1/ticker`에 마켓 코드를
   쉼표로 이어 요청 한 번으로 묻는다. 물은 마켓마다 항목이 꼭 하나씩이어야 한다.
+- `MarketStatSource`도 갖춘다(처음 설정 4절의 1번): `get_market_stats(markets)`는 `/v1/ticker`에
+  마켓 코드를 쉼표로 이어 요청 한 번으로 묻고 현재가, 전일대비, 24시간 거래대금을 읽는다.
 - `PriceSource`도 갖춘다: `get_price(market)`는 `/v1/ticker`(마켓 코드 하나)의 최근 체결가다(M2 명세
   3.6). 응답 변환과 오류 이름은 다른 요청과 같다(읽지 못하면 "응답 형식 오류").
 
@@ -42,6 +44,7 @@ from coin_report_trader.trading.quote.errors import (
     error_for_exception,
     error_for_status,
 )
+from coin_report_trader.trading.quote.stats import MarketStat
 
 DEFAULT_BASE_URL = "https://api.upbit.com"
 USER_AGENT = f"coin-report-trader/{__version__}"
@@ -178,6 +181,22 @@ class HttpQuoteSource:
             _check_market(market)
         data = self._get(PRICE_PATH, {"markets": ",".join(markets)})
         return _parse(lambda value: convert.to_prices(value, markets), data)
+
+    def get_market_stats(self, markets: tuple[str, ...]) -> tuple[MarketStat, ...]:
+        """`MarketStatSource`(처음 설정 명세 3.3, 4절의 1번). 물은 차례대로, 요청 한 번이다.
+
+        `/v1/ticker`에 마켓 코드를 쉼표로 이어 묻는다. 현재가는 `trade_price`, 전일대비는
+        `signed_change_rate`, 거래대금은 `acc_trade_price_24h`다.
+        """
+        markets = tuple(markets)
+        if not markets:
+            raise ValueError("물을 마켓이 하나 이상 있어야 한다")
+        if len(set(markets)) != len(markets):
+            raise ValueError("같은 마켓을 두 번 묻지 않는다")
+        for market in markets:
+            _check_market(market)
+        data = self._get(PRICE_PATH, {"markets": ",".join(markets)})
+        return _parse(lambda value: convert.to_market_stats(value, markets), data)
 
     def get_best_prices(self, market: str) -> tuple[Decimal, Decimal]:
         """`BookSource`(M3 명세 3.4, 3.6). (최우선 매도 호가, 최우선 매수 호가). 요청 한 번이다."""

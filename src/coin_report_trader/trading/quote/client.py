@@ -7,6 +7,10 @@
   `TypeError`다.
 - `read_price(market)`: 현재가(M2 명세 3.6). 요청 한 번이고 실패하면 `QuoteError`를 그대로 낸다.
   소스가 `PriceSource`가 아니면 `TypeError`다.
+- `read_market_stats(markets)`: 코인 시세(처음 설정 3.3, 4절의 1번). 물은 마켓(모든 원화 마켓이나
+  보이는 줄)의 현재가, 전일대비, 24시간 거래대금을 물은 차례대로 준다. 요청 한 번이고 같은 요청
+  한도 장치를 거친다. 물을 마켓이 없으면 요청하지 않고 빈 튜플이다. 소스가 `MarketStatSource`가
+  아니면 `TypeError`다.
 - `fetch_recent(market, unit, *, count, last_start, first_start, missing)`: 1단계 보완의
   받기(3.5.3). `RecentCandles(candles, reached_oldest)`를 돌려준다.
   - `last_start`가 `None`이면 처음 받기다. 가장 최근부터 200개씩 거슬러, 받은 완성된 봉이
@@ -48,6 +52,7 @@ from coin_report_trader.core.ports import (
 )
 from coin_report_trader.core.texts import ERROR_BAD_RESPONSE
 from coin_report_trader.trading.quote.ratelimit import RequestLimiter
+from coin_report_trader.trading.quote.stats import MarketStat, MarketStatSource
 
 MINUTE = timedelta(minutes=1)
 MAX_CANDLES = 200
@@ -123,6 +128,19 @@ class QuoteClient:
             return {}
         self._limiter.acquire()
         return self._source.get_prices(markets)
+
+    def read_market_stats(self, markets: tuple[str, ...]) -> tuple[MarketStat, ...]:
+        """코인 시세(모듈 설명). 요청 한 번이고 봉 받기와 같은 요청 한도 장치를 쓴다."""
+        if not isinstance(self._source, MarketStatSource):
+            raise TypeError("소스가 MarketStatSource가 아니어서 코인 시세를 읽을 수 없다")
+        markets = tuple(markets)
+        if not markets:
+            return ()
+        self._limiter.acquire()
+        stats = tuple(self._source.get_market_stats(markets))
+        if tuple(stat.market for stat in stats) != markets:
+            raise QuoteError(ERROR_BAD_RESPONSE)
+        return stats
 
     def read_best_prices(self, market: str) -> tuple[Decimal, Decimal]:
         """(최우선 매도 호가, 최우선 매수 호가)(M3 명세 3.6). 요청 한 번이다."""

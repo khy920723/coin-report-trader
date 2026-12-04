@@ -17,6 +17,7 @@ from typing import Any
 
 from coin_report_trader.core.market import MARKET_PREFIX, Candle, CandleUnit, Market
 from coin_report_trader.core.ports import MinuteCandle
+from coin_report_trader.trading.quote.stats import MarketStat
 
 MARKET_CODE = re.compile(r"[A-Z0-9]+-[A-Z0-9]+")
 """마켓 코드의 꼴(`KRW-AAA`). 대문자·숫자와 `-` 하나."""
@@ -217,6 +218,40 @@ def to_prices(data: Any, markets: tuple[str, ...]) -> dict[str, Decimal]:
     if set(prices) != wanted:
         raise ShapeError("물은 마켓과 받은 마켓이 다르다")
     return prices
+
+
+def _optional_decimal(item: Mapping[str, Any], name: str) -> Decimal | None:
+    """필드가 없거나 `null`이면 `None`이다. 있는데 숫자가 아니면 `ShapeError`다."""
+    value = item.get(name)
+    return None if value is None else decimal_value(value)
+
+
+def to_market_stats(data: Any, markets: tuple[str, ...]) -> tuple[MarketStat, ...]:
+    """코인 시세 응답(`/v1/ticker`, 마켓 여럿. 처음 설정 명세 3.3, 4절의 1번).
+
+    물은 마켓마다 항목이 꼭 하나씩 있어야 한다(빠지거나, 겹치거나, 묻지 않은 마켓이면
+    `ShapeError`). 물은 차례대로 돌려준다. 현재가는 `trade_price`(0보다 커야 한다), 전일대비는
+    `signed_change_rate`, 거래대금은 `acc_trade_price_24h`(0 이상)다. 뒤의 둘은 없거나 `null`이면
+    `None`이고, 있는데 숫자가 아니면 `ShapeError`다.
+    """
+    found: dict[str, MarketStat] = {}
+    for value in items(data):
+        item = _mapping(value)
+        market = market_code(_field(item, "market"))
+        if market in found:
+            raise ShapeError("겹친 마켓의 시세다")
+        trade_value = _optional_decimal(item, "acc_trade_price_24h")
+        if trade_value is not None and trade_value < 0:
+            raise ShapeError("거래대금이 0보다 작다")
+        found[market] = MarketStat(
+            market=market,
+            price=_positive(_field(item, "trade_price")),
+            change_rate=_optional_decimal(item, "signed_change_rate"),
+            trade_value=trade_value,
+        )
+    if set(found) != set(markets):
+        raise ShapeError("물은 마켓과 받은 마켓이 다르다")
+    return tuple(found[market] for market in markets)
 
 
 def to_candle(value: Any, unit: CandleUnit) -> Candle:

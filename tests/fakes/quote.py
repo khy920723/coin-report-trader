@@ -14,6 +14,10 @@
 - 여러 마켓의 현재가(M5 명세 3.15.2. `MultiPriceSource`): `get_prices(markets)`는 물은 마켓마다 같은
   값을 요청 한 번으로 준다(종류 `PRICES`. 기록의 `market`은 마켓 코드를 쉼표로 이은 글). 정하지 않은
   코인이 있으면 `KeyError`다(기록하지 않는다). 거르는 도우미는 `prices_requests()`다.
+- 코인 시세(처음 설정 4절의 1번. `MarketStatSource`): `set_stats(*stats)`로 코인마다 `MarketStat`
+  (만든 값. 전일대비와 거래대금이 `None`인 코인도 된다)을 정하고, `get_market_stats(markets)`는
+  물은 차례대로 요청 한 번으로 준다(종류 `STATS`. 기록의 `market`은 마켓 코드를 쉼표로 이은 글).
+  정하지 않은 코인이 있으면 `KeyError`다(기록하지 않는다). 거르는 도우미는 `stats_requests()`다.
 - 호가, 호가 단위, 1분봉(M3 명세 3.6, 3.19. `BookSource`):
   - `get_best_prices(market)`은 `set_book(market, ask, bid)`로 정한 (매도 호가, 매수 호가),
     `get_tick_size(market)`은 `set_tick_size(market, tick)`로 정한 값이다.
@@ -69,6 +73,7 @@ from coin_report_trader.core import (
     MinuteCandle,
     QuoteError,
 )
+from coin_report_trader.trading.quote import MarketStat
 
 MARKETS: Final = "markets"
 """코인 목록 요청의 종류."""
@@ -78,6 +83,8 @@ PRICE: Final = "price"
 """현재가 요청의 종류(M2 명세 3.6)."""
 PRICES: Final = "prices"
 """여러 마켓의 현재가를 한 번에 묻는 요청의 종류(M5 명세 3.15.2)."""
+STATS: Final = "stats"
+"""코인 시세 요청의 종류(처음 설정 명세 4절의 1번)."""
 BOOK: Final = "book"
 """최우선 호가 요청의 종류(M3 명세 3.6)."""
 TICK: Final = "tick"
@@ -154,6 +161,7 @@ class FakeQuoteSource:
         self._clock = clock
         self._markets: tuple[Market, ...] = tuple(markets)
         self._prices: dict[str, Decimal] = dict(prices or {})
+        self._stats: dict[str, MarketStat] = {}
         self._books: dict[str, tuple[Decimal, Decimal]] = {}
         self._ticks: dict[str, Decimal] = {}
         self._minutes: dict[str, dict[datetime, MinuteCandle]] = {}
@@ -189,6 +197,12 @@ class FakeQuoteSource:
         with self._lock:
             self._prices.update(prices)
 
+    def set_stats(self, *stats: MarketStat) -> None:
+        """코인마다의 코인 시세를 더하거나 바꾼다."""
+        with self._lock:
+            for stat in stats:
+                self._stats[stat.market] = stat
+
     def set_candles(self, market: str, unit: CandleUnit, candles: Iterable[Candle]) -> None:
         """그 마켓·단위의 봉을 통째로 바꾼다. 다른 마켓·단위의 봉이 섞이면 `ValueError`다."""
         unit = CandleUnit(unit)
@@ -220,7 +234,7 @@ class FakeQuoteSource:
         unit: CandleUnit | None = None,
     ) -> None:
         """결과의 줄 하나를 더한다(모듈 설명)."""
-        if kind not in (None, MARKETS, CANDLES, PRICE, PRICES, *BOOK_KINDS):
+        if kind not in (None, MARKETS, CANDLES, PRICE, PRICES, STATS, *BOOK_KINDS):
             raise ValueError(f"script: 모르는 종류다: {kind!r}")
         for outcome in outcomes:
             if not isinstance(outcome, QuoteError | _Ok):
@@ -256,6 +270,11 @@ class FakeQuoteSource:
         """여러 마켓의 현재가 요청. 기록의 `market`은 물은 마켓 코드를 쉼표로 이은 글이다."""
         with self._lock:
             return [r for r in self.requests if r.kind == PRICES]
+
+    def stats_requests(self) -> list[QuoteRequest]:
+        """코인 시세 요청. 기록의 `market`은 물은 마켓 코드를 쉼표로 이은 글이다."""
+        with self._lock:
+            return [r for r in self.requests if r.kind == STATS]
 
     def price_requests(self, market: str | None = None) -> list[QuoteRequest]:
         with self._lock:
@@ -341,6 +360,18 @@ class FakeQuoteSource:
                 raise KeyError(f"get_prices: 현재가를 정하지 않은 코인이다: {missing}")
             self._answer(PRICES, ",".join(markets), None, None, None)
             return {market: self._prices[market] for market in markets}
+
+    def get_market_stats(self, markets: tuple[str, ...]) -> tuple[MarketStat, ...]:
+        """`MarketStatSource`. 물은 마켓마다 정한 코인 시세를 요청 한 번으로 준다(모듈 설명)."""
+        markets = tuple(markets)
+        if not markets or len(set(markets)) != len(markets):
+            raise ValueError("물을 마켓이 하나 이상이고 겹치지 않아야 한다")
+        with self._lock:
+            missing = [m for m in markets if m not in self._stats]
+            if missing:
+                raise KeyError(f"get_market_stats: 코인 시세를 정하지 않은 코인이다: {missing}")
+            self._answer(STATS, ",".join(markets), None, None, None)
+            return tuple(self._stats[market] for market in markets)
 
     def get_candles(
         self, market: str, unit: CandleUnit, *, to: datetime | None, count: int
