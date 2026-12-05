@@ -159,29 +159,22 @@ def test_back_keeps_the_values(flow: SetupFlow) -> None:
     assert text(flow, f"firstSetupCoinRatio_{B}") == "30"
 
 
-def test_the_last_step_gets_next_but_the_frame_does_not_go_on(flow: SetupFlow) -> None:
+def test_s5_next_goes_to_s6_and_the_frame_has_nine_steps(flow: SetupFlow) -> None:
     pick(flow, A)
-    done: list[int] = []
-    flow.step_done.connect(done.append)
-    go(flow, 5)
-    flow.next.click()
-    assert done == [5]
-    assert flow.current_number() == 5
-
-
-def test_a_step_can_be_added_after_s5(flow: SetupFlow) -> None:
-    class Six(SetupStep):
-        def __init__(self) -> None:
-            super().__init__(6, "여섯")
-
-    pick(flow, A)
-    flow.add_step(Six())
+    assert [step.number for step in flow.steps] == list(range(1, 10))
     go(flow, 5)
     flow.next.click()
     assert flow.current_number() == 6
     assert flow.progress.text() == "6/9 · Claude 모델 구성"
+
+
+def test_add_step_needs_the_next_number(flow: SetupFlow) -> None:
+    class Twelve(SetupStep):
+        def __init__(self) -> None:
+            super().__init__(12, "열둘")
+
     with pytest.raises(ValueError, match="다음 단계의 번호"):
-        flow.add_step(Six())
+        flow.add_step(Twelve())
 
 
 # --- 시세 읽기(3.3) ---

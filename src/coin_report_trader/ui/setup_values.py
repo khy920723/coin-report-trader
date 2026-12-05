@@ -9,24 +9,40 @@
 """
 
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date
 from decimal import ROUND_CEILING, Decimal
+from types import MappingProxyType
 
 from PySide6.QtCore import QObject, Signal
 
 from coin_report_trader.core import (
+    BACKUP_DAYS_RANGE,
     CANDLE_COUNTS,
+    CLAUDE_MODELS,
     MIN_ORDER_FALLBACK,
+    PROFILES,
+    AiChoice,
+    AiSlot,
     CandleUnit,
     CoinTradeSettings,
+    Effort,
+    ModelProfile,
     PauseStopLoss,
     TradeMethod,
     TradeSettings,
     coin_label,
+    profile_of,
 )
 from coin_report_trader.core.budget import first_buy_floor, min_budget
-from coin_report_trader.core.texts import TEXT_BUDGET_RANGE, text_min_budget_error
+from coin_report_trader.core.texts import (
+    TEXT_BACKUP_DAYS_RANGE,
+    TEXT_BUDGET_RANGE,
+    text_min_budget_error,
+)
 from coin_report_trader.core.trade import BUDGET_RANGE, FIRST_BUY_FLOOR_FACTOR, PAPER_FUNDS_RANGE
 from coin_report_trader.ui.texts import (
+    FIELD_MR_LOSS,
     FIELD_ORDER_INTERVAL,
     FIELD_POSITIVE,
     FIELD_REQUIRED,
@@ -54,6 +70,18 @@ STOP = "stop_ratio"
 INTERVAL = "order_interval"
 METHOD = "method"
 COUNT = "candle_count"
+MR_SELL = "mr_sell"
+MR_LOSS = "mr_loss"
+AI_ORDER = (AiSlot.SESSION, AiSlot.SEARCH, AiSlot.CANDLE, AiSlot.FINAL)
+"""네 칸이 화면에 놓이는 차례(PPT 38장)."""
+
+
+def ai_key(slot: AiSlot, part: str) -> str:
+    """S6의 코인마다 값의 이름. `part`는 "model"이나 "effort"."""
+    return f"ai_{slot.value}_{part}"
+
+
+AI_KEYS = tuple(ai_key(slot, part) for slot in AI_ORDER for part in ("model", "effort"))
 
 COIN_DEFAULTS: dict[str, str] = {
     METHOD: TradeMethod.TREND.value,
@@ -64,6 +92,13 @@ COIN_DEFAULTS: dict[str, str] = {
     STOP: "5",
     INTERVAL: "60",
     COUNT: "200",
+    MR_SELL: "no",
+    MR_LOSS: "0",
+    **{
+        ai_key(choice.slot, part): value
+        for choice in PROFILES[ModelProfile.BALANCED].values()
+        for part, value in (("model", choice.model), ("effort", choice.effort.value))
+    },
 }
 """코인마다 값의 처음 값(3.2.3)."""
 
@@ -71,10 +106,15 @@ STEP_FIELDS: dict[int, tuple[str, ...]] = {
     3: (METHOD, FIRST, MR_FIRST, ADD, TOLERANCE),
     4: (STOP, INTERVAL),
     5: (COUNT,),
+    6: AI_KEYS,
+    7: (MR_SELL, MR_LOSS),
 }
 """코인마다 따로 정할 수 있는 단계와 그 단계의 코인마다 값."""
 
 DEFAULT_UNIT = CandleUnit.MINUTE_60
+DEFAULT_RETENTION = 30
+DEFAULT_BACKUP_DAYS = 30
+RETENTION_DAYS = (7, 30, 90)
 DEFAULT_BUDGET = "1,000,000"
 DEFAULT_DAILY_LOSS = "3,000"
 
@@ -109,6 +149,27 @@ def _range_error(
     return value, None
 
 
+@dataclass(frozen=True)
+class KeyEntry:
+    """S8에서 넣은 업비트 키. 값은 글, 로그, 시험 출력에 찍지 않는다(`repr`에서 뺀다)."""
+
+    access: str = field(repr=False)
+    secret: str = field(repr=False)
+    created: date
+
+
+@dataclass(frozen=True)
+class SetupResult:
+    """ "모의매매 시작"에서 나가는 한 묶음: 모든 단계의 값(3.8). 저장은 이 묶음을 받는 쪽이 한다."""
+
+    coins: tuple[str, ...]
+    retention_days: int
+    candle_unit: CandleUnit
+    trade: TradeSettings
+    key: KeyEntry | None
+    key_present: bool
+
+
 class SetupValues(QObject):
     """단계 사이의 값. 값이 바뀌면 `changed`가 난다(코드가 바꾼 때도)."""
 
@@ -126,6 +187,13 @@ class SetupValues(QObject):
         self.ratios: dict[str, str] = {}
         self.coin_values: dict[str, dict[str, str]] = {}
         self.per_coin: dict[int, bool] = dict.fromkeys(STEP_FIELDS, False)
+        self.retention_days: int | None = DEFAULT_RETENTION
+        self.backup_days = DEFAULT_BACKUP_DAYS
+        self.read = False
+        self.key_entry: KeyEntry | None = None
+        self.key_present = False
+        self.key_created: str | None = None
+        self.models: tuple[str, ...] = CLAUDE_MODELS
 
     # --- 코인 ---
 
@@ -323,6 +391,16 @@ class SetupValues(QObject):
             return None if text in {str(c) for c in CANDLE_COUNTS} else FIELD_REQUIRED
         if key == INTERVAL:
             return _range_error(text, *INTERVAL_RANGE, FIELD_ORDER_INTERVAL)[1]
+        if key == MR_SELL:
+            return None if text in ("yes", "no") else FIELD_REQUIRED
+        if key in AI_KEYS:
+            allowed = self.models if key.endswith("_model") else tuple(e.value for e in Effort)
+            return None if text in allowed else FIELD_REQUIRED
+        if key == MR_LOSS:
+            value, error = parse_percent(text)
+            if error is not None:
+                return error
+            return None if _ZERO <= value < _HUNDRED else FIELD_MR_LOSS
         value, error = parse_percent(text)
         if error is not None:
             return error
@@ -377,3 +455,124 @@ class SetupValues(QObject):
         if error is not None:
             return error
         return None if value > 0 else FIELD_POSITIVE
+
+    # --- S6, S7 ---
+
+    def ai_choices(self, market: str) -> dict[AiSlot, AiChoice] | None:
+        """그 코인의 네 칸. 값이 모두 고를 수 있는 값이 아니면 `None`."""
+        choices: dict[AiSlot, AiChoice] = {}
+        for slot in AI_ORDER:
+            model = self.coin_values[market][ai_key(slot, "model")]
+            effort = self.coin_values[market][ai_key(slot, "effort")]
+            if model not in self.models or effort not in {e.value for e in Effort}:
+                return None
+            choices[slot] = AiChoice(slot, model, Effort(effort))
+        return choices
+
+    def profile(self, market: str) -> ModelProfile:
+        choices = self.ai_choices(market)
+        return profile_of(choices) if choices is not None else ModelProfile.CUSTOM
+
+    def apply_profile(self, market: str | None, profile: ModelProfile) -> None:
+        """구성을 고르면 네 칸이 그 값으로 채워진다(사용자 지정이면 그대로 둔다)."""
+        values = PROFILES.get(profile)
+        if values is None:
+            return
+        for choice in values.values():
+            for part, value in (("model", choice.model), ("effort", choice.effort.value)):
+                key = ai_key(choice.slot, part)
+                if market is None:
+                    self.set_all(key, value)
+                else:
+                    self.set(market, key, value)
+
+    def ai_errors(self, market: str) -> dict[str, str]:
+        errors = {}
+        for key in AI_KEYS:
+            error = self.number_error(market, key)
+            if error is not None:
+                errors[key] = error
+        return errors
+
+    def sell_errors(self, market: str) -> dict[str, str]:
+        errors = {}
+        for key in (MR_SELL, MR_LOSS):
+            error = self.number_error(market, key)
+            if error is not None:
+                errors[key] = error
+        return errors
+
+    def set_models(self, models: tuple[str, ...]) -> None:
+        """고를 수 있는 모델 목록. 비면 모델 칸의 값을 비운다(3.6)."""
+        self.models = models
+        if not models:
+            for values in self.coin_values.values():
+                for slot in AI_ORDER:
+                    values[ai_key(slot, "model")] = ""
+        self.changed.emit()
+
+    def backup_error(self) -> str | None:
+        low, high = BACKUP_DAYS_RANGE
+        return None if low <= self.backup_days <= high else TEXT_BACKUP_DAYS_RANGE
+
+    # --- 시작 ---
+
+    def result(self) -> SetupResult | None:
+        """모든 값이 받는 값일 때만 시작 묶음을 만든다(아니면 `None`)."""
+        if not self.coins or self.retention_days is None or not self.candle_unit:
+            return None
+        budget = self.budget_value()
+        funds = _range_error(self.paper_funds, *PAPER_FUNDS_RANGE, TEXT_BUDGET_RANGE)[0]
+        daily, _ = parse_integer(self.daily_loss)
+        if budget is None or funds is None or daily is None or not self.pause_stop:
+            return None
+        ratios: dict[str, Decimal] = {}
+        coin_settings: dict[str, CoinTradeSettings] = {}
+        for market in self.coins:
+            ratio = self.ratio_value(market)
+            ai = self.ai_choices(market)
+            if ratio is None or ai is None:
+                return None
+            ratios[market] = ratio
+            values = self.coin_values[market]
+            interval, _ = parse_integer(values[INTERVAL])
+            coin_settings[market] = CoinTradeSettings(
+                first_ratio=self._decimal(market, FIRST),
+                mr_first_ratio=self._decimal(market, MR_FIRST),
+                add_ratio=self._decimal(market, ADD) or _ZERO,
+                tolerance=self._decimal(market, TOLERANCE) or _ZERO,
+                stop_ratio=self._decimal(market, STOP) or _ZERO,
+                order_interval_s=interval or 0,
+                method=TradeMethod(values[METHOD]),
+                mr_sell_unknown_fee=values[MR_SELL] == "yes",
+                mr_tolerable_loss=self._decimal(market, MR_LOSS) or _ZERO,
+                candle_count=int(values[COUNT]),
+                ai=MappingProxyType(ai),
+            )
+        head = coin_settings[self.coins[0]]
+        trade = TradeSettings(
+            budget=Decimal(budget),
+            coin_ratios=ratios,
+            first_ratio=head.first_ratio,
+            mr_first_ratio=head.mr_first_ratio,
+            add_ratio=head.add_ratio,
+            tolerance=head.tolerance,
+            stop_ratio=head.stop_ratio,
+            daily_loss_limit=Decimal(daily),
+            order_interval_s=head.order_interval_s,
+            method=head.method,
+            pause_stop_loss=PauseStopLoss(self.pause_stop),
+            mr_sell_unknown_fee=head.mr_sell_unknown_fee,
+            mr_tolerable_loss=head.mr_tolerable_loss,
+            paper_funds=Decimal(funds),
+            backup_days=self.backup_days,
+            coin_settings=MappingProxyType(coin_settings),
+        )
+        return SetupResult(
+            coins=self.coins,
+            retention_days=self.retention_days,
+            candle_unit=CandleUnit(self.candle_unit),
+            trade=trade,
+            key=self.key_entry,
+            key_present=self.key_present or self.key_entry is not None,
+        )
