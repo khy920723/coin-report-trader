@@ -12,16 +12,19 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QFrame,
     QLabel,
     QLineEdit,
     QPushButton,
     QRadioButton,
     QStackedWidget,
     QTableWidget,
+    QWidget,
 )
 
 from coin_report_trader.core import QUOTE_REFRESH_SECONDS, CoinQuote, CoinQuoteListView, Market
 from coin_report_trader.ui import setup_steps, theme
+from coin_report_trader.ui.info_icon import InfoIcon
 from coin_report_trader.ui.setup_flow import SetupFlow
 from coin_report_trader.ui.setup_step import SetupStep
 from coin_report_trader.ui.setup_values import equal_split
@@ -115,8 +118,8 @@ def test_frame_starts_at_s1(flow: SetupFlow) -> None:
 
 def test_next_is_disabled_with_reason_until_a_coin_is_picked(flow: SetupFlow) -> None:
     assert not flow.next.isEnabled()
-    assert flow.reason_label.text() == "코인을 1개 이상 고르세요."
-    assert not flow.reason_label.isHidden()
+    assert flow.reason_label.text() == ""  # 이 경우의 글은 명세에 없다
+    assert flow.reason_label.isHidden()
     pick(flow, A)
     assert flow.next.isEnabled()
     assert flow.reason_label.isHidden()
@@ -406,7 +409,7 @@ def test_s3_defaults(flow: SetupFlow) -> None:
     assert text(flow, "firstSetupTolerance") == "0.5"
     assert not child(flow, QCheckBox, "setupPerCoin3").isChecked()
     assert child(flow, QLabel, f"firstSetupCoinBuy_{A}").text() == (
-        "첫 매수 금액 125,000원, 추가 한 번 100,000원"
+        "AAA: 첫 매수 금액 125,000원, 추가 한 번 100,000원"
     )
     assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
     assert flow.next.isEnabled()
@@ -960,3 +963,109 @@ def test_labels_and_marks_follow_the_design(flow: SetupFlow) -> None:
     assert names == ["firstSetupMethod_trend", "firstSetupMethod_mean_reversion"]
     go(flow, 5)
     assert child(flow, QLabel, "firstSetupCountLabel").text() == "봉 개수*"
+
+
+# --- 검토 보완: 글, 칸 순서, 금액 글의 자리, 카드 ---
+
+
+def order_of(flow: SetupFlow, names: list[str]) -> list[str]:
+    """그 이름의 위젯을 화면 위에서 아래 차례로 늘어놓는다."""
+    found = []
+    for name in names:
+        widget = flow.findChild(QWidget, name)
+        assert widget is not None, name
+        found.append((widget.mapTo(flow, widget.rect().topLeft()).y(), name))
+    return [name for _y, name in sorted(found)]
+
+
+def test_no_invented_reason_texts_but_next_is_dimmed(flow: SetupFlow) -> None:
+    assert not flow.next.isEnabled()
+    assert flow.reason_label.isHidden()
+    pick(flow, A)
+    go(flow, 4)
+    flow.values.pause_stop = None
+    flow.values.changed.emit()
+    assert not flow.next.isEnabled()
+    assert flow.reason_label.text() == ""
+    flow.values.pause_stop = "keep"
+    flow.values.changed.emit()
+    go(flow, 5)
+    flow.values.candle_unit = None
+    flow.values.changed.emit()
+    assert not flow.next.isEnabled()
+    assert flow.reason_label.text() == ""
+
+
+def test_s4_field_order_follows_the_spec(flow: SetupFlow) -> None:
+    pick(flow, A, B)
+    go(flow, 4)
+    settle()
+    names = [
+        "firstSetupStopRatio",
+        "firstSetupDailyLoss",
+        "firstSetupOrderInterval",
+        "firstSetupPauseStop_keep",
+    ]
+    assert order_of(flow, names) == names
+    child(flow, QCheckBox, "setupPerCoin4").click()
+    settle()
+    per_coin = [
+        f"firstSetupStopRatio_{A}",
+        f"firstSetupStopRatio_{B}",
+        "firstSetupDailyLoss",
+        f"firstSetupOrderInterval_{A}",
+        f"firstSetupOrderInterval_{B}",
+        "firstSetupPauseStop_keep",
+    ]
+    assert order_of(flow, per_coin) == per_coin
+
+
+def test_s3_amount_lines_sit_in_the_coin_group_or_below_the_single_group(
+    flow: SetupFlow,
+) -> None:
+    pick(flow, A, B)
+    go(flow, 3)
+    settle()
+    names = ["firstSetupTolerance", f"firstSetupCoinBuy_{A}", f"firstSetupCoinBuy_{B}"]
+    assert order_of(flow, names) == names
+    child(flow, QCheckBox, "setupPerCoin3").click()
+    settle()
+    label_a = child(flow, QLabel, f"firstSetupCoinBuy_{A}")
+    panel_a = child(flow, QWidget, f"setupPanel3_{A}")
+    assert panel_a.isAncestorOf(label_a)
+    assert label_a.text().startswith("AAA: 첫 매수 금액")
+    assert child(flow, QWidget, f"setupPanel3_{B}").isAncestorOf(
+        child(flow, QLabel, f"firstSetupCoinBuy_{B}")
+    )
+    child(flow, QCheckBox, "setupPerCoin3").click()  # 값이 같으니 확인 없이 끈다
+    assert child(flow, QLabel, f"firstSetupCoinBuy_{B}").text().startswith("BBB: 첫 매수 금액")
+
+
+def test_s1_has_the_search_label_in_front_of_the_search_box(flow: SetupFlow) -> None:
+    assert child(flow, QLabel, "setupCoinSearchLabel").text() == "찾기:"
+    assert order_of(flow, ["setupCoinSearch", "setupCoinSearchLabel"]) is not None
+    label = child(flow, QLabel, "setupCoinSearchLabel")
+    box = child(flow, QLineEdit, "setupCoinSearch")
+    assert label.mapTo(flow, label.rect().topLeft()).x() < box.mapTo(flow, box.rect().topLeft()).x()
+
+
+@pytest.mark.parametrize(
+    ("number", "title", "middle"),
+    [
+        (2, "예산과 투자 비율", "Budget"),
+        (3, "매수 비율", "Ratio"),
+        (4, "손절과 한도", "Limits"),
+        (5, "봉 단위와 봉 개수", "Candle"),
+    ],
+)
+def test_inputs_sit_in_a_titled_card_with_its_own_info(
+    flow: SetupFlow, number: int, title: str, middle: str
+) -> None:
+    pick(flow, A)
+    go(flow, number)
+    card = child(flow, QFrame, f"setupCard{number}")
+    assert child(flow, QLabel, f"firstSetup{middle}Title").text() == title
+    info = child(flow, InfoIcon, f"firstSetup{middle}Info")
+    assert card.isAncestorOf(info)
+    assert info.toolTip() == flow.current.info
+    assert info.toolTip()

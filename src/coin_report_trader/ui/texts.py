@@ -813,7 +813,7 @@ def setup_trade_value_text(value: Decimal | None) -> str:
 
 
 SETUP_BUDGET_NOTE: Final = "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없습니다."
-SETUP_NEXT_NO_COIN: Final = "코인을 1개 이상 고르세요."
+SETUP_SEARCH_LABEL: Final = "찾기:"
 
 
 # 단계 화면의 칸 검사 글(M3 명세 3.11.2의 표와 처음 설정 명세 3.2.3. `ui`는 `trading`을 가져오지

@@ -60,11 +60,13 @@ from coin_report_trader.ui.setup_values import (
 from coin_report_trader.ui.state import Tone
 from coin_report_trader.ui.texts import (
     ADD_RATIO_LABEL,
+    BUDGET_TITLE,
     CANDLE_CHOICE_NOTE,
     COIN_RATIO_LABEL,
     COUNT_LABEL,
     COUNT_OPTION_SUFFIX,
     DAILY_LOSS_LABEL,
+    LIMITS_TITLE,
     METHOD_LABEL,
     METHOD_TIPS,
     MR_FIRST_RATIO_LABEL,
@@ -72,7 +74,9 @@ from coin_report_trader.ui.texts import (
     PAPER_FUNDS_LABEL,
     PAUSE_STOP_LABEL,
     RATIO_INFO,
+    RATIO_TITLE,
     SETUP_BUDGET_NOTE,
+    SETUP_STEP_NAMES,
     STOP_RATIO_LABEL,
     TOLERANCE_LABEL,
     UNIT_LABEL,
@@ -126,23 +130,27 @@ class CoinPanel(QWidget):
         values: SetupValues,
         market: str | None,
         unit: CandleUnit | None,
+        keys: tuple[str, ...] | None = None,
+        group: int = 0,
     ) -> None:
         super().__init__()
         self.values = values
         self.market = market
         self.step = step
         self._suffix = f"_{market}" if market else ""
-        self.setObjectName(f"setupPanel{step}{self._suffix}")
+        keys = keys if keys is not None else STEP_FIELDS[step]
+        self.setObjectName(f"setupPanel{step}{'g' + str(group) if group else ''}{self._suffix}")
         self.fields: dict[str, NumberField] = {}
         self.choices: dict[str, Choice] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(theme.FIELD_GAP)
         if market:
-            title = make_label(coin_label(market), f"setupPanelTitle_{market}")
+            title_name = f"setupPanelTitle{'g' + str(group) if group else ''}_{market}"
+            title = make_label(coin_label(market), title_name)
             set_role(title, theme.ROLE_GROUP)
             layout.addWidget(title)
-        for key in STEP_FIELDS[step]:
+        for key in keys:
             widget: QWidget
             if key == METHOD:
                 widget = self._method_choice()
@@ -232,18 +240,29 @@ class CoinPanel(QWidget):
 class PerCoinStep(SetupStep):
     """ "코인마다 따로 정하기" 확인란(3.2.2)과 칸 묶음을 가진 단계(S3, S4, S5)."""
 
-    def __init__(self, number: int, info: str, values: SetupValues) -> None:
-        super().__init__(number, info)
+    def __init__(
+        self,
+        number: int,
+        info: str,
+        values: SetupValues,
+        card: tuple[str, str],
+        groups: tuple[tuple[str, ...], ...] | None = None,
+    ) -> None:
+        super().__init__(number, info, card)
         self.values = values
         self.check = QCheckBox(SETUP_PER_COIN_LABEL)
         self.check.setObjectName(f"setupPerCoin{number}")
         self.check.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self.check.clicked.connect(self._on_check_clicked)
         self.body.addWidget(self.check)
-        self._holder = QVBoxLayout()
-        self._holder.setContentsMargins(0, 0, 0, 0)
-        self._holder.setSpacing(theme.CARD_GAP)
-        self.body.addLayout(self._holder)
+        self.groups = groups or (STEP_FIELDS[number],)
+        self._holders: list[QVBoxLayout] = []
+        for _ in self.groups:
+            holder = QVBoxLayout()
+            holder.setContentsMargins(0, 0, 0, 0)
+            holder.setSpacing(theme.CARD_GAP)
+            self.body.addLayout(holder)
+            self._holders.append(holder)
         self.panels: list[CoinPanel] = []
         self._built_for: tuple[tuple[str, ...], bool] | None = None
         values.changed.connect(self._on_values)
@@ -291,20 +310,22 @@ class PerCoinStep(SetupStep):
                 panel.load()
             return
         self._built_for = key
-        while self._holder.count():
-            item = self._holder.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
+        for holder in self._holders:
+            while holder.count():
+                item = holder.takeAt(0)
+                widget = item.widget()
+                if widget is not None:
+                    widget.hide()
+                    widget.setParent(None)
+                    widget.deleteLater()
         self.panels = []
         if not coins:
             return
-        for market in coins if per_coin else (None,):
-            panel = CoinPanel(self.number, self.values, market, self.unit())
-            self.panels.append(panel)
-            self._holder.addWidget(panel)
+        for index, keys in enumerate(self.groups):
+            for market in coins if per_coin else (None,):
+                panel = CoinPanel(self.number, self.values, market, self.unit(), keys, index)
+                self.panels.append(panel)
+                self._holders[index].addWidget(panel)
 
     def _on_check_clicked(self, checked: bool) -> None:
         if checked:
@@ -352,7 +373,7 @@ class BudgetStep(SetupStep):
     """S2: 예산, 모의매매 가상 자금, 코인별 투자 비율(3.2.3, 3.5)."""
 
     def __init__(self, values: SetupValues) -> None:
-        super().__init__(2, SETUP_BUDGET_INFO)
+        super().__init__(2, SETUP_BUDGET_INFO, (BUDGET_TITLE, "Budget"))
         self.values = values
         self.budget = number_field(f"{_PREFIX}Budget", "예산(원)", money=True)
         self.funds = number_field(f"{_PREFIX}PaperFunds", PAPER_FUNDS_LABEL, money=True)
@@ -477,7 +498,9 @@ class BuyStep(PerCoinStep):
     """S3: 매매 방식과 매수 비율(3.2.3). 코인마다 첫 매수 금액과 추가 한 번의 금액을 보인다."""
 
     def __init__(self, values: SetupValues) -> None:
-        super().__init__(3, info_text(*RATIO_INFO, SETUP_EXAMPLE_NOTICE), values)
+        super().__init__(
+            3, info_text(*RATIO_INFO, SETUP_EXAMPLE_NOTICE), values, (RATIO_TITLE, "Ratio")
+        )
         self.hint = make_label("", f"{_PREFIX}BuyMinBudgetHint")
         set_role(self.hint, theme.ROLE_SUB)
         self.hint.setWordWrap(True)
@@ -489,37 +512,44 @@ class BuyStep(PerCoinStep):
         self.body.addWidget(self.hint)
         self.body.addStretch(1)
         self.buy_labels: dict[str, QLabel] = {}
+        self._amounts_for: tuple[tuple[str, ...], bool] | None = None
 
     def errors_for(self, market: str) -> dict[str, str]:
         return self.values.buy_errors(market)
 
+    def _build_amounts(self) -> None:
+        """코인마다 "{코인}: 첫 매수 금액 …원, 추가 한 번 …원"(PPT 35). 코인마다 따로이면 그 코인의
+        칸 묶음 안에, 아니면 묶음 아래에 코인마다 한 줄이다."""
+        while self.amounts.count():
+            item = self.amounts.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+        self.buy_labels = {}
+        per_coin = self.per_coin()
+        panels = {p.market: p for p in self.panels}
+        for market in self.values.coins:
+            label = make_label("", f"{_PREFIX}CoinBuy_{market}")
+            set_role(label, theme.ROLE_SUB)
+            self.buy_labels[market] = label
+            if per_coin and market in panels:
+                panels[market].layout().addWidget(label)
+            else:
+                self.amounts.addWidget(label)
+
     def extra_state(self) -> None:
         values = self.values
-        if tuple(self.buy_labels) != values.coins:
-            while self.amounts.count():
-                item = self.amounts.takeAt(0)
-                widget = item.widget()
-                if widget is not None:
-                    widget.hide()
-                    widget.setParent(None)
-                    widget.deleteLater()
-            self.buy_labels = {}
-            for market in values.coins:
-                row = QWidget()
-                layout = QHBoxLayout(row)
-                layout.setContentsMargins(0, 0, 0, 0)
-                layout.setSpacing(theme.FIELD_GAP)
-                layout.addWidget(make_label(coin_label(market), f"{_PREFIX}CoinBuyName_{market}"))
-                label = make_label(buy_amounts_text(None, None), f"{_PREFIX}CoinBuy_{market}")
-                set_role(label, theme.ROLE_SUB)
-                layout.addWidget(label, 1)
-                self.amounts.addWidget(row)
-                self.buy_labels[market] = label
+        if self._amounts_for != self._built_for or tuple(self.buy_labels) != values.coins:
+            self._amounts_for = self._built_for
+            self._build_amounts()
         for market, label in self.buy_labels.items():
             budget = values.coin_budget(market)
             first = values._decimal(market, values.first_key(market))
             add = values._decimal(market, ADD)
-            label.setText(buy_amounts_text(_amount(budget, first), _amount(budget, add)))
+            amounts = buy_amounts_text(_amount(budget, first), _amount(budget, add))
+            label.setText(f"{coin_label(market)}: {amounts}")
         needed = values.min_budget()
         self.hint.setVisible(values.min_budget_hint_visible())
         if needed is not None:
@@ -533,10 +563,17 @@ def _amount(budget: Decimal | None, ratio: Decimal | None) -> str | None:
 
 
 class LimitStep(PerCoinStep):
-    """S4: 손절 비율, 주문 간격(코인마다), 하루 손실 한도와 '멈춤' 중 손절(전체)."""
+    """S4: 손절 비율, 하루 손실 한도, 같은 코인 주문 간격, '멈춤' 중 손절(3.2.3의 차례).
+    확인란은 손절 비율과 주문 간격(코인마다)에만 걸린다."""
 
     def __init__(self, values: SetupValues) -> None:
-        super().__init__(4, SETUP_EXAMPLE_NOTICE, values)
+        super().__init__(
+            4,
+            SETUP_EXAMPLE_NOTICE,
+            values,
+            (LIMITS_TITLE, "Limits"),
+            groups=((STOP,), (INTERVAL,)),
+        )
         self.daily = number_field(f"{_PREFIX}DailyLoss", DAILY_LOSS_LABEL, money=True)
         self.daily.set_required(True)
         self.daily.changed.connect(self._on_daily)
@@ -551,7 +588,7 @@ class LimitStep(PerCoinStep):
         self.pause.set_required(True)
         self.pause.changed.connect(self._on_pause)
         _keep_height(self.pause)
-        self.body.addWidget(self.daily)
+        self.body.insertWidget(self.body.indexOf(self._holders[1]), self.daily)
         self.body.addWidget(self.pause)
         self.body.addStretch(1)
 
@@ -579,19 +616,27 @@ class LimitStep(PerCoinStep):
     def extra_state(self) -> None:
         self.daily.set_error(self.values.daily_loss_error())
 
-    def reason(self) -> str | None:
+    def blocked(self) -> bool:
         return (
-            super().reason()
-            or self.values.daily_loss_error()
-            or (None if self.values.pause_stop else "'멈춤' 중 손절을 고르세요.")
+            super().blocked()
+            or self.values.daily_loss_error() is not None
+            or not self.values.pause_stop
         )
+
+    def reason(self) -> str | None:
+        return super().reason() or self.values.daily_loss_error()
 
 
 class CandleStep(PerCoinStep):
     """S5: 봉 단위(전체)와 봉 개수(코인마다. 3.2.3)."""
 
     def __init__(self, values: SetupValues) -> None:
-        super().__init__(5, info_text(CANDLE_CHOICE_NOTE, SETUP_EXAMPLE_NOTICE), values)
+        super().__init__(
+            5,
+            info_text(CANDLE_CHOICE_NOTE, SETUP_EXAMPLE_NOTICE),
+            values,
+            (SETUP_STEP_NAMES[4], "Candle"),
+        )
         self.unit_choice = Choice(
             UNIT_LABEL,
             [(u.value, CANDLE_UNIT_TITLES[u], f"{_PREFIX}Unit_{u.value}") for u in CandleUnit],
@@ -599,7 +644,7 @@ class CandleStep(PerCoinStep):
         )
         self.unit_choice.changed.connect(self._on_unit)
         _keep_height(self.unit_choice)
-        self.body.insertWidget(1, self.unit_choice)
+        self.body.insertWidget(self.body.indexOf(self.check) + 1, self.unit_choice)
         self.body.addStretch(1)
 
     def unit(self) -> CandleUnit | None:
@@ -620,5 +665,5 @@ class CandleStep(PerCoinStep):
         error = self.values.number_error(market, COUNT)
         return {COUNT: error} if error else {}
 
-    def reason(self) -> str | None:
-        return super().reason() or (None if self.values.candle_unit else "봉 단위를 고르세요.")
+    def blocked(self) -> bool:
+        return super().blocked() or not self.values.candle_unit

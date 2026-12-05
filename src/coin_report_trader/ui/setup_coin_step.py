@@ -51,9 +51,9 @@ from coin_report_trader.ui.texts import (
     SETUP_COIN_COLUMNS,
     SETUP_COIN_REFRESH_TEXT,
     SETUP_COIN_SEARCH_PLACEHOLDER,
-    SETUP_NEXT_NO_COIN,
     SETUP_PICKED_MARK,
     SETUP_PICKED_TITLE,
+    SETUP_SEARCH_LABEL,
     SETUP_UNPICKED_MARK,
     setup_quote_error_text,
     setup_trade_value_text,
@@ -117,6 +117,7 @@ class CoinStep(SetupStep):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(theme.FIELD_GAP)
+        top.addWidget(make_label(SETUP_SEARCH_LABEL, "setupCoinSearchLabel"))
         self._search = QLineEdit()
         self._search.setObjectName("setupCoinSearch")
         self._search.setPlaceholderText(SETUP_COIN_SEARCH_PLACEHOLDER)
@@ -228,8 +229,9 @@ class CoinStep(SetupStep):
             self._quotes = {quote.market: quote for quote in view.quotes}
         self._rebuild()
 
-    def reason(self) -> str | None:
-        return None if self._picks else SETUP_NEXT_NO_COIN
+    def blocked(self) -> bool:
+        """고른 코인이 없으면 "다음"만 흐리다(까닭 글은 명세에 없다)."""
+        return not self._picks
 
     def sort_state(self) -> tuple[int, bool] | None:
         """지금 정렬(열, 오름차순인지). 기본 정렬이면 `None`."""

@@ -154,7 +154,7 @@ class SetupFlow(QWidget):
 
     def go_next(self) -> None:
         step = self.current
-        if step.reason() is not None:
+        if step.blocked():
             return
         if self._index + 1 < len(self.steps):
             self._show_step(self._index + 1)
@@ -194,7 +194,7 @@ class SetupFlow(QWidget):
         self.back.setVisible(number > 1)
         self.skip.setVisible(number in SKIPPABLE_STEPS)
         self.next.setText(SETUP_START_TEXT if number == SETUP_STEP_COUNT else SETUP_NEXT_TEXT)
-        self.next.setEnabled(reason is None)
+        self.next.setEnabled(not step.blocked())
         self.reason_label.setText(reason or "")
         self.reason_label.setVisible(reason is not None)
 

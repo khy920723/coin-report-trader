@@ -8,6 +8,8 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from coin_report_trader.ui import theme
+from coin_report_trader.ui.cards import Card, title_row
+from coin_report_trader.ui.info_icon import InfoIcon
 
 
 class SetupStep(QWidget):
@@ -15,19 +17,34 @@ class SetupStep(QWidget):
 
     changed = Signal()
 
-    def __init__(self, number: int, info: str) -> None:
+    def __init__(self, number: int, info: str, card: tuple[str, str] | None = None) -> None:
+        """`card`는 (입력 묶음 제목, 객체 이름의 가운데). 있으면 단계 안이 제목과 제목 옆 'ⓘ'가
+        달린 카드 하나이고(PPT 5-1 판 5), 이름은 `firstSetup{가운데}Title`, `...Info`다."""
         super().__init__()
         self.number = number
         self.info = info
         """제목 곁 'ⓘ'의 안내 글(늘 보이는 글로 두지 않는다. M2 명세 3.12.5)."""
         self.setObjectName(f"setupStep{number}")
-        self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(0, 0, 0, 0)
-        self.body.setSpacing(theme.CARD_GAP)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(theme.CARD_GAP)
+        if card is None:
+            self.body = root
+            return
+        title, middle = card
+        frame = Card(f"setupCard{number}")
+        icon = InfoIcon(title, info, f"firstSetup{middle}Info")
+        frame.body.addLayout(title_row(title, f"firstSetup{middle}Title", icon))
+        root.addWidget(frame)
+        self.body = frame.body
 
     def reason(self) -> str | None:
         """ "다음"을 누를 수 없는 까닭 한 줄. 누를 수 있으면 `None`(3.2.1)."""
         return None
+
+    def blocked(self) -> bool:
+        """ "다음"을 누를 수 없는지. 까닭 글이 없는 경우도 흐리게 둘 수 있다."""
+        return self.reason() is not None
 
     def on_enter(self) -> None:
         """이 단계가 보이게 될 때(틀이 부른다)."""
