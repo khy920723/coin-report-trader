@@ -254,6 +254,10 @@ class _Choice(QWidget):
         self.blockSignals(False)
 
 
+Choice = _Choice
+"""다른 화면 모듈(처음 설정의 단계 화면)이 같은 둥근 단추 묶음을 쓴다."""
+
+
 class TradeFields(QObject):
     """3단계 칸의 위젯과 값. 사용자가 고치면 `changed`가 난다(`set_values`는 내지 않는다)."""
 

@@ -60,6 +60,10 @@ CARD_PADDING: Final = 16
 CARD_GAP: Final = 16
 CARD_RADIUS: Final = 8
 ROW_HEIGHT: Final = 40
+FIELD_MIN_HEIGHT: Final = 36
+"""입력 위젯(칸, 내림 목록, 콤보 상자, 날짜 고르기)의 최소 높이(처음 설정 명세 3.9)."""
+TABLE_ROW_HEIGHT: Final = 44
+"""코인 표(S1)의 줄 높이. 한글명과 코드명의 두 줄이다(처음 설정 명세 3.9)."""
 TWO_LINE_ROW_HEIGHT: Final = 52
 FIELD_GAP: Final = 12
 GROUP_GAP: Final = 24
