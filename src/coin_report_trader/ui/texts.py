@@ -767,3 +767,78 @@ def account_failed_text(when: str, error_name: str | None) -> str:
 
 def account_qty_text(qty: str, locked: str | None) -> str:
     return f"{qty} (묶임 {locked})" if locked else qty
+
+# --- 처음 설정의 단계 화면(처음 설정 명세 3.2, 3.3. PPT 5-1 판 5의 31~37장) ---
+SETUP_TITLE: Final = "처음 설정"
+SETUP_STEP_COUNT: Final = 9
+SETUP_STEP_NAMES: Final = (
+    "코인",
+    "예산과 투자 비율",
+    "매매 방식과 매수 비율",
+    "손절과 한도",
+    "봉 단위와 봉 개수",
+    "Claude 모델 구성",
+    "그 밖의 값",
+    "업비트 키",
+    "확인과 시작",
+)
+"""단계 이름("{n}/9 · {단계 이름}". 3.2.1). S6~S9는 15번이 만든다."""
+SETUP_BACK_TEXT: Final = "이전"
+SETUP_NEXT_TEXT: Final = "다음"
+SETUP_SKIP_TEXT: Final = "건너뛰기"
+SETUP_START_TEXT: Final = "모의매매 시작"
+
+
+def setup_progress_text(number: int, name: str) -> str:
+    return f"{number}/{SETUP_STEP_COUNT} · {name}"
+
+
+SETUP_COIN_COLUMNS: Final = ("고름", "한글명", "현재가", "전일대비", "거래대금")
+SETUP_COIN_SEARCH_PLACEHOLDER: Final = "코인 기호나 한글 이름"
+SETUP_COIN_REFRESH_TEXT: Final = "새로 고침"
+SETUP_PICKED_TITLE: Final = "고른 코인(순서)"
+SETUP_PICKED_MARK: Final = "☑"
+SETUP_UNPICKED_MARK: Final = "☐"
+
+
+def setup_quote_error_text(error_name: str) -> str:
+    return f"시세를 읽지 못했습니다({error_name}). 코인은 그대로 고를 수 있습니다."
+
+
+def setup_trade_value_text(value: Decimal | None) -> str:
+    """거래대금: 24시간 누적을 백만 원 단위로 줄여 쉼표를 붙인다(예 "12,345백만")."""
+    if value is None:
+        return NO_VALUE
+    return f"{int(value // 1_000_000):,}백만"
+
+
+SETUP_BUDGET_NOTE: Final = "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없습니다."
+SETUP_NEXT_NO_COIN: Final = "코인을 1개 이상 고르세요."
+
+
+# 단계 화면의 칸 검사 글(M3 명세 3.11.2의 표와 처음 설정 명세 3.2.3. `ui`는 `trading`을 가져오지
+# 못하므로 같은 글을 둔다)
+FIELD_POSITIVE: Final = "0보다 큰 값을 넣으세요."
+FIELD_STOP_RATIO: Final = "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+FIELD_TOLERANCE: Final = "0%에서 2% 사이로 넣으세요."
+FIELD_ORDER_INTERVAL: Final = "1초에서 3,600초 사이로 넣으세요."
+FIELD_MR_LOSS: Final = "0% 이상 100% 미만으로 넣으세요."
+
+
+def ratio_sum_error_text(total: str) -> str:
+    return f"코인별 투자 비율의 합이 100%여야 합니다(지금 {total}%)."
+
+
+def first_buy_floor_text(coin: str, amount: str, floor: str) -> str:
+    return f"{coin}: 첫 매수 금액({amount}원)이 하한({floor}원)보다 작습니다."
+
+
+def add_floor_text(coin: str, amount: str, floor: str) -> str:
+    return (
+        f"{coin}: 추가 한 번의 금액({amount}원)이 "
+        f"최소 주문 금액의 1.1배({floor}원)보다 작습니다."
+    )
+
+
+def buy_sum_error_text(coin: str) -> str:
+    return f"첫 매수와 추가 한 번을 합친 금액이 {coin}의 예산보다 큽니다."
