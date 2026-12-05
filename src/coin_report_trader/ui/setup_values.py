@@ -1,0 +1,379 @@
+"""처음 설정의 단계 사이에 메모리에 있는 값과 그 검사(처음 설정 명세 3.2, 3.5).
+
+칸에 넣은 글을 그대로 둔다(걸러 읽는 일은 검사가 한다). 창을 닫으면 사라지고 어디에도 저장하지
+않는다. 코인마다 값은 코인마다 한 묶음이고, "코인마다 따로 정하기"가 꺼진 단계는 칸 한 벌의 값을
+모든 코인에 쓴다(3.2.2).
+
+화면은 `trading/`을 가져오지 않으므로 검사는 `core/`의 순수 계산(`min_budget`)과 M3 명세 3.11.2의
+글(`ui/texts.py`)로 한다.
+"""
+
+from collections.abc import Callable, Iterable
+from decimal import ROUND_CEILING, Decimal
+
+from PySide6.QtCore import QObject, Signal
+
+from coin_report_trader.core import (
+    CANDLE_COUNTS,
+    MIN_ORDER_FALLBACK,
+    CandleUnit,
+    CoinTradeSettings,
+    PauseStopLoss,
+    TradeMethod,
+    TradeSettings,
+    coin_label,
+)
+from coin_report_trader.core.budget import first_buy_floor, min_budget
+from coin_report_trader.core.texts import TEXT_BUDGET_RANGE, text_min_budget_error
+from coin_report_trader.core.trade import BUDGET_RANGE, FIRST_BUY_FLOOR_FACTOR, PAPER_FUNDS_RANGE
+from coin_report_trader.ui.texts import (
+    FIELD_ORDER_INTERVAL,
+    FIELD_POSITIVE,
+    FIELD_REQUIRED,
+    FIELD_STOP_RATIO,
+    FIELD_TOLERANCE,
+    add_floor_text,
+    buy_sum_error_text,
+    first_buy_floor_text,
+    ratio_sum_error_text,
+)
+from coin_report_trader.ui.trade_fields import money_text, parse_integer, parse_percent
+from coin_report_trader.ui.trade_fields import percent_text as _percent_text
+
+_HUNDRED = Decimal(100)
+_ZERO = Decimal(0)
+_CENT = Decimal("0.01")
+TOLERANCE_MAX = Decimal(2)
+INTERVAL_RANGE = (1, 3600)
+
+FIRST = "first_ratio"
+MR_FIRST = "mr_first_ratio"
+ADD = "add_ratio"
+TOLERANCE = "tolerance"
+STOP = "stop_ratio"
+INTERVAL = "order_interval"
+METHOD = "method"
+COUNT = "candle_count"
+
+COIN_DEFAULTS: dict[str, str] = {
+    METHOD: TradeMethod.TREND.value,
+    FIRST: "25",
+    MR_FIRST: "25",
+    ADD: "20",
+    TOLERANCE: "0.5",
+    STOP: "5",
+    INTERVAL: "60",
+    COUNT: "200",
+}
+"""코인마다 값의 처음 값(3.2.3)."""
+
+STEP_FIELDS: dict[int, tuple[str, ...]] = {
+    3: (METHOD, FIRST, MR_FIRST, ADD, TOLERANCE),
+    4: (STOP, INTERVAL),
+    5: (COUNT,),
+}
+"""코인마다 따로 정할 수 있는 단계와 그 단계의 코인마다 값."""
+
+DEFAULT_UNIT = CandleUnit.MINUTE_60
+DEFAULT_BUDGET = "1,000,000"
+DEFAULT_DAILY_LOSS = "3,000"
+
+
+def equal_split(count: int) -> list[Decimal]:
+    """코인 수로 똑같이 나눈 투자 비율(1개 100, 2개 50·50, 3개 33.34·33.33·33.33)."""
+    if count <= 0:
+        return []
+    base = (_HUNDRED / count).quantize(_CENT, rounding="ROUND_FLOOR")
+    ratios = [base] * count
+    ratios[0] += _HUNDRED - sum(ratios)
+    return ratios
+
+
+def won_up(amount: Decimal) -> str:
+    """원 아래를 올려 쉼표를 붙인 글."""
+    return f"{int(amount.to_integral_value(rounding=ROUND_CEILING)):,}"
+
+
+def percent_text(value: Decimal) -> str:
+    return _percent_text(value)
+
+
+def _range_error(
+    text: str, low: int, high: int, message: str, *, parse: Callable = parse_integer
+) -> tuple[int | None, str | None]:
+    value, error = parse(text)
+    if error is not None:
+        return None, error
+    if not low <= value <= high:
+        return None, message
+    return value, None
+
+
+class SetupValues(QObject):
+    """단계 사이의 값. 값이 바뀌면 `changed`가 난다(코드가 바꾼 때도)."""
+
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.coins: tuple[str, ...] = ()
+        self.budget = DEFAULT_BUDGET
+        self.paper_funds = DEFAULT_BUDGET
+        self.daily_loss = DEFAULT_DAILY_LOSS
+        self.pause_stop: str | None = PauseStopLoss.KEEP.value
+        self.candle_unit: str | None = DEFAULT_UNIT.value
+        self.min_order = MIN_ORDER_FALLBACK
+        self.ratios: dict[str, str] = {}
+        self.coin_values: dict[str, dict[str, str]] = {}
+        self.per_coin: dict[int, bool] = dict.fromkeys(STEP_FIELDS, False)
+
+    # --- 코인 ---
+
+    def set_coins(self, coins: Iterable[str]) -> None:
+        """고른 코인을 바꾼다. 같으면 아무것도 하지 않는다. 새 코인의 코인마다 값은 맨 앞 코인의 값
+        (없으면 처음 값)이고 투자 비율은 코인 수로 똑같이 나눈 값이다."""
+        coins = tuple(coins)
+        if coins == self.coins:
+            return
+        first = self.coin_values.get(self.coins[0]) if self.coins else None
+        self.coin_values = {
+            market: self.coin_values.get(market) or dict(first or COIN_DEFAULTS) for market in coins
+        }
+        self.coins = coins
+        self.ratios = {
+            market: percent_text(ratio)
+            for market, ratio in zip(coins, equal_split(len(coins)), strict=True)
+        }
+        for step in STEP_FIELDS:
+            self.per_coin[step] = self.per_coin[step] and len(coins) > 1 and self.differs(step)
+        self.changed.emit()
+
+    def get(self, market: str, key: str) -> str:
+        return self.coin_values[market][key]
+
+    def set(self, market: str, key: str, text: str) -> None:
+        if self.coin_values[market][key] != text:
+            self.coin_values[market][key] = text
+            self.changed.emit()
+
+    def set_all(self, key: str, text: str) -> None:
+        """코인마다 따로가 꺼진 단계: 칸 한 벌의 값을 모든 코인에 쓴다."""
+        changed = False
+        for values in self.coin_values.values():
+            if values[key] != text:
+                values[key] = text
+                changed = True
+        if changed:
+            self.changed.emit()
+
+    def set_ratio(self, market: str, text: str) -> None:
+        if self.ratios.get(market) != text:
+            self.ratios[market] = text
+            self.changed.emit()
+
+    def differs(self, step: int) -> bool:
+        """그 단계의 코인마다 값이 코인끼리 다른지."""
+        keys = STEP_FIELDS[step]
+        rows = {tuple(self.coin_values[m][k] for k in keys) for m in self.coins}
+        return len(rows) > 1
+
+    def copy_first_to_all(self, step: int) -> None:
+        """맨 위 코인의 값이 모든 코인에 쓰인다(3.2.2)."""
+        if not self.coins:
+            return
+        head = self.coin_values[self.coins[0]]
+        for market in self.coins[1:]:
+            for key in STEP_FIELDS[step]:
+                self.coin_values[market][key] = head[key]
+        self.changed.emit()
+
+    # --- 읽기 ---
+
+    def budget_value(self) -> int | None:
+        return self._ranged(self.budget, BUDGET_RANGE)[0]
+
+    def _ranged(self, text: str, bounds: tuple[int, int]) -> tuple[int | None, str | None]:
+        return _range_error(text, bounds[0], bounds[1], TEXT_BUDGET_RANGE)
+
+    def budget_error(self) -> str | None:
+        return self._ranged(self.budget, BUDGET_RANGE)[1]
+
+    def funds_error(self) -> str | None:
+        return self._ranged(self.paper_funds, PAPER_FUNDS_RANGE)[1]
+
+    def ratio_value(self, market: str) -> Decimal | None:
+        value, error = parse_percent(self.ratios.get(market, ""))
+        return value if error is None else None
+
+    def ratio_error(self, market: str) -> str | None:
+        value, error = parse_percent(self.ratios.get(market, ""))
+        if error is not None:
+            return error
+        if value <= _ZERO:
+            return FIELD_POSITIVE
+        return None
+
+    def ratio_total(self) -> Decimal:
+        total = _ZERO
+        for market in self.coins:
+            value = self.ratio_value(market)
+            if value is not None:
+                total += value
+        return total
+
+    def ratio_sum_error(self) -> str | None:
+        """합이 100이 아닐 때의 글(칸마다 글이 이미 걸린 때는 합 글을 더하지 않는다)."""
+        if not self.coins or any(self.ratio_error(m) is not None for m in self.coins):
+            return None
+        total = self.ratio_total()
+        if total == _HUNDRED:
+            return None
+        return ratio_sum_error_text(format(total.quantize(_CENT), "f"))
+
+    def coin_budget(self, market: str) -> Decimal | None:
+        budget = self.budget_value()
+        ratio = self.ratio_value(market)
+        if budget is None or ratio is None:
+            return None
+        return Decimal(budget) * ratio / _HUNDRED
+
+    def _decimal(self, market: str, key: str) -> Decimal | None:
+        value, error = parse_percent(self.coin_values[market][key])
+        return value if error is None else None
+
+    def first_key(self, market: str) -> str:
+        method = self.coin_values[market][METHOD]
+        return FIRST if method == TradeMethod.TREND.value else MR_FIRST
+
+    # --- 최소 예산(3.5.2) ---
+
+    def _settings(self) -> TradeSettings:
+        """쓸 수 있는 값만 담은 설정(`min_budget`이 쓸 수 없는 항은 셈하지 않는다)."""
+        coin_settings: dict[str, CoinTradeSettings] = {}
+        for market in self.coins:
+            first = self._decimal(market, FIRST)
+            mr_first = self._decimal(market, MR_FIRST)
+            coin_settings[market] = CoinTradeSettings(
+                first_ratio=first,
+                mr_first_ratio=mr_first,
+                add_ratio=self._decimal(market, ADD) or _ZERO,
+                tolerance=self._decimal(market, TOLERANCE) or _ZERO,
+                stop_ratio=self._decimal(market, STOP) or _ZERO,
+                order_interval_s=1,
+                method=TradeMethod(self.coin_values[market][METHOD]),
+                mr_sell_unknown_fee=False,
+                mr_tolerable_loss=_ZERO,
+                candle_count=None,
+                ai={},
+            )
+        return TradeSettings(
+            budget=Decimal(self.budget_value() or 0),
+            coin_ratios={m: r for m in self.coins if (r := self.ratio_value(m)) is not None},
+            first_ratio=None,
+            mr_first_ratio=None,
+            add_ratio=_ZERO,
+            tolerance=_ZERO,
+            stop_ratio=_ZERO,
+            daily_loss_limit=_ZERO,
+            order_interval_s=1,
+            method=TradeMethod.TREND,
+            pause_stop_loss=PauseStopLoss.KEEP,
+            mr_sell_unknown_fee=False,
+            mr_tolerable_loss=_ZERO,
+            paper_funds=_ZERO,
+            backup_days=30,
+            coin_settings=coin_settings,
+        )
+
+    def min_budget(self) -> Decimal | None:
+        """지금 고른 코인과 비율과 값으로 셈한 최소 예산. 셈할 수 없으면 `None`."""
+        if not self.coins:
+            return None
+        ratios = {m: r for m in self.coins if (r := self.ratio_value(m)) is not None}
+        needed = min_budget(self.coins, ratios, self._settings(), self.min_order)
+        return needed if needed > 0 else None
+
+    def below_min_budget(self) -> bool:
+        needed = self.min_budget()
+        budget = self.budget_value()
+        return needed is not None and budget is not None and Decimal(budget) < needed
+
+    def min_budget_hint_visible(self) -> bool:
+        """최소 예산 글을 보일지: 셈한 때만 보이고, 예산이 최소 예산 이상이면 숨긴다."""
+        needed = self.min_budget()
+        if needed is None:
+            return False
+        budget = self.budget_value()
+        return budget is None or Decimal(budget) < needed
+
+    def min_budget_error(self) -> str | None:
+        needed = self.min_budget()
+        if needed is not None and self.below_min_budget():
+            return text_min_budget_error(needed)
+        return None
+
+    # --- 단계마다의 검사 ---
+
+    def number_error(self, market: str, key: str) -> str | None:
+        """코인마다 칸 하나의 검사 글(범위). 걸리지 않으면 `None`."""
+        text = self.coin_values[market][key]
+        if key == METHOD:
+            return None if text in {m.value for m in TradeMethod} else FIELD_REQUIRED
+        if key == COUNT:
+            return None if text in {str(c) for c in CANDLE_COUNTS} else FIELD_REQUIRED
+        if key == INTERVAL:
+            return _range_error(text, *INTERVAL_RANGE, FIELD_ORDER_INTERVAL)[1]
+        value, error = parse_percent(text)
+        if error is not None:
+            return error
+        if key == TOLERANCE:
+            return None if _ZERO <= value <= TOLERANCE_MAX else FIELD_TOLERANCE
+        if key == STOP:
+            return None if _ZERO < value < _HUNDRED else FIELD_STOP_RATIO
+        return None if value > _ZERO else FIELD_POSITIVE
+
+    def buy_errors(self, market: str) -> dict[str, str]:
+        """S3의 그 코인 검사: 칸마다 범위, 첫 매수 금액 하한, 추가 한 번의 금액, 합(M3 명세
+        3.11.2). 칸 이름(`FIRST`나 `MR_FIRST`, `ADD`, `TOLERANCE`)에서 글."""
+        errors: dict[str, str] = {}
+        first_key = self.first_key(market)
+        for key in (first_key, ADD, TOLERANCE):
+            error = self.number_error(market, key)
+            if error is not None:
+                errors[key] = error
+        budget = self.coin_budget(market)
+        if budget is None:
+            return errors
+        name = coin_label(market)
+        first = self._decimal(market, first_key)
+        add = self._decimal(market, ADD)
+        stop = self._decimal(market, STOP)
+        usable_stop = stop is not None and _ZERO < stop < _HUNDRED
+        if first_key not in errors and first is not None and usable_stop:
+            floor = first_buy_floor(self.min_order, stop)
+            amount = budget * first / _HUNDRED
+            if amount < floor:
+                errors[first_key] = first_buy_floor_text(name, money_text(amount), won_up(floor))
+        if ADD not in errors and add is not None:
+            floor = self.min_order * FIRST_BUY_FLOOR_FACTOR
+            amount = budget * add / _HUNDRED
+            if amount < floor:
+                errors[ADD] = add_floor_text(name, money_text(amount), won_up(floor))
+        if (
+            ADD not in errors
+            and first_key not in errors
+            and first is not None
+            and add is not None
+            and first + add > _HUNDRED
+        ):
+            errors[ADD] = buy_sum_error_text(name)
+        return errors
+
+    def limit_error(self, market: str, key: str) -> str | None:
+        return self.number_error(market, key)
+
+    def daily_loss_error(self) -> str | None:
+        value, error = parse_integer(self.daily_loss)
+        if error is not None:
+            return error
+        return None if value > 0 else FIELD_POSITIVE
