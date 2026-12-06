@@ -14,6 +14,9 @@ S5 뒤에 단계를 더하는 자리는 `add_step`이다(S6~S9는 다음 번호�
 누르면 `step_done`(S9는 `start_requested`)이 나고 틀은 더 가지 않는다.
 """
 
+from collections.abc import Callable
+from datetime import date
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -30,6 +33,7 @@ from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import title_row
 from coin_report_trader.ui.info_icon import InfoIcon
 from coin_report_trader.ui.setup_coin_step import CoinStep
+from coin_report_trader.ui.setup_rest_steps import KeyStep, ModelStep, OtherStep, SummaryStep
 from coin_report_trader.ui.setup_step import SetupStep
 from coin_report_trader.ui.setup_steps import BudgetStep, BuyStep, CandleStep, LimitStep
 from coin_report_trader.ui.setup_values import SetupValues
@@ -62,11 +66,16 @@ class SetupFlow(QWidget):
 
     step_done = Signal(int)
     """마지막으로 더해진 단계에서 "다음"을 눌렀다(틀은 더 가지 않는다)."""
-    start_requested = Signal()
-    """S9에서 "모의매매 시작"을 눌렀다."""
+    start_requested = Signal(object)
+    """S9에서 "모의매매 시작"을 눌렀다. 값은 모든 단계의 값을 담은 `SetupResult` 하나다. 모든 단계의
+    검사를 지나고 읽음을 골랐을 때만 한 번 난다. 저장은 받는 쪽이 한다."""
+    key_submitted = Signal(str, str, object)
+    """S8에서 "키 넣기"를 눌렀다(Access Key, Secret Key, 만든 날). 이 틀은 키를 저장하지 않는다."""
     skipped = Signal(int)
 
-    def __init__(self, actions: UiActions | None = None) -> None:
+    def __init__(
+        self, actions: UiActions | None = None, today: Callable[[], date] = date.today
+    ) -> None:
         super().__init__()
         self.setObjectName("setupFlow")
         self._actions = actions
@@ -120,8 +129,16 @@ class SetupFlow(QWidget):
             BuyStep(self.values),
             LimitStep(self.values),
             CandleStep(self.values),
+            ModelStep(self.values),
+            OtherStep(self.values),
         ):
             self.add_step(step)
+        self.key_step = KeyStep(self.values, today)
+        self.add_step(self.key_step)
+        self.summary = SummaryStep(self.values, self._earlier_steps_ok)
+        self.add_step(self.summary)
+        self.key_step.key_submitted.connect(self.key_submitted)
+        self.summary.edit_requested.connect(self._edit)
 
         self.coin_step.changed.connect(self._on_coins)
         self.coin_step.refresh_requested.connect(self.refresh_quotes)
@@ -159,9 +176,23 @@ class SetupFlow(QWidget):
         if self._index + 1 < len(self.steps):
             self._show_step(self._index + 1)
         elif step.number == SETUP_STEP_COUNT:
-            self.start_requested.emit()
+            result = self.values.result()
+            if result is not None:
+                self.start_requested.emit(result)
         else:
             self.step_done.emit(step.number)
+
+    def _earlier_steps_ok(self) -> bool:
+        """S9의 시작 검사: S1~S7이 모두 받는 값이다(S8은 건너뛸 수 있다)."""
+        return not any(step.blocked() for step in self.steps[:7])
+
+    def _edit(self, number: int) -> None:
+        """요약 표의 "고치기": 그 단계로 간다(값은 그대로다)."""
+        self._show_step(number - 1)
+
+    def set_key_state(self, present: bool, created: str | None = None) -> None:
+        """키가 이미 있는지(처음 설정을 마치지 않고 닫은 뒤 다시 켠 경우)를 S8에 알린다."""
+        self.key_step.set_key_state(present, created)
 
     def go_back(self) -> None:
         if self._index > 0:
@@ -206,6 +237,7 @@ class SetupFlow(QWidget):
 
     def set_markets(self, markets: tuple[Market, ...]) -> None:
         self.coin_step.set_markets(markets)
+        self.summary.names_of = {market.market: market.name for market in markets}
 
     def show_mode(self, mode: PickerMode) -> None:
         self.coin_step.show_mode(mode)

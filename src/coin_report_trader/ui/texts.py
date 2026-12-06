@@ -842,3 +842,48 @@ def add_floor_text(coin: str, amount: str, floor: str) -> str:
 
 def buy_sum_error_text(coin: str) -> str:
     return f"첫 매수와 추가 한 번을 합친 금액이 {coin}의 예산보다 큽니다."
+
+
+# 처음 설정 S6~S9(처음 설정 명세 3.6~3.8, PPT 5-1 판 5의 38~41장)
+SETUP_MODELS_MISSING: Final = "모델 목록을 받지 못했습니다."
+SETUP_AI_PROFILE_KEYS: Final = {
+    "균형형": "balanced",
+    "절약형": "saver",
+    "정밀형": "precise",
+    "사용자 지정": "custom",
+}
+SETUP_AI_TITLE: Final = "Claude 모델 구성"
+SETUP_SELL_TITLE: Final = "'팔지'와 감내할 손해"
+SETUP_RETENTION_TITLE: Final = "알림 보관 기간"
+SETUP_BACKUP_TITLE: Final = "DB 백업을 남기는 날 수"
+SETUP_KEY_NOTE_STORE: Final = (
+    "키는 Windows 자격 증명 관리자에만 두고 화면, 파일, 로그, 알림에 쓰지 않습니다."
+)
+SETUP_KEY_NOTE_CHECK: Final = (
+    "키가 업비트에서 맞는 키인지는 이 단계에서 보지 않고 실거래를 켤 때 봅니다."
+)
+SETUP_SUMMARY_ROWS: Final = (
+    ("coins", "코인(순서)", 1),
+    ("budget", "예산 / 가상 자금", 2),
+    ("ratios", "코인별 투자 비율", 2),
+    ("buy", "매매 방식, 매수 비율, 허용 범위", 3),
+    ("limits", "손절과 한도", 4),
+    ("candle", "봉 단위와 봉 개수", 5),
+    ("model", "모델 구성", 6),
+    ("other", "그 밖의 값", 7),
+    ("key", "업비트 키", 8),
+)
+"""(줄 이름, 항목 글, "고치기"가 가는 단계). 3.8의 줄 차례."""
+SETUP_SUMMARY_HEAD: Final = ("항목", "값")
+SETUP_EDIT_TEXT: Final = "고치기"
+SETUP_KEY_NONE: Final = "넣지 않음"
+
+
+def setup_key_state_text(created: str | None, expires: str | None) -> str:
+    """S8의 키가 이미 있을 때 상태와 요약 표의 업비트 키 줄(3.7, 3.8)."""
+    parts = ["넣음"]
+    if created:
+        parts.append(f"만든 날 {created}")
+    if expires:
+        parts.append(f"만료일 {expires}")
+    return " · ".join(parts)

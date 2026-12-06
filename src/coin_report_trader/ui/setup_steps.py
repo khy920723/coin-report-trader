@@ -52,6 +52,8 @@ from coin_report_trader.ui.setup_values import (
     INTERVAL,
     METHOD,
     MR_FIRST,
+    MR_LOSS,
+    MR_SELL,
     STEP_FIELDS,
     STOP,
     TOLERANCE,
@@ -70,6 +72,9 @@ from coin_report_trader.ui.texts import (
     METHOD_LABEL,
     METHOD_TIPS,
     MR_FIRST_RATIO_LABEL,
+    MR_LOSS_LABEL,
+    MR_SELL_LABEL,
+    NO_TEXT,
     ORDER_INTERVAL_LABEL,
     PAPER_FUNDS_LABEL,
     PAUSE_STOP_LABEL,
@@ -80,6 +85,7 @@ from coin_report_trader.ui.texts import (
     STOP_RATIO_LABEL,
     TOLERANCE_LABEL,
     UNIT_LABEL,
+    YES_TEXT,
     buy_amounts_text,
     candle_count_tooltip,
     coin_budget_text,
@@ -98,6 +104,8 @@ _NAMES = {
     STOP: "StopRatio",
     INTERVAL: "OrderInterval",
     COUNT: "Count",
+    MR_LOSS: "MrLoss",
+    MR_SELL: "MrSell",
 }
 _LABELS = {
     FIRST: "첫 매수 비율(%)",
@@ -106,6 +114,7 @@ _LABELS = {
     TOLERANCE: TOLERANCE_LABEL,
     STOP: STOP_RATIO_LABEL,
     INTERVAL: ORDER_INTERVAL_LABEL,
+    MR_LOSS: MR_LOSS_LABEL,
 }
 
 
@@ -156,6 +165,8 @@ class CoinPanel(QWidget):
                 widget = self._method_choice()
             elif key == COUNT:
                 widget = self._count_choice(unit)
+            elif key == MR_SELL:
+                widget = self._sell_choice()
             else:
                 field = number_field(
                     f"{_PREFIX}{_NAMES[key]}{self._suffix}", _LABELS[key], money=False
@@ -179,6 +190,18 @@ class CoinPanel(QWidget):
         choice.changed.connect(lambda: self._edited(METHOD))
         _keep_height(choice)
         self.choices[METHOD] = choice
+        return choice
+
+    def _sell_choice(self) -> Choice:
+        base = f"{_PREFIX}MrSell{self._suffix}"
+        choice = Choice(
+            MR_SELL_LABEL,
+            [("yes", YES_TEXT, f"{base}_yes"), ("no", NO_TEXT, f"{base}_no")],
+            {},
+        )
+        choice.changed.connect(lambda: self._edited(MR_SELL))
+        _keep_height(choice)
+        self.choices[MR_SELL] = choice
         return choice
 
     def _count_choice(self, unit: CandleUnit | None) -> Choice:
@@ -232,9 +255,10 @@ class CoinPanel(QWidget):
     def mark_required(self) -> None:
         for field in self.fields.values():
             field.set_required(True)  # 첫 매수 비율 둘 다 별표(PPT 35)
-        choice = self.choices.get(METHOD)
-        if choice is not None:  # 봉 개수의 이름 글에는 별표가 이미 있다
-            choice.set_required(True)
+        for key in (METHOD, MR_SELL):  # 봉 개수의 이름 글에는 별표가 이미 있다
+            choice = self.choices.get(key)
+            if choice is not None:
+                choice.set_required(True)
 
 
 class PerCoinStep(SetupStep):
@@ -278,6 +302,10 @@ class PerCoinStep(SetupStep):
     def errors_for(self, market: str) -> dict[str, str]:
         """그 코인의 칸 아래 글(칸 이름에서 글)."""
         return {}
+
+    def make_panel(self, index: int, keys: tuple[str, ...], market: str | None) -> QWidget:
+        """코인 하나(없으면 모든 코인에 같게)의 칸 묶음. 단계마다 다른 묶음을 쓸 수 있다."""
+        return CoinPanel(self.number, self.values, market, self.unit(), keys, index)
 
     # --- 틀 ---
 
@@ -323,7 +351,7 @@ class PerCoinStep(SetupStep):
             return
         for index, keys in enumerate(self.groups):
             for market in coins if per_coin else (None,):
-                panel = CoinPanel(self.number, self.values, market, self.unit(), keys, index)
+                panel = self.make_panel(index, keys, market)
                 self.panels.append(panel)
                 self._holders[index].addWidget(panel)
 
