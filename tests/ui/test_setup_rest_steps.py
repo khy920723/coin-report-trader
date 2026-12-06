@@ -25,7 +25,14 @@ from coin_report_trader.core import CandleUnit, Market, ModelProfile, PauseStopL
 from coin_report_trader.ui import setup_steps, theme
 from coin_report_trader.ui.info_icon import InfoIcon
 from coin_report_trader.ui.setup_flow import SetupFlow
-from coin_report_trader.ui.setup_values import KeyEntry, SetupResult
+from coin_report_trader.ui.setup_values import (
+    ADD,
+    FIRST,
+    MR_LOSS,
+    MR_SELL,
+    KeyEntry,
+    SetupResult,
+)
 from coin_report_trader.ui.state import PickerKind, PickerMode
 
 AAA = Market("KRW-AAA", "코인에이", caution=False)
@@ -450,7 +457,10 @@ def test_s8_a_good_key_is_sent_once_and_never_shown_or_kept_in_fields(flow: Setu
     state = child(flow, QLabel, "firstSetupKeyState")
     assert state.text() == "상태: 넣음 · 만든 날 2026-12-04 · 만료일 2027-12-04"
     assert not state.isHidden()
-    assert child(flow, QWidget, "firstSetupKeySet").isHidden() or True
+    assert not child(flow, QLineEdit, "firstSetupKeyAccess").isVisibleTo(flow)
+    assert not child(flow, QLineEdit, "firstSetupKeySecret").isVisibleTo(flow)
+    assert not child(flow, QPushButton, "firstSetupKeySet").isVisibleTo(flow)
+    assert state.isVisibleTo(flow)
     assert FAKE_SECRET not in repr(flow.values.key_entry)
     assert FAKE_ACCESS not in repr(flow.values.key_entry)
     for label in flow.findChildren(QLabel):
@@ -488,7 +498,7 @@ def test_s9_summary_matches_the_earlier_steps(flow: SetupFlow) -> None:
         "budget": "1,000,000원 / 1,000,000원",
         "ratios": "AAA 33.34%, BBB 33.33%, CCC 33.33%",
         "buy": "추세추종, 첫 매수 25%, 추가 20%, 허용 범위 0.5%",
-        "limits": "손절 5%, 주문 간격 60초, 하루 손실 한도 3,000원, '멈춤' 중 손절 손절 계속",
+        "limits": "손절 5%, 하루 손실 한도 3,000원, 주문 간격 60초, '멈춤' 중 손절 계속",
         "candle": "60분봉, 200개",
         "model": "균형형(코인 세션 haiku·low, 검색 판별 haiku·medium, "
         "봉 판별 sonnet·medium, 최종 예측 opus·high)",
@@ -519,7 +529,9 @@ def test_s9_follows_values_changed_in_earlier_steps(flow: SetupFlow) -> None:
     go(flow, 9)
     rows = flow.summary.rows()
     assert rows["budget"] == "2,500,000원 / 1,000,000원"
-    assert rows["limits"].endswith("하루 손실 한도 5,000원, '멈춤' 중 손절 손절 중지")
+    assert rows["limits"] == (
+        "손절 5%, 하루 손실 한도 5,000원, 주문 간격 60초, '멈춤' 중 손절 중지"
+    )
     assert rows["candle"] == "일봉, 200개"
     assert rows["other"] == "'팔지' 예, 감내할 손해 2.5%, 알림 보관 7일, DB 백업 2년"
 
@@ -538,6 +550,7 @@ def test_s9_per_coin_values_get_a_line_per_coin(
         "AAA: 손절 5%, 주문 간격 60초",
         "BBB: 손절 7%, 주문 간격 60초",
     ]
+    assert rows["limits"].splitlines()[2] == "하루 손실 한도 3,000원, '멈춤' 중 손절 계속"
     assert rows["candle"] == "AAA: 60분봉, 200개\\nBBB: 60분봉, 500개".replace("\\n", "\n")
     assert rows["model"].splitlines()[0].startswith("AAA: 균형형(")
     assert rows["model"].splitlines()[1].startswith("BBB: 정밀형(")
@@ -624,6 +637,62 @@ def test_s9_start_sends_one_bundle_with_every_value(flow: SetupFlow) -> None:
         assert {s.value: (c.model, c.effort.value) for s, c in coin.ai.items()} == SAVER
     flow.next.click()
     assert len(got) == 2  # 누를 때마다 한 번이다. 값은 저장하지 않는다.
+
+
+def test_s9_start_bundle_carries_changed_values_per_coin(flow: SetupFlow) -> None:
+    pick(flow, A, B)
+    go(flow, 3)
+    flow.values.set(B, FIRST, "30")
+    flow.values.set(B, ADD, "10")
+    go(flow, 6)
+    flow.values.apply_profile(B, ModelProfile.PRECISE)
+    go(flow, 7)
+    flow.values.set(A, MR_SELL, "yes")
+    flow.values.set(A, MR_LOSS, "2.5")
+    flow.values.set(B, MR_LOSS, "1")
+    child(flow, QRadioButton, "firstSetupRetention90").click()
+    backup = child(flow, QComboBox, "firstSetupBackupDays")
+    backup.setCurrentIndex(backup.findText("90일"))
+    go(flow, 9)
+    got: list[SetupResult] = []
+    flow.start_requested.connect(got.append)
+    child(flow, QCheckBox, "firstSetupRead").click()
+    flow.next.click()
+    assert len(got) == 1
+    result = got[0]
+    assert result.retention_days == 90
+    assert result.trade.backup_days == 90
+    a, b = result.trade.coin(A), result.trade.coin(B)
+    assert (a.first_ratio, a.add_ratio) == (Decimal(25), Decimal(20))
+    assert (b.first_ratio, b.add_ratio) == (Decimal(30), Decimal(10))
+    assert (a.mr_sell_unknown_fee, a.mr_tolerable_loss) == (True, Decimal("2.5"))
+    assert (b.mr_sell_unknown_fee, b.mr_tolerable_loss) == (False, Decimal(1))
+    assert {s.value: (c.model, c.effort.value) for s, c in a.ai.items()} == BALANCED
+    assert {s.value: (c.model, c.effort.value) for s, c in b.ai.items()} != BALANCED
+
+
+def test_s9_go_next_without_the_read_box_sends_nothing(flow: SetupFlow) -> None:
+    finish(flow, A)
+    got: list[SetupResult] = []
+    flow.start_requested.connect(got.append)
+    flow.go_next()
+    assert got == []
+    assert flow.current_number() == 9
+
+
+def test_s9_go_next_with_a_blocked_earlier_step_sends_nothing(flow: SetupFlow) -> None:
+    finish(flow, A)
+    child(flow, QCheckBox, "firstSetupRead").click()
+    got: list[SetupResult] = []
+    flow.start_requested.connect(got.append)
+    flow.values.budget = "99,999"
+    flow.values.changed.emit()
+    flow.go_next()
+    assert got == []
+    flow.values.budget = "1,000,000"
+    flow.values.changed.emit()
+    flow.go_next()
+    assert len(got) == 1
 
 
 def test_s9_start_is_blocked_when_an_earlier_step_is_invalid(flow: SetupFlow) -> None:

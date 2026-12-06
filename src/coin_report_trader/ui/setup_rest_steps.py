@@ -602,11 +602,14 @@ class SummaryStep(SetupStep):
             return f"손절 {pct(v.get(m, STOP))}, 주문 간격 {v.get(m, INTERVAL)}초"
 
         pause = PAUSE_STOP_LOSS_TITLES[PauseStopLoss(v.pause_stop)] if v.pause_stop else ""
-        global_limits = f"하루 손실 한도 {won(v.daily_loss)}, '멈춤' 중 손절 {pause}"
+        daily = f"하루 손실 한도 {won(v.daily_loss)}"
+        paused = f"'멈춤' 중 {pause}"
         if v.differs(4):
-            limits = per_coin(4, limits_coin) + "\n" + global_limits
+            limits = per_coin(4, limits_coin) + "\n" + f"{daily}, {paused}"
         else:
-            limits = f"{limits_coin(coins[0])}, {global_limits}"
+            m = coins[0]
+            stop, interval = pct(v.get(m, STOP)), v.get(m, INTERVAL)
+            limits = f"손절 {stop}, {daily}, 주문 간격 {interval}초, {paused}"
 
         unit = CANDLE_UNIT_TITLES[CandleUnit(v.candle_unit)] if v.candle_unit else ""
         if v.differs(5):
