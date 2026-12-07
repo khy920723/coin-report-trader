@@ -25,7 +25,7 @@ class SetupStep(QWidget):
         self.info = info
         """제목 곁 'ⓘ'의 안내 글(늘 보이는 글로 두지 않는다. M2 명세 3.12.5)."""
         self.setObjectName(f"setupStep{number}")
-        root = QVBoxLayout(self)
+        root = self.root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(theme.CARD_GAP)
         if card is None:
