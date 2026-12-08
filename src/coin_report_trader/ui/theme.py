@@ -150,7 +150,7 @@ QPushButton:focus, QLineEdit:focus, QComboBox:focus, QRadioButton:focus, QCheckB
 QListWidget:focus {{ border: 2px solid {FOCUS}; }}
 QLineEdit, QComboBox {{
     background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {BUTTON_RADIUS}px;
-    min-height: {BUTTON_HEIGHT - 4}px; padding: 0 {FIELD_GAP}px;
+    min-height: {FIELD_MIN_HEIGHT}px; padding: 0 {FIELD_GAP}px;
     selection-background-color: {ACCENT};
 }}
 QComboBox QAbstractItemView {{
