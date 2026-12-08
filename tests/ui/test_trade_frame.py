@@ -935,7 +935,7 @@ def test_a_15_goes_to_the_first_field_with_an_error_in_the_settings(window, monk
     _click_line(window, _alert("A-15", AlertCategory.LIMIT))
     settings = screen_widget(window, ScreenId.SETTINGS)
     assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsSaveErrors"))]
+    assert scrolls == [(settings, _find(settings, QWidget, "settingsStep3"))]  # 허용 범위의 칸
 
 
 def test_a_15_without_a_visible_error_goes_to_the_settings_top(window, monkeypatch):

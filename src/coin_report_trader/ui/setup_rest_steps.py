@@ -318,12 +318,21 @@ class OtherStep(PerCoinStep):
         self.backup.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self.backup.currentIndexChanged.connect(self._on_backup)
         backup.body.addWidget(self.backup)
+        self.backup_error = make_label("", f"{self.pfx}BackupError", Tone.WARNING)
+        self.backup_error.setWordWrap(True)
+        self.backup_error.hide()
+        backup.body.addWidget(self.backup_error)
         self.root.addWidget(backup)
         self.root.addStretch(1)
         self.set_backup_days(values.backup_days)
 
     def errors_for(self, market: str) -> dict[str, str]:
         return self.values.sell_errors(market)
+
+    def extra_state(self) -> None:
+        text = self.values.backup_error()
+        self.backup_error.setText(text or "")
+        self.backup_error.setVisible(bool(text))
 
     def on_enter(self) -> None:
         self.retention.set_value(self.values.retention_days)
@@ -346,12 +355,15 @@ class OtherStep(PerCoinStep):
             self.backup.addItem(backup_days_text(option), option)
         self.backup.setCurrentIndex(self.backup.findData(days))
         self.backup.blockSignals(False)
-        self.values.backup_days = days
-        self.values.changed.emit()
+        if self.values.backup_days != days:  # 단계로 들어오며 채울 때는 값이 바뀌지 않는다
+            self.values.backup_days = days
+            self.values.changed.emit()
 
     def _on_retention(self) -> None:
-        self.values.retention_days = self.retention.value()
-        self.values.changed.emit()
+        days = self.retention.value()
+        if self.values.retention_days != days:  # 단계로 들어오며 채울 때는 값이 바뀌지 않는다
+            self.values.retention_days = days
+            self.values.changed.emit()
 
     def _on_backup(self, _index: int) -> None:
         data = self.backup.currentData()

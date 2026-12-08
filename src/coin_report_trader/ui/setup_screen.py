@@ -167,10 +167,13 @@ class SetupScreen(QWidget):
 
     def show_errors(self, errors) -> None:
         """저장 뒤 검사에 걸린 글(`SaveResult.field_errors`)을 위쪽에 보인다. 비면 걷는다."""
-        lines = [text for text in errors.values() if text] if errors else []
+        rest = self.flow.values.set_server_errors(errors)  # 칸으로 나뉘는 글은 그 칸 아래에 보인다
+        lines = [text for text in rest.values() if text]
         self._save_errors.setText("\n".join(lines))
         self._save_errors.setVisible(bool(lines))
         self._sync_message_box()
+        if errors and len(rest) < len([t for t in errors.values() if t]):
+            self.flow.show_first_error()  # 칸 아래 글이 보이는 맨 앞 단계로 간다
 
     def _sync_message_box(self) -> None:
         shown = not self._message.isHidden() or not self._save_errors.isHidden()

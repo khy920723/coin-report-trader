@@ -8,7 +8,7 @@
 글(`ui/texts.py`)로 한다.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_CEILING, Decimal
@@ -73,6 +73,19 @@ METHOD = "method"
 COUNT = "candle_count"
 MR_SELL = "mr_sell"
 MR_LOSS = "mr_loss"
+SERVER_KEYS = {
+    FIRST: "first_ratio",
+    MR_FIRST: "mr_first_ratio",
+    ADD: "add_ratio",
+    TOLERANCE: "tolerance",
+    STOP: "stop_ratio",
+    INTERVAL: "order_interval_s",
+    MR_LOSS: "mr_tolerable_loss",
+}
+"""칸 이름 → 저장 뒤 검사(`SaveResult.field_errors`)의 키(M3 명세 3.11.1, 3.11.2)."""
+SERVER_FLAT_KEYS = ("budget", "coin_ratios", "daily_loss_limit", "paper_funds", "backup_days")
+"""코인마다 나뉘지 않는 칸의 키."""
+RATIO_KEY_PREFIX = "coin_ratio:"
 AI_ORDER = (AiSlot.SESSION, AiSlot.SEARCH, AiSlot.CANDLE, AiSlot.FINAL)
 """네 칸이 화면에 놓이는 차례(PPT 38장)."""
 
@@ -195,6 +208,48 @@ class SetupValues(QObject):
         self.key_present = False
         self.key_created: str | None = None
         self.models: tuple[str, ...] = CLAUDE_MODELS
+        self.server_errors: dict[str, str] = {}
+        self._storing_errors = False
+        self.changed.connect(self._drop_server_errors)
+
+    # --- 저장 뒤 검사에 걸린 글 ---
+
+    def _drop_server_errors(self) -> None:
+        """값이 바뀌면(사용자가 고치든 코드가 채우든) 저장 뒤 글은 걷는다."""
+        if not self._storing_errors:
+            self.server_errors = {}
+
+    def set_server_errors(self, errors: Mapping[str, str] | None) -> dict[str, str]:
+        """저장 뒤 검사에 걸린 글(`SaveResult.field_errors`)을 칸 아래에 보이게 담는다. 칸으로
+        나눌 수 없는 키(고른 코인에 없는 코인의 비율 등)는 돌려준다. 다음에 값이 바뀌면 걷는다."""
+        known = {k: t for k, t in (errors or {}).items() if t and self._is_known(k)}
+        self._storing_errors = True
+        try:
+            self.server_errors = known
+            self.changed.emit()
+        finally:
+            self._storing_errors = False
+        return {k: t for k, t in (errors or {}).items() if t and k not in known}
+
+    def _is_known(self, key: str) -> bool:
+        if key in SERVER_FLAT_KEYS or key in SERVER_KEYS.values():
+            return True
+        return key.startswith(RATIO_KEY_PREFIX) and key[len(RATIO_KEY_PREFIX) :] in self.coins
+
+    def _server_error(self, key: str, market: str | None = None) -> str | None:
+        """그 키의 저장 뒤 글. `market`이 있으면 코인 이름이 든 줄은 그 코인의 것만 남긴다."""
+        text = self.server_errors.get(key)
+        if not text:
+            return None
+        if market is None:
+            return text
+        labels = {coin_label(m): m for m in self.coins}
+        lines = []
+        for line in text.split("\n"):
+            named = [label for label in labels if label in line]
+            if not named or coin_label(market) in line:
+                lines.append(line)
+        return "\n".join(lines) or None
 
     # --- 코인 ---
 
@@ -265,10 +320,12 @@ class SetupValues(QObject):
         return _range_error(text, bounds[0], bounds[1], TEXT_BUDGET_RANGE)
 
     def budget_error(self) -> str | None:
-        return self._ranged(self.budget, BUDGET_RANGE)[1]
+        return self._ranged(self.budget, BUDGET_RANGE)[1] or self._server_error("budget")
 
     def funds_error(self) -> str | None:
-        return self._ranged(self.paper_funds, PAPER_FUNDS_RANGE)[1]
+        return self._ranged(self.paper_funds, PAPER_FUNDS_RANGE)[1] or self._server_error(
+            "paper_funds"
+        )
 
     def ratio_value(self, market: str) -> Decimal | None:
         value, error = parse_percent(self.ratios.get(market, ""))
@@ -280,7 +337,7 @@ class SetupValues(QObject):
             return error
         if value <= _ZERO:
             return FIELD_POSITIVE
-        return None
+        return self._server_error(f"{RATIO_KEY_PREFIX}{market}")
 
     def ratio_total(self) -> Decimal:
         total = _ZERO
@@ -296,7 +353,7 @@ class SetupValues(QObject):
             return None
         total = self.ratio_total()
         if total == _HUNDRED:
-            return None
+            return self._server_error("coin_ratios")
         return ratio_sum_error_text(format(total.quantize(_CENT), "f"))
 
     def coin_budget(self, market: str) -> Decimal | None:
@@ -384,7 +441,13 @@ class SetupValues(QObject):
     # --- 단계마다의 검사 ---
 
     def number_error(self, market: str, key: str) -> str | None:
-        """코인마다 칸 하나의 검사 글(범위). 걸리지 않으면 `None`."""
+        """코인마다 칸 하나의 검사 글(범위, 그리고 저장 뒤 검사의 글). 걸리지 않으면 `None`."""
+        error = self._local_number_error(market, key)
+        if error is None and key in SERVER_KEYS:
+            error = self._server_error(SERVER_KEYS[key], market)
+        return error
+
+    def _local_number_error(self, market: str, key: str) -> str | None:
         text = self.coin_values[market][key]
         if key == METHOD:
             return None if text in {m.value for m in TradeMethod} else FIELD_REQUIRED
@@ -455,7 +518,7 @@ class SetupValues(QObject):
         value, error = parse_integer(self.daily_loss)
         if error is not None:
             return error
-        return None if value > 0 else FIELD_POSITIVE
+        return self._server_error("daily_loss_limit") if value > 0 else FIELD_POSITIVE
 
     # --- S6, S7 ---
 
@@ -514,7 +577,9 @@ class SetupValues(QObject):
 
     def backup_error(self) -> str | None:
         low, high = BACKUP_DAYS_RANGE
-        return None if low <= self.backup_days <= high else TEXT_BACKUP_DAYS_RANGE
+        if not low <= self.backup_days <= high:
+            return TEXT_BACKUP_DAYS_RANGE
+        return self._server_error("backup_days")
 
     # --- 저장된 값 ---
 

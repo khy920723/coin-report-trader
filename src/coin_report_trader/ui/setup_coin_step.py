@@ -60,7 +60,7 @@ from coin_report_trader.ui.texts import (
     setup_trade_value_text,
 )
 from coin_report_trader.ui.trade_status import signed_percent
-from coin_report_trader.ui.widgets import make_label, set_role, trend_of
+from coin_report_trader.ui.widgets import LOCK_PROPERTY, make_label, set_role, trend_of
 
 MAX_COINS = 3
 TABLE_MIN_ROWS = 8
@@ -124,6 +124,7 @@ class CoinStep(SetupStep):
         self._search.setPlaceholderText(SETUP_COIN_SEARCH_PLACEHOLDER)
         self._search.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self._search.textChanged.connect(lambda _text: self._rebuild())
+        self._set_search_open(False)  # 받으라고 한 목록이 아직 없다(M1 명세 3.14.3)
         top.addWidget(self._search, 1)
         self._refresh = QPushButton(SETUP_COIN_REFRESH_TEXT)
         self._refresh.setObjectName(f"{self.area}CoinRefresh")
@@ -211,8 +212,18 @@ class CoinStep(SetupStep):
         self._rebuild()
         self._rebuild_picked()
 
+    def _set_search_open(self, has_list: bool) -> None:
+        """코인 찾기 칸은 목록이 있을 때만 쓸 수 있다. 칸 전체를 흐리게 하는 `set_dim`이 다시 켜지
+        않게 잠금 속성을 함께 둔다."""
+        self._search.setProperty(LOCK_PROPERTY, not has_list)
+        pages = getattr(self, "_pages", None)
+        form_open = pages is None or pages.isEnabledTo(self)  # 칸 전체가 흐리면 그대로 흐리다
+        self._search.setEnabled(has_list and form_open)
+
     def show_mode(self, mode: PickerMode) -> None:
-        """코인 목록의 모습: 목록이 있으면 표, 아니면 글 하나(불러오는 중, 받지 못함, 일시 차단)."""
+        """코인 목록의 모습: 목록이 있으면 표, 아니면 글 하나(불러오는 중, 받지 못함, 일시 차단).
+        목록이 없는 동안 찾기 칸은 흐리다."""
+        self._set_search_open(mode.kind is PickerKind.READY)
         if mode.kind is PickerKind.READY:
             self._pages.setCurrentIndex(_TABLE_PAGE)
             return

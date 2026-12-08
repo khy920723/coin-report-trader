@@ -204,6 +204,14 @@ class SetupFlow(QWidget):
         """요약 표의 "고치기": 그 단계로 간다(값은 그대로다)."""
         self._show_step(number - 1)
 
+    def show_first_error(self) -> None:
+        """저장 뒤 검사에 걸린 칸이 있는 맨 앞 단계(S1~S7)를 보인다. 걸린 칸이 없으면 그대로다."""
+        for index, step in enumerate(self.steps[:7]):
+            if step.blocked():
+                if index != self._index:
+                    self._show_step(index)
+                return
+
     def set_locked(self, locked: bool) -> None:
         """설정을 읽는 중이거나 읽지 못했을 때: "다음"과 "모의매매 시작"을 누를 수 없다(3.4)."""
         self._locked = locked
