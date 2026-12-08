@@ -49,6 +49,7 @@ from coin_report_trader.core import (
     SettingsView,
     TradeMethod,
 )
+from coin_report_trader.storage.settings import FIRST_SETUP_LEVEL_COIN
 from coin_report_trader.ui import current_screen, screen_widget, select_screen
 
 D = Decimal
@@ -106,7 +107,9 @@ def settings_rows(rig: Rig) -> dict[str, str]:
 
 
 @pytest.mark.scenario("D27")
-@pytest.mark.parametrize("name", [name for name, _ in LINE_VALUES if name != "MrFirstRatio"])
+@pytest.mark.parametrize(
+    "name", [name for name, _ in LINE_VALUES if name not in ("MrFirstRatio", "BackupDays")]
+)  # 백업 날 수는 콤보라 비울 수 없다(처음 설정 명세 3.10)
 def test_d27_a_blank_required_field_keeps_the_start_button_off(
     windows: Callable[..., tuple[Rig, Any]], name: str
 ) -> None:
@@ -136,7 +139,7 @@ def test_d27_the_other_methods_first_ratio_may_stay_blank_but_the_chosen_ones_ma
 
 
 @pytest.mark.scenario("D27")
-def test_d27_without_the_read_box_or_a_chosen_button_the_start_button_is_off(
+def test_d27_without_the_read_box_the_start_button_is_off(
     windows: Callable[..., tuple[Rig, Any]],
 ) -> None:
     rig, window = windows()
@@ -147,56 +150,66 @@ def test_d27_without_the_read_box_or_a_chosen_button_the_start_button_is_off(
     assert not start_button(first).isEnabled()  # 다 채우고 읽음을 고르지 않음
     first.findChild(QCheckBox, "firstSetupRead").setChecked(True)
     assert start_button(first).isEnabled()  # 다 채우고 고름
-    for name in ("firstSetupMethod_trend", "firstSetupPauseStop_keep", "firstSetupMrSell_no"):
-        button = first.findChild(QRadioButton, name)
-        group = button.group()
-        group.setExclusive(False)
-        button.setChecked(False)
-        group.setExclusive(True)
-        assert not start_button(first).isEnabled(), name  # 고르기 단추도 꼭 골라야 한다
-        button.click()
-        assert start_button(first).isEnabled(), name
+
+
+def goto_step(first: Any, number: int) -> None:
+    flow = first.flow
+    while flow.current_number() > number:
+        flow.back.click()
+    while flow.current_number() < number:
+        assert flow.next.isEnabled(), flow.reason_label.text()
+        flow.next.click()
 
 
 @pytest.mark.scenario("D27")
 @pytest.mark.parametrize(
-    ("changes", "message"),
+    ("changes", "step", "message"),
     [
-        (  # 예산 100,000원, 투자 비율 50%·50%에 첫 매수 10%(5,000원)
-            {
-                "Budget": "100,000",
-                "CoinRatio_KRW-AAA": "50",
-                "CoinRatio_KRW-BBB": "50",
-                "FirstRatio": "10",
-            },
+        (  # 예산 100,000원, 투자 비율 50%·50%(S2)에 첫 매수 10%(5,000원, S3)
+            [
+                (2, "Budget", "100,000"),
+                (2, "CoinRatio_KRW-AAA", "50"),
+                (2, "CoinRatio_KRW-BBB", "50"),
+                (3, "FirstRatio", "10"),
+            ],
+            3,
             "첫 매수 금액(5,000원)이 하한(5,790원)보다 작습니다.",
         ),
         (
-            {"CoinRatio_KRW-AAA": "50", "CoinRatio_KRW-BBB": "49.99"},
+            [(2, "CoinRatio_KRW-AAA", "50"), (2, "CoinRatio_KRW-BBB", "49.99")],
+            2,
             "코인별 투자 비율의 합이 100%여야 합니다(지금 99.99%).",
         ),
-        ({"Tolerance": "2.01"}, "0%에서 2% 사이로 넣으세요."),
+        ([(3, "Tolerance", "2.01")], 3, "0%에서 2% 사이로 넣으세요."),
     ],
     ids=["first-amount", "ratio-sum", "tolerance"],
 )
-def test_d27_a_value_that_is_not_accepted_shows_the_text_and_is_not_saved(
-    windows: Callable[..., tuple[Rig, Any]], changes: dict[str, str], message: str
+def test_d27_a_value_that_is_not_accepted_shows_the_text_and_cannot_start(
+    windows: Callable[..., tuple[Rig, Any]],
+    changes: list[tuple[int, str, str]],
+    step: int,
+    message: str,
 ) -> None:
+    """나쁜 값이면 그 단계의 "다음"이 흐려져 시작까지 가지 못하고 저장되지 않는다."""
     rig, window = windows()
     first = ready_first(rig, window)
-    for name, value in changes.items():
-        line(first, f"firstSetup{name}").setText(value)
     assert start_button(first).isEnabled()
-    start_button(first).click()
+    for number, name, value in changes:
+        goto_step(first, number)
+        line(first, f"firstSetup{name}").setText(value)
+    goto_step(first, step)
+    assert not first.flow.next.isEnabled()  # 이 단계에서 더 가지 못한다
+    assert any(message in text for text in visible_texts(first)), visible_texts(first)
+    first.flow.next.click()
     rig.settle()
     apply_all(window, rig)
-    assert any(message in text for text in visible_texts(first)), visible_texts(first)
+    assert first.flow.current_number() == step  # 시작은 물론 다음 단계로도 가지 못했다
     assert settings_rows(rig).get("first_setup_level") is None  # 저장되지 않는다
     assert current_screen(window) is ScreenId.FIRST_SETUP
 
 
 @pytest.mark.scenario("D27")
-def test_d27_a_correct_start_saves_level_three_and_creates_the_virtual_account(
+def test_d27_a_correct_start_saves_the_new_level_and_creates_the_virtual_account(
     windows: Callable[..., tuple[Rig, Any]],
 ) -> None:
     rig, window = windows()
@@ -204,7 +217,7 @@ def test_d27_a_correct_start_saves_level_three_and_creates_the_virtual_account(
     start_button(first).click()
     rig.settle()
     apply_all(window, rig)
-    assert settings_rows(rig)["first_setup_level"] == "3"
+    assert settings_rows(rig)["first_setup_level"] == FIRST_SETUP_LEVEL_COIN
     ((funds, krw),) = rig.rows("SELECT funds, krw FROM paper_accounts")
     assert (D(funds), D(krw)) == (D(1_000_000), D(1_000_000))  # 가상 계정이 생긴다
     assert current_screen(window) is not ScreenId.FIRST_SETUP
@@ -226,22 +239,21 @@ def _level(value: str) -> Callable[[Any], None]:
 def test_d28_a_level_two_record_shows_the_first_setup_again_with_the_saved_choices(
     windows: Callable[..., tuple[Rig, Any]], tmp_path: Path
 ) -> None:
+    """3단계 앞의 예전 기록은 처음 설정을 다시 보이고 저장된 값으로 채운다(처음 설정 명세 3.4.4)."""
     rig, window = windows(d_rig(tmp_path / "old", coins=(AAA, BBB), seed=_level("2")))
     apply_all(window, rig)
     assert current_screen(window) is ScreenId.FIRST_SETUP
     first = first_screen(window)
     for market in (AAA, BBB):  # 저장된 코인이 채워져 있다
         assert market in first.flow.coin_step.picks()
-    for slot in AiSlot:  # 저장된 모델과 노력(`FOUR`의 haiku, low)이 채워져 있고 잠겨 있다
+    goto_step(first, 6)
+    for slot in AiSlot:  # 저장된 모델과 노력(`FOUR`의 haiku, low)이 채워져 있다
         for kind, value in (("Model", "haiku"), ("Effort", "low")):
             combo = first.findChild(QComboBox, f"firstSetupAi{kind}_{slot.value}")
             assert combo is not None
             assert combo.currentText() == value, (slot, kind)
-            assert not combo.isEnabled(), (slot, kind)
-    notice = first.findChild(QLabel, "firstSetupLegacyNotice")
-    assert notice is not None
-    assert not notice.isHidden()
-    assert not start_button(first).isEnabled()  # 3단계 칸을 넣기 전에는 누를 수 없다
+    assert first.findChild(QLabel, "firstSetupLegacyNotice") is None  # 예전 기록의 알림은 없다
+    assert first.flow.next.text() != "모의매매 시작"  # 아직 시작 단계가 아니다
     # 마치기 전에는 회차가 없다
     answer(rig, direction="오를 것", buy_price="990")
     advance(rig, 3 * 3600)

@@ -267,7 +267,8 @@ def test_b39_the_list_is_sorted_and_searched(make_window) -> None:
     window = make_window(Actions())
     window.apply(SettingsView((), None, False))
     window.apply(MarketsView(LoadState.READY, LISTED))
-    assert rows_shown(window) == ["1AA", "AAB", "BBC", "ZZA"]
+    # 기본 차례는 거래대금 내림차순이고 시세가 없으면 들어온 차례다(처음 설정 명세 3.3).
+    assert rows_shown(window) == ["ZZA", "AAB", "1AA", "BBC"]
     first_setup(window).flow.coin_step.toggle("KRW-BBC")
     search = find(window, QLineEdit, "setupCoinSearch")
     search.setText("b")
@@ -294,8 +295,7 @@ MEANINGS = {
     200: "거래소에서 한 번에 받는 가장 많은 개수입니다.",
     500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞입니다.",
 }
-TABLE = {  # 명세 3.14.2의 표: 봉 단위 → (적중률, 개수마다의 덮는 기간)
-    None: ("50~56%", dict.fromkeys(MEANINGS, "봉 단위를 고르면 보입니다.")),
+TABLE = {  # 명세 3.14.2의 표: 봉 단위 → (적중률, 개수마다의 덮는 기간). 봉 단위 기본값은 60분봉이다
     CandleUnit.MINUTE_60: ("50~55%", {100: "약 4.2일", 200: "약 8.3일", 500: "약 20.8일"}),
     CandleUnit.DAY: ("48~53%", {100: "100일", 200: "약 6.6개월", 500: "약 1.4년"}),
 }

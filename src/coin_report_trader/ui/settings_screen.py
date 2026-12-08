@@ -269,17 +269,18 @@ class SettingsScreen(QWidget):
             self._active = True
             self._fill_saved()
         elif not active:
-            # 처음 설정 전, 불러오는 중, 설정을 읽지 못함: 칸이 보이지 않고 흐리다(6.7).
+            # 처음 설정 전, 불러오는 중, 설정을 읽지 못함: 칸이 비어 있고 흐리다(6.7).
             self.coin_step.set_picks(())
             self._live_fields.set_coins(())
             self._live_fields.set_values(None)
             self._autostart.set_value(False)
         self._active = active
-        for step in self.steps:
-            step.setVisible(active)
         set_dim(self._form, not active)  # 흐린 때도 'ⓘ'는 듣는다
         self._autostart.apply_enabled(active)
         self._apply_live_state()
+        if not active:  # 실거래 잠금이 칸을 다시 켜지 않게, 흐릴 때는 한 번 더 흐리게 한다
+            set_dim(self._form, True)
+            self._autostart.apply_enabled(False)
         self.coin_step.show_mode(picker)
         show_message(self._message, message)
         saved = (

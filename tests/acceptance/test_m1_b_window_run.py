@@ -25,7 +25,12 @@ from typing import Any
 
 import pytest
 from acceptance.m1_support import AAA, HOUR, NOW, THIS_HOUR, markets, prepare_db, webhook_url
-from acceptance.m3_support import fill_trade_fields, plant_prices, planted_trade
+from acceptance.m3_support import (
+    fill_trade_fields,
+    plant_prices,
+    planted_trade,
+    start_first_setup,
+)
 from fakes.ai import FakeAiRunner
 from fakes.clock import FakeClock
 from fakes.discord import FakeDiscord
@@ -62,6 +67,7 @@ from coin_report_trader.core import (
 from coin_report_trader.core.texts import ERROR_NETWORK, ERROR_STORAGE, STAGE_STARTUP
 from coin_report_trader.storage import alerts as alert_store
 from coin_report_trader.storage.database import open_database
+from coin_report_trader.storage.settings import FIRST_SETUP_LEVEL_COIN
 from coin_report_trader.storage.states import DiscordState
 from coin_report_trader.vault import webhook_secret_name
 
@@ -460,6 +466,8 @@ def test_b26_deleted_alerts_stay_gone_and_numbers_are_not_reused(
 def test_b38_an_old_record_stays_on_first_setup_until_a_unit_is_chosen(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """봉 단위와 봉 개수 없이 마친 예전 기록은 처음 설정을 다시 보이고 저장된 값으로 채운다
+    (처음 설정 명세 3.4.4). 시작하기 전에는 봉 요청이 없다."""
     prepare_db(db_file(), settings=SettingsView((AAA,), 30, True))  # "1", 코인과 보관 기간만
     assert read("SELECT value FROM settings WHERE key = 'first_setup_level'") == [("1",)]
     given = services()
@@ -471,27 +479,18 @@ def test_b38_an_old_record_stays_on_first_setup_until_a_unit_is_chosen(
         if not app.idle():
             return False
         window = app.window
-        notice = window.findChild(QLabel, "firstSetupLegacyNotice")
-        box = window.findChild(QWidget, f"firstSetupCoin_{AAA}")
-        if notice is None or not notice.isVisibleTo(window) or box is None:
+        screen = window.findChild(QWidget, "screen_first_setup")
+        if screen is None or not screen.flow.isVisibleTo(window):
+            return False
+        if screen.flow.coin_step.picks() != (AAA,):  # 저장된 값이 채워질 때까지
             return False
         seen["settings"] = next(u for u in app.applied if isinstance(u, SettingsView))
         seen["requests"] = len(quote.candle_requests())
         seen["coin_views"] = [u for u in app.applied if isinstance(u, CoinView)]
-        seen["coin_checked"] = box.isChecked()
-        seen["retention"] = find(window, QAbstractButton, "firstSetupRetention30").isChecked()
-        seen["unit_chosen"] = [
-            u.value for u in CandleUnit
-            if find(window, QAbstractButton, f"firstSetupUnit_{u.value}").isChecked()
-        ]  # fmt: skip
-        seen["count_200"] = find(window, QAbstractButton, "firstSetupCount_200").isChecked()
-        seen["coins_locked"] = not find(window, QWidget, "firstSetupCoinSearch").isEnabled()
-        # 보관 기간 묶음은 'ⓘ'가 들어 열려 있고(M1 명세 3.14.7), 그 안의 고르기 단추가 잠긴다.
-        seen["retention_locked"] = not find(window, QWidget, "firstSetupRetention30").isEnabled()
-        find(window, QAbstractButton, f"firstSetupUnit_{CandleUnit.MINUTE_60.value}").click()
-        choose_ai_slots(window)  # 예전 기록에서도 여덟 칸은 잠그지 않는다(M2 명세 3.12.2)
-        fill_trade_fields(window)  # 17번부터 매매 칸과 확인란이 있다(M3 명세 3.17.5)
-        find(window, QAbstractButton, "firstSetupStart").click()
+        seen["retention"] = screen.flow.values.retention_days
+        seen["unit"] = screen.flow.values.candle_unit
+        fill_trade_fields(screen)
+        start_first_setup(screen)
         return True
 
     def fetched(app: App) -> bool:
@@ -504,13 +503,11 @@ def test_b38_an_old_record_stays_on_first_setup_until_a_unit_is_chosen(
     assert (first.candle_unit, first.candle_count) == (None, None)
     assert seen["requests"] == 0  # 봉 요청이 없다
     assert seen["coin_views"] == []  # `CoinView`는 오지 않는다
-    assert (seen["coin_checked"], seen["retention"]) == (True, True)
-    assert (seen["unit_chosen"], seen["count_200"]) == ([], True)
-    assert (seen["coins_locked"], seen["retention_locked"]) == (True, True)
+    assert seen["retention"] == 30  # 저장된 값이 채워진다
+    assert seen["unit"] == CandleUnit.MINUTE_60.value  # 저장된 봉 단위가 없으면 처음 값이다
     stored = dict(read("SELECT key, value FROM settings WHERE key NOT LIKE 'fetched%'"))
-    # 17번 앞에는 "2", 17번과 5번 뒤에는 "3"이다(M3 명세 3.11.1).
-    assert stored["first_setup_level"] in ("2", "3")
-    assert (stored["candle_unit"], stored["candle_count"]) == ("minute60", "200")
+    assert stored["first_setup_level"] == FIRST_SETUP_LEVEL_COIN  # 새 처음 설정을 마친 값이다
+    assert (stored["candle_unit"], stored[f"coin_candle_count:{AAA}"]) == ("minute60", "200")
 
 
 # --- B41: 한 번 더 켜기 ---

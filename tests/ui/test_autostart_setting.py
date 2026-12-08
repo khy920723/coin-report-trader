@@ -199,8 +199,7 @@ def test_the_check_box_is_dim_unless_supported_and_editable_but_the_icon_always_
     screen = _open(window, view)
     assert _box(screen).isEnabled() is box_enabled
     assert _info(screen).isEnabled()
-    if view.first_setup_done:  # 처음 설정 전에는 단계가 보이지 않는다(흐리게만 두지 않는다)
-        assert _info(screen).isVisibleTo(screen)
+    assert _info(screen).isVisibleTo(screen)
 
 
 def test_an_unreadable_settings_view_dims_the_check_box_and_keeps_the_icon(window):

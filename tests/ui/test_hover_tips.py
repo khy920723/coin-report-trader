@@ -178,7 +178,7 @@ def test_hovering_a_count_button_shows_its_tooltip(window, state, screen_id):
         for radio in screen.findChildren(QRadioButton)
         if "Count_" in radio.objectName() and radio.isVisible()
     ]
-    if not radios:  # 처음 설정을 마친 뒤의 처음 설정과 처음 설정 전의 설정에는 고르기 칸이 없다
+    if not radios:  # 고른 코인이 없으면 봉 개수 칸이 없다
         assert screen_id is ScreenId.FIRST_SETUP or state == "before_first_setup"
         return
     assert len(radios) == 3
@@ -253,7 +253,7 @@ def test_a_dim_form_keeps_its_icons_alive_and_dims_the_controls(window, screen_i
     prepare(window)
     icons = _icons(window, screen_id)
     names = {icon.objectName() for icon in icons}
-    # 처음 설정 단계 화면은 'ⓘ' 하나, 설정 화면은 흐릴 때 단계가 보이지 않아 제목의 'ⓘ'가 남는다.
+    # 처음 설정 단계 화면은 'ⓘ' 하나, 설정 화면은 제목의 'ⓘ'가 흐려도 듣는다.
     expected = {"setupInfo"} if screen_id is ScreenId.FIRST_SETUP else {"settingsIntroInfo"}
     assert names >= expected
     for icon in icons:
@@ -262,10 +262,9 @@ def test_a_dim_form_keeps_its_icons_alive_and_dims_the_controls(window, screen_i
     if screen_id is ScreenId.SETTINGS:
         form = screen_widget(window, screen_id).findChild(QWidget, "settingsForm")
         assert form is not None
-        for number in range(1, 8):  # 칸을 고칠 수 없을 때 일곱 단계는 보이지 않는다
-            step = form.findChild(QWidget, f"settingsStep{number}")
-            assert step is not None
-            assert step.isHidden(), number
+        for radio in form.findChildren(QRadioButton):  # 칸은 보이고 흐리다(6.7)
+            assert not radio.isEnabled(), radio.objectName()
+        assert form.findChild(QWidget, "settingsBudget") is not None
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])

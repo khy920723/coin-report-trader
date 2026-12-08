@@ -229,56 +229,44 @@ def visible_texts(screen: QWidget) -> list[str]:
 def test_c28_the_eight_slots_are_blank_combo_boxes_and_start_needs_all_of_them(
     window: Any, actions: Actions
 ) -> None:
+    """여덟 칸(네 칸의 모델·노력)은 S6의 기본값이 채워진 콤보 상자이고, 고른 값이 그 칸의 값으로
+    저장된다(처음 설정 명세 3.2.3, 3.6). 값은 코인마다 값(`trade.coin_settings`)으로 간다."""
     screen = first_setup(window)
-    later = trade_fields_exist(
-        screen
-    )  # 17번 뒤의 화면이면 3단계의 칸과 글이다(화면에 있는 것을 본다)
+    flow = screen.flow
+    while flow.current_number() < 6:  # S6(Claude 모델)까지 기본값으로 간다
+        flow.next.click()
     boxes = combos(screen)
     assert len(boxes) == 8
-    assert all(box.currentText() == "" for box in boxes)  # 처음에는 빈 항목이다
-    start = find(screen, QPushButton, "firstSetupStart")
-    reason = find(screen, QLabel, "firstSetupStartReason")
-    assert start.text() == (START_TEXT_M3 if later else START_TEXT)
-    for box in boxes[:-1]:
-        box.setCurrentIndex(1)
-    assert not start.isEnabled()  # 하나라도 비면 눌리지 않는다
-    assert reason.isVisibleTo(screen)
-    # 단추 곁의 까닭(2단계는 3.12.2, 3단계는 3.11.3)
-    assert reason.text() == (START_REASON_M3 if later else START_REASON)
-    start.click()
-    assert actions.saves == []
-    # 여덟 칸에 서로 다른 값을 넣는다: 어느 칸의 어느 값이 저장되는지 본다. 목록은 빈 항목, 모델
+    assert all(box.currentText() != "" for box in boxes)  # 기본값이 채워져 있다
+    # 여덟 칸에 서로 다른 값을 넣는다: 어느 칸의 어느 값이 저장되는지 본다. 목록은 모델
     # 넷(fable, opus, sonnet, haiku), 노력 값 다섯(low, medium, high, xhigh, max)의 차례다.
     picks = {
-        AiSlot.SEARCH: (1, 5),  # fable, max
-        AiSlot.CANDLE: (2, 4),  # opus, xhigh
-        AiSlot.FINAL: (3, 3),  # sonnet, high
-        AiSlot.SESSION: (4, 1),  # haiku, low
+        AiSlot.SEARCH: (0, 4),  # fable, max
+        AiSlot.CANDLE: (1, 3),  # opus, xhigh
+        AiSlot.FINAL: (2, 2),  # sonnet, high
+        AiSlot.SESSION: (3, 0),  # haiku, low
     }
     for slot, (model, effort) in picks.items():
         find(screen, QComboBox, f"firstSetupAiModel_{slot.value}").setCurrentIndex(model)
         find(screen, QComboBox, f"firstSetupAiEffort_{slot.value}").setCurrentIndex(effort)
-    if later:  # 3단계의 칸이 비어 있고 확인란을 고르기 전에는 여덟 칸을 다 골라도 눌리지 않는다
-        assert not start.isEnabled()
-        assert reason.isVisibleTo(screen)
-        assert fill_trade_fields(screen) > 0
+    assert fill_trade_fields(screen) > 0  # 나머지 단계를 넘기고 읽음을 고른다
+    start = flow.next
+    assert start.text() == START_TEXT_M3
     assert start.isEnabled()
-    assert not reason.isVisibleTo(screen)  # 누를 수 있으면 보이지 않는다
     start.click()
     (saved,) = actions.saves
-    assert isinstance(saved.get("trade"), TradeSettings) if later else saved.get("trade") is None
-    choices = saved["ai_choices"]
+    assert saved.get("ai_choices") is None  # 코인마다 값으로 보낸다
+    trade = saved["trade"]
+    assert isinstance(trade, TradeSettings)
+    choices = trade.coin(AAA).ai
     assert len(choices) == 4
-    assert all(isinstance(choice, AiChoice) for choice in choices)
-    assert {choice.slot: (choice.model, choice.effort) for choice in choices} == {
+    assert all(isinstance(choice, AiChoice) for choice in choices.values())
+    assert {slot: (choice.model, choice.effort) for slot, choice in choices.items()} == {
         AiSlot.SEARCH: ("fable", Effort.MAX),
         AiSlot.CANDLE: ("opus", Effort.XHIGH),
         AiSlot.FINAL: ("sonnet", Effort.HIGH),
         AiSlot.SESSION: ("haiku", Effort.LOW),
     }
-
-
-# --- 현황에서 보고서 화면으로 -------------------------------------------------------------------
 
 
 @pytest.mark.scenario("C28")
