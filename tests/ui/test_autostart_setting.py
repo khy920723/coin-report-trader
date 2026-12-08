@@ -41,6 +41,9 @@ class Actions:
     def __init__(self) -> None:
         self.saves: list[tuple[tuple, dict]] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         pass
 

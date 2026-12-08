@@ -27,7 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from coin_report_trader.core import QUOTE_REFRESH_SECONDS, CoinQuoteListView, Market
+from coin_report_trader.core import (
+    QUOTE_REFRESH_SECONDS,
+    CoinQuoteListView,
+    Market,
+    SettingsView,
+)
 from coin_report_trader.core.ports import UiActions
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import title_row
@@ -82,6 +87,8 @@ class SetupFlow(QWidget):
         self.values = SetupValues()
         self.steps: list[SetupStep] = []
         self._index = 0
+        self._locked = False
+        self._busy = False
 
         self.title = make_label(SETUP_TITLE, "setupTitle")
         set_role(self.title, theme.ROLE_TITLE)
@@ -171,13 +178,14 @@ class SetupFlow(QWidget):
 
     def go_next(self) -> None:
         step = self.current
-        if step.blocked():
+        if step.blocked() or self._locked:
             return
         if self._index + 1 < len(self.steps):
             self._show_step(self._index + 1)
         elif step.number == SETUP_STEP_COUNT:
             result = self.values.result()
-            if result is not None:
+            if result is not None and not self._busy and not self._locked:
+                self.set_start_busy(True)
                 self.start_requested.emit(result)
         else:
             self.step_done.emit(step.number)
@@ -189,6 +197,24 @@ class SetupFlow(QWidget):
     def _edit(self, number: int) -> None:
         """요약 표의 "고치기": 그 단계로 간다(값은 그대로다)."""
         self._show_step(number - 1)
+
+    def set_locked(self, locked: bool) -> None:
+        """설정을 읽는 중이거나 읽지 못했을 때: "다음"과 "모의매매 시작"을 누를 수 없다(3.4)."""
+        self._locked = locked
+        self._refresh_buttons()
+
+    def set_start_busy(self, busy: bool) -> None:
+        """시작을 보낸 뒤 저장 결과가 올 때까지 "모의매매 시작"을 흐리게 한다(두 번 보내지 않는다).
+        결과가 오면(성공이든 오류든) 받는 쪽이 끈다."""
+        self._busy = busy
+        self._refresh_buttons()
+
+    def load_saved(self, view: SettingsView) -> None:
+        """저장된 설정으로 값을 채운다(예전 기록의 처음 설정. 3.4.4). 단계 하나를 다시 그린다."""
+        self.coin_step.set_picks(view.coins)
+        self.values.load_saved(view)
+        self.current.on_enter()
+        self._refresh_buttons()
 
     def set_key_state(self, present: bool, created: str | None = None) -> None:
         """키가 이미 있는지(처음 설정을 마치지 않고 닫은 뒤 다시 켠 경우)를 S8에 알린다."""
@@ -225,7 +251,8 @@ class SetupFlow(QWidget):
         self.back.setVisible(number > 1)
         self.skip.setVisible(number in SKIPPABLE_STEPS)
         self.next.setText(SETUP_START_TEXT if number == SETUP_STEP_COUNT else SETUP_NEXT_TEXT)
-        self.next.setEnabled(not step.blocked())
+        last = number == SETUP_STEP_COUNT
+        self.next.setEnabled(not step.blocked() and not self._locked and not (last and self._busy))
         self.reason_label.setText(reason or "")
         self.reason_label.setVisible(reason is not None)
 

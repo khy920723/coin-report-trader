@@ -85,6 +85,9 @@ class FakeActions:
     def last(self, name: str) -> tuple:
         return [call for call in self.calls if call[0] == name][-1]
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 

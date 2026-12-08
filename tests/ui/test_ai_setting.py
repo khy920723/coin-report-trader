@@ -44,6 +44,9 @@ class Actions:
         self.saves: list[tuple[tuple, dict]] = []
         self.calls: list[str] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append("refresh_markets")
 

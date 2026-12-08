@@ -53,6 +53,9 @@ class Actions:
         self.report: list[int] = []
         self.others: list[str] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.others.append("refresh_markets")
 

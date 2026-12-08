@@ -51,6 +51,9 @@ class Actions:
     def names(self) -> list[str]:
         return [call[0] for call in self.calls]
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 

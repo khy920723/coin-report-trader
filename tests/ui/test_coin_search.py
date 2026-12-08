@@ -42,6 +42,9 @@ class FakeActions:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 

@@ -42,6 +42,7 @@ from coin_report_trader.ui.state import PickerKind, PickerMode
 from coin_report_trader.ui.texts import (
     CAUTION_LABEL,
     CAUTION_NOTE,
+    LIVE_NEW_COIN_NOTE,
     MOVE_DOWN_TEXT,
     MOVE_UP_TEXT,
     NO_COIN_FOUND,
@@ -105,8 +106,8 @@ class CoinStep(SetupStep):
     refresh_requested = Signal()
     retry_requested = Signal()
 
-    def __init__(self) -> None:
-        super().__init__(1, SETUP_COINS_INFO)
+    def __init__(self, prefix: str = "firstSetup") -> None:
+        super().__init__(1, SETUP_COINS_INFO, prefix=prefix)
         self._markets: tuple[Market, ...] = ()
         self._quotes: dict[str, CoinQuote] = {}
         self._stale = False
@@ -117,32 +118,32 @@ class CoinStep(SetupStep):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(theme.FIELD_GAP)
-        top.addWidget(make_label(SETUP_SEARCH_LABEL, "setupCoinSearchLabel"))
+        top.addWidget(make_label(SETUP_SEARCH_LABEL, f"{self.area}CoinSearchLabel"))
         self._search = QLineEdit()
-        self._search.setObjectName("setupCoinSearch")
+        self._search.setObjectName(f"{self.area}CoinSearch")
         self._search.setPlaceholderText(SETUP_COIN_SEARCH_PLACEHOLDER)
         self._search.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self._search.textChanged.connect(lambda _text: self._rebuild())
         top.addWidget(self._search, 1)
         self._refresh = QPushButton(SETUP_COIN_REFRESH_TEXT)
-        self._refresh.setObjectName("setupCoinRefresh")
+        self._refresh.setObjectName(f"{self.area}CoinRefresh")
         self._refresh.clicked.connect(self.refresh_requested)
         top.addWidget(self._refresh)
         self.body.addLayout(top)
 
-        self._quote_error = make_label("", "setupQuoteError")
+        self._quote_error = make_label("", f"{self.area}QuoteError")
         self._quote_error.setStyleSheet(f"color: {theme.ERROR};")
         self._quote_error.hide()
         self.body.addWidget(self._quote_error)
 
         self._pages = QStackedWidget()
-        self._pages.setObjectName("setupCoinPages")
+        self._pages.setObjectName(f"{self.area}CoinPages")
         message_page = QWidget()
         message_layout = QVBoxLayout(message_page)
         message_layout.setContentsMargins(0, 0, 0, 0)
-        self._message = make_label("", "setupCoinsMessage")
+        self._message = make_label("", f"{self.area}CoinsMessage")
         self._retry = QPushButton(RETRY_TEXT)
-        self._retry.setObjectName("setupCoinsRetry")
+        self._retry.setObjectName(f"{self.area}CoinsRetry")
         self._retry.clicked.connect(self.retry_requested)
         message_layout.addWidget(self._message)
         message_layout.addWidget(self._retry, 0, Qt.AlignmentFlag.AlignLeft)
@@ -152,7 +153,7 @@ class CoinStep(SetupStep):
         table_layout = QVBoxLayout(table_page)
         table_layout.setContentsMargins(0, 0, 0, 0)
         table_layout.setSpacing(theme.LABEL_GAP)
-        self._table = make_data_table("setupCoinTable")
+        self._table = make_data_table(f"{self.area}CoinTable")
         self._table.setColumnCount(len(SETUP_COIN_COLUMNS))
         self._table.verticalHeader().setDefaultSectionSize(theme.TABLE_ROW_HEIGHT)
         self._table.horizontalHeader().setSectionsClickable(True)
@@ -161,22 +162,26 @@ class CoinStep(SetupStep):
         self._table.setSelectionMode(self._table.SelectionMode.NoSelection)
         self._table.setMinimumHeight(theme.TABLE_ROW_HEIGHT * TABLE_MIN_ROWS + theme.ROW_HEIGHT)
         table_layout.addWidget(self._table, 1)
-        self._no_match = make_label(NO_COIN_FOUND, "setupCoinsNoMatch")
+        self._no_match = make_label(NO_COIN_FOUND, f"{self.area}CoinsNoMatch")
         set_role(self._no_match, theme.ROLE_SUB)
         self._no_match.hide()
         table_layout.addWidget(self._no_match)
         self._pages.addWidget(table_page)
         self.body.addWidget(self._pages, 1)
 
-        self._caution = make_label(CAUTION_NOTE, "setupCautionNote")
+        self._live_note = make_label(LIVE_NEW_COIN_NOTE, f"{self.area}CoinsLiveNote")
+        self._live_note.hide()
+        self.body.addWidget(self._live_note)
+        self._adding_locked = False
+        self._caution = make_label(CAUTION_NOTE, f"{self.area}CautionNote")
         self._caution.setStyleSheet(f"color: {theme.CAUTION};")
         self._caution.hide()
         self.body.addWidget(self._caution)
-        title = make_label(SETUP_PICKED_TITLE, "setupPickedTitle")
+        title = make_label(SETUP_PICKED_TITLE, f"{self.area}PickedTitle")
         set_role(title, theme.ROLE_GROUP)
         self.body.addWidget(title)
         self._picked = QWidget()
-        self._picked.setObjectName("setupPicked")
+        self._picked.setObjectName(f"{self.area}Picked")
         self._picked_layout = QVBoxLayout(self._picked)
         self._picked_layout.setContentsMargins(0, 0, 0, 0)
         self._picked_layout.setSpacing(theme.LABEL_GAP)
@@ -241,11 +246,17 @@ class CoinStep(SetupStep):
         """표에 보이는 줄의 마켓 코드(위에서부터)."""
         return tuple(market.market for market, _quote in self._rows)
 
+    def set_adding_locked(self, locked: bool) -> None:
+        """실거래 중에는 새 코인을 고를 수 없다. 이미 고른 코인을 빼는 것과 순서를 바꾸는 것은
+        된다(M5 명세 3.7.4). 곁에 글이 보인다."""
+        self._adding_locked = locked
+        self._live_note.setVisible(locked)
+
     def toggle(self, market: str) -> None:
         """그 코인을 고르거나 푼다(줄을 누른 것과 같다)."""
         if market in self._picks:
             self._picks.remove(market)
-        elif len(self._picks) < MAX_COINS:
+        elif len(self._picks) < MAX_COINS and not self._adding_locked:
             self._picks.append(market)
         else:
             return
@@ -330,7 +341,7 @@ class CoinStep(SetupStep):
             f"{escape(market.name)}{caution}<br>"
             f'<span style="color:{theme.TEXT_SUB};">{escape(coin_label(market.market))}</span>'
         )
-        label.setObjectName(f"setupCoinName_{market.market}")
+        label.setObjectName(f"{self.area}CoinName_{market.market}")
         label.setTextFormat(Qt.TextFormat.RichText)
         label.setContentsMargins(theme.FIELD_GAP, 0, theme.FIELD_GAP, 0)
         label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -372,13 +383,15 @@ class CoinStep(SetupStep):
             row_layout.setSpacing(theme.FIELD_GAP)
             name = names.get(market)
             text = f"{index + 1}. {coin_label(market)}" + (f" {name}" if name else "")
-            label = make_label(text, f"setupPickedName_{market}")
+            label = make_label(text, f"{self.area}PickedName_{market}")
             row_layout.addWidget(label, 1)
-            up = self._small_button(MOVE_UP_TEXT, f"setupPickUp_{market}", index > 0)
+            up = self._small_button(MOVE_UP_TEXT, f"{self.area}PickUp_{market}", index > 0)
             up.clicked.connect(lambda _c=False, m=market: self._move(m, -1))
-            down = self._small_button(MOVE_DOWN_TEXT, f"setupPickDown_{market}", index < count - 1)
+            down = self._small_button(
+                MOVE_DOWN_TEXT, f"{self.area}PickDown_{market}", index < count - 1
+            )
             down.clicked.connect(lambda _c=False, m=market: self._move(m, 1))
-            remove = self._small_button(REMOVE_TEXT, f"setupPickRemove_{market}", True)
+            remove = self._small_button(REMOVE_TEXT, f"{self.area}PickRemove_{market}", True)
             remove.clicked.connect(lambda _c=False, m=market: self.toggle(m))
             for button in (up, down, remove):
                 row_layout.addWidget(button)

@@ -64,6 +64,9 @@ class Actions:
         self.calls: list[tuple] = []
         self.saves: list[dict] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None: ...
 
     def save_settings(self, coins, retention_days, **kwargs) -> None:

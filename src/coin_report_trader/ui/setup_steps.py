@@ -77,6 +77,7 @@ from coin_report_trader.ui.texts import (
     NO_TEXT,
     ORDER_INTERVAL_LABEL,
     PAPER_FUNDS_LABEL,
+    PAPER_ONLY_NOTE,
     PAUSE_STOP_LABEL,
     RATIO_INFO,
     RATIO_TITLE,
@@ -92,7 +93,7 @@ from coin_report_trader.ui.texts import (
     ratio_sum_text,
 )
 from coin_report_trader.ui.trade_fields import Choice, NumberField, money_text
-from coin_report_trader.ui.widgets import make_label, set_role
+from coin_report_trader.ui.widgets import LOCK_PROPERTY, make_label, set_role
 
 _PREFIX = "firstSetup"
 _NAMES = {
@@ -141,21 +142,26 @@ class CoinPanel(QWidget):
         unit: CandleUnit | None,
         keys: tuple[str, ...] | None = None,
         group: int = 0,
+        pfx: str = "firstSetup",
     ) -> None:
         super().__init__()
+        self.pfx = pfx
+        self.area = "setup" if pfx == "firstSetup" else pfx
         self.values = values
         self.market = market
         self.step = step
         self._suffix = f"_{market}" if market else ""
         keys = keys if keys is not None else STEP_FIELDS[step]
-        self.setObjectName(f"setupPanel{step}{'g' + str(group) if group else ''}{self._suffix}")
+        self.setObjectName(
+            f"{self.area}Panel{step}{'g' + str(group) if group else ''}{self._suffix}"
+        )
         self.fields: dict[str, NumberField] = {}
         self.choices: dict[str, Choice] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(theme.FIELD_GAP)
         if market:
-            title_name = f"setupPanelTitle{'g' + str(group) if group else ''}_{market}"
+            title_name = f"{self.area}PanelTitle{'g' + str(group) if group else ''}_{market}"
             title = make_label(coin_label(market), title_name)
             set_role(title, theme.ROLE_GROUP)
             layout.addWidget(title)
@@ -169,7 +175,7 @@ class CoinPanel(QWidget):
                 widget = self._sell_choice()
             else:
                 field = number_field(
-                    f"{_PREFIX}{_NAMES[key]}{self._suffix}", _LABELS[key], money=False
+                    f"{self.pfx}{_NAMES[key]}{self._suffix}", _LABELS[key], money=False
                 )
                 field.changed.connect(lambda key=key: self._edited(key))
                 self.fields[key] = field
@@ -178,7 +184,7 @@ class CoinPanel(QWidget):
         self.load()
 
     def _method_choice(self) -> Choice:
-        base = f"{_PREFIX}Method{self._suffix}"
+        base = f"{self.pfx}Method{self._suffix}"
         choice = Choice(
             METHOD_LABEL,
             [
@@ -193,7 +199,7 @@ class CoinPanel(QWidget):
         return choice
 
     def _sell_choice(self) -> Choice:
-        base = f"{_PREFIX}MrSell{self._suffix}"
+        base = f"{self.pfx}MrSell{self._suffix}"
         choice = Choice(
             MR_SELL_LABEL,
             [("yes", YES_TEXT, f"{base}_yes"), ("no", NO_TEXT, f"{base}_no")],
@@ -205,7 +211,7 @@ class CoinPanel(QWidget):
         return choice
 
     def _count_choice(self, unit: CandleUnit | None) -> Choice:
-        base = f"{_PREFIX}Count{self._suffix}"
+        base = f"{self.pfx}Count{self._suffix}"
         choice = Choice(
             COUNT_LABEL,
             [(str(c), f"{c}{COUNT_OPTION_SUFFIX}", f"{base}_{c}") for c in CANDLE_COUNTS],
@@ -271,11 +277,12 @@ class PerCoinStep(SetupStep):
         values: SetupValues,
         card: tuple[str, str],
         groups: tuple[tuple[str, ...], ...] | None = None,
+        prefix: str = "firstSetup",
     ) -> None:
-        super().__init__(number, info, card)
+        super().__init__(number, info, card, prefix)
         self.values = values
         self.check = QCheckBox(SETUP_PER_COIN_LABEL)
-        self.check.setObjectName(f"setupPerCoin{number}")
+        self.check.setObjectName(f"{self.area}PerCoin{number}")
         self.check.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self.check.clicked.connect(self._on_check_clicked)
         self.body.addWidget(self.check)
@@ -305,7 +312,7 @@ class PerCoinStep(SetupStep):
 
     def make_panel(self, index: int, keys: tuple[str, ...], market: str | None) -> QWidget:
         """코인 하나(없으면 모든 코인에 같게)의 칸 묶음. 단계마다 다른 묶음을 쓸 수 있다."""
-        return CoinPanel(self.number, self.values, market, self.unit(), keys, index)
+        return CoinPanel(self.number, self.values, market, self.unit(), keys, index, self.pfx)
 
     # --- 틀 ---
 
@@ -354,6 +361,10 @@ class PerCoinStep(SetupStep):
                 panel = self.make_panel(index, keys, market)
                 self.panels.append(panel)
                 self._holders[index].addWidget(panel)
+        self.apply_locks()
+
+    def apply_locks(self) -> None:
+        """실거래 중의 잠금(설정 화면. M5 명세 3.7.4)을 새로 만든 칸 묶음에 다시 건다."""
 
     def _on_check_clicked(self, checked: bool) -> None:
         if checked:
@@ -400,28 +411,28 @@ class PerCoinStep(SetupStep):
 class BudgetStep(SetupStep):
     """S2: 예산, 모의매매 가상 자금, 코인별 투자 비율(3.2.3, 3.5)."""
 
-    def __init__(self, values: SetupValues) -> None:
-        super().__init__(2, SETUP_BUDGET_INFO, (BUDGET_TITLE, "Budget"))
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
+        super().__init__(2, SETUP_BUDGET_INFO, (BUDGET_TITLE, "Budget"), prefix)
         self.values = values
-        self.budget = number_field(f"{_PREFIX}Budget", "예산(원)", money=True)
-        self.funds = number_field(f"{_PREFIX}PaperFunds", PAPER_FUNDS_LABEL, money=True)
+        self.budget = number_field(f"{self.pfx}Budget", "예산(원)", money=True)
+        self.funds = number_field(f"{self.pfx}PaperFunds", PAPER_FUNDS_LABEL, money=True)
         self.budget.set_required(True)
         self.funds.set_required(True)
         self.budget.changed.connect(self._on_budget)
         self.funds.changed.connect(self._on_funds)
-        self.hint = make_label("", f"{_PREFIX}MinBudgetHint")
+        self.hint = make_label("", f"{self.pfx}MinBudgetHint")
         set_role(self.hint, theme.ROLE_SUB)
         self.hint.setWordWrap(True)
         self.hint.hide()
-        self.note = make_label(SETUP_BUDGET_NOTE, "setupBudgetNote")
+        self.note = make_label(SETUP_BUDGET_NOTE, f"{self.area}BudgetNote")
         set_role(self.note, theme.ROLE_SUB)
         self.note.setWordWrap(True)
         self._ratio_box = QWidget()
         self._ratio_layout = QVBoxLayout(self._ratio_box)
         self._ratio_layout.setContentsMargins(0, 0, 0, 0)
         self._ratio_layout.setSpacing(theme.FIELD_GAP)
-        self.sum_label = make_label(ratio_sum_text("0.00"), f"{_PREFIX}CoinRatioSum")
-        self.sum_error = make_label("", f"{_PREFIX}CoinRatioSumError", Tone.WARNING)
+        self.sum_label = make_label(ratio_sum_text("0.00"), f"{self.pfx}CoinRatioSum")
+        self.sum_error = make_label("", f"{self.pfx}CoinRatioSumError", Tone.WARNING)
         self.sum_error.hide()
         self.ratio_fields: dict[str, NumberField] = {}
         self.budget_labels: dict[str, QLabel] = {}
@@ -438,6 +449,11 @@ class BudgetStep(SetupStep):
             self.body.addWidget(widget)
         self.body.addStretch(1)
         values.changed.connect(self.refresh_state)
+
+    def set_funds_locked(self, locked: bool) -> None:
+        """가상 자금 칸을 흐리게 하고 고칠 수 없게 한다(설정 화면. 시작한 뒤. M3 명세 3.7.1)."""
+        self.funds.setProperty(LOCK_PROPERTY, locked)
+        self.funds.setEnabled(not locked)
 
     def on_enter(self) -> None:
         self.load()
@@ -465,11 +481,11 @@ class BudgetStep(SetupStep):
 
     def _add_ratio_row(self, market: str) -> None:
         field = number_field(
-            f"{_PREFIX}CoinRatio_{market}", COIN_RATIO_LABEL.format(coin=coin_label(market))
+            f"{self.pfx}CoinRatio_{market}", COIN_RATIO_LABEL.format(coin=coin_label(market))
         )
         field.set_required(True)
         field.changed.connect(lambda market=market: self._on_ratio(market))
-        label = make_label(coin_budget_text(None), f"{_PREFIX}CoinBudget_{market}")
+        label = make_label(coin_budget_text(None), f"{self.pfx}CoinBudget_{market}")
         set_role(label, theme.ROLE_SUB)
         row = QWidget()
         layout = QHBoxLayout(row)
@@ -525,11 +541,15 @@ class BudgetStep(SetupStep):
 class BuyStep(PerCoinStep):
     """S3: 매매 방식과 매수 비율(3.2.3). 코인마다 첫 매수 금액과 추가 한 번의 금액을 보인다."""
 
-    def __init__(self, values: SetupValues) -> None:
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
         super().__init__(
-            3, info_text(*RATIO_INFO, SETUP_EXAMPLE_NOTICE), values, (RATIO_TITLE, "Ratio")
+            3,
+            info_text(*RATIO_INFO, SETUP_EXAMPLE_NOTICE),
+            values,
+            (RATIO_TITLE, "Ratio"),
+            prefix=prefix,
         )
-        self.hint = make_label("", f"{_PREFIX}BuyMinBudgetHint")
+        self.hint = make_label("", f"{self.pfx}BuyMinBudgetHint")
         set_role(self.hint, theme.ROLE_SUB)
         self.hint.setWordWrap(True)
         self.hint.hide()
@@ -541,6 +561,24 @@ class BuyStep(PerCoinStep):
         self.body.addStretch(1)
         self.buy_labels: dict[str, QLabel] = {}
         self._amounts_for: tuple[tuple[str, ...], bool] | None = None
+        self._method_locked = False
+        self.lock_note = make_label(PAPER_ONLY_NOTE, f"{self.pfx}MethodLockNote")
+        set_role(self.lock_note, theme.ROLE_SUB)
+        self.lock_note.hide()
+        self.body.insertWidget(self.body.indexOf(self.check) + 1, self.lock_note)
+
+    def set_method_locked(self, locked: bool) -> None:
+        """실거래 중에는 매매 방식을 바꿀 수 없다(설정 화면. M5 명세 3.7.4). 곁에 글이 보인다."""
+        self._method_locked = locked
+        self.lock_note.setVisible(locked)
+        self.apply_locks()
+
+    def apply_locks(self) -> None:
+        for panel in self.panels:
+            choice = panel.choices.get(METHOD)
+            if choice is not None:
+                choice.setProperty(LOCK_PROPERTY, self._method_locked)
+                choice.setEnabled(not self._method_locked)
 
     def errors_for(self, market: str) -> dict[str, str]:
         return self.values.buy_errors(market)
@@ -559,7 +597,7 @@ class BuyStep(PerCoinStep):
         per_coin = self.per_coin()
         panels = {p.market: p for p in self.panels}
         for market in self.values.coins:
-            label = make_label("", f"{_PREFIX}CoinBuy_{market}")
+            label = make_label("", f"{self.pfx}CoinBuy_{market}")
             set_role(label, theme.ROLE_SUB)
             self.buy_labels[market] = label
             if per_coin and market in panels:
@@ -594,21 +632,22 @@ class LimitStep(PerCoinStep):
     """S4: 손절 비율, 하루 손실 한도, 같은 코인 주문 간격, '멈춤' 중 손절(3.2.3의 차례).
     확인란은 손절 비율과 주문 간격(코인마다)에만 걸린다."""
 
-    def __init__(self, values: SetupValues) -> None:
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
         super().__init__(
             4,
             SETUP_EXAMPLE_NOTICE,
             values,
             (LIMITS_TITLE, "Limits"),
             groups=((STOP,), (INTERVAL,)),
+            prefix=prefix,
         )
-        self.daily = number_field(f"{_PREFIX}DailyLoss", DAILY_LOSS_LABEL, money=True)
+        self.daily = number_field(f"{self.pfx}DailyLoss", DAILY_LOSS_LABEL, money=True)
         self.daily.set_required(True)
         self.daily.changed.connect(self._on_daily)
         self.pause = Choice(
             PAUSE_STOP_LABEL,
             [
-                (p.value, PAUSE_STOP_LOSS_TITLES[p], f"{_PREFIX}PauseStop_{p.value}")
+                (p.value, PAUSE_STOP_LOSS_TITLES[p], f"{self.pfx}PauseStop_{p.value}")
                 for p in PauseStopLoss
             ],
             {},
@@ -658,22 +697,43 @@ class LimitStep(PerCoinStep):
 class CandleStep(PerCoinStep):
     """S5: 봉 단위(전체)와 봉 개수(코인마다. 3.2.3)."""
 
-    def __init__(self, values: SetupValues) -> None:
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
         super().__init__(
             5,
             info_text(CANDLE_CHOICE_NOTE, SETUP_EXAMPLE_NOTICE),
             values,
             (SETUP_STEP_NAMES[4], "Candle"),
+            prefix=prefix,
         )
         self.unit_choice = Choice(
             UNIT_LABEL,
-            [(u.value, CANDLE_UNIT_TITLES[u], f"{_PREFIX}Unit_{u.value}") for u in CandleUnit],
+            [(u.value, CANDLE_UNIT_TITLES[u], f"{self.pfx}Unit_{u.value}") for u in CandleUnit],
             {},
         )
         self.unit_choice.changed.connect(self._on_unit)
         _keep_height(self.unit_choice)
         self.body.insertWidget(self.body.indexOf(self.check) + 1, self.unit_choice)
+        self._locked = False
+        self.lock_note = make_label(PAPER_ONLY_NOTE, f"{self.pfx}CandleLockNote")
+        set_role(self.lock_note, theme.ROLE_SUB)
+        self.lock_note.hide()
+        self.body.insertWidget(self.body.indexOf(self.unit_choice) + 1, self.lock_note)
         self.body.addStretch(1)
+
+    def set_locked(self, locked: bool) -> None:
+        """실거래 중에는 봉 단위와 봉 개수를 바꿀 수 없다(설정 화면. M5 명세 3.7.4)."""
+        self._locked = locked
+        self.lock_note.setVisible(locked)
+        self.unit_choice.setProperty(LOCK_PROPERTY, locked)
+        self.unit_choice.setEnabled(not locked)
+        self.apply_locks()
+
+    def apply_locks(self) -> None:
+        for panel in self.panels:
+            choice = panel.choices.get(COUNT)
+            if choice is not None:
+                choice.setProperty(LOCK_PROPERTY, self._locked)
+                choice.setEnabled(not self._locked)
 
     def unit(self) -> CandleUnit | None:
         value = self.values.candle_unit

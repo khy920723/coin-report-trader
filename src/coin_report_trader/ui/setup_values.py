@@ -29,6 +29,7 @@ from coin_report_trader.core import (
     Effort,
     ModelProfile,
     PauseStopLoss,
+    SettingsView,
     TradeMethod,
     TradeSettings,
     coin_label,
@@ -514,6 +515,71 @@ class SetupValues(QObject):
     def backup_error(self) -> str | None:
         low, high = BACKUP_DAYS_RANGE
         return None if low <= self.backup_days <= high else TEXT_BACKUP_DAYS_RANGE
+
+    # --- 저장된 값 ---
+
+    def load_saved(self, view: SettingsView) -> None:
+        """저장된 설정으로 모든 값을 채운다(설정 화면과 예전 기록의 처음 설정. 3.4.4). 저장되지
+        않은 값은 처음 값이다. 코인마다 값이 다른 단계는 "코인마다 따로 정하기"가 켜진다."""
+        self.coins = ()
+        self.coin_values = {}
+        self.per_coin = dict.fromkeys(STEP_FIELDS, False)
+        self.set_coins(view.coins)
+        self.retention_days = (
+            view.retention_days if view.retention_days is not None else DEFAULT_RETENTION
+        )
+        self.candle_unit = (view.candle_unit or DEFAULT_UNIT).value
+        trade = view.trade
+        if trade is not None:
+            self.budget = f"{int(trade.budget):,}"
+            self.paper_funds = f"{int(trade.paper_funds):,}"
+            self.daily_loss = f"{int(trade.daily_loss_limit):,}"
+            self.pause_stop = trade.pause_stop_loss.value
+            self.backup_days = trade.backup_days
+            for market in view.coins:
+                ratio = trade.coin_ratios.get(market)
+                if ratio is not None:
+                    self.ratios[market] = percent_text(ratio)
+                self.coin_values[market] = self._saved_coin(view, market)
+        else:
+            for market in view.coins:
+                self.coin_values[market] = self._saved_coin(view, market)
+        for step in STEP_FIELDS:
+            self.per_coin[step] = len(view.coins) > 1 and self.differs(step)
+        self.changed.emit()
+
+    @staticmethod
+    def _saved_coin(view: SettingsView, market: str) -> dict[str, str]:
+        """그 코인의 저장된 코인마다 값(전체 하나의 값뿐이면 읽기 폴백. 3.4.3)을 글로."""
+        values = dict(COIN_DEFAULTS)
+        if view.trade is None:
+            count = view.candle_count
+            ai: dict[AiSlot, AiChoice] = {c.slot: c for c in view.ai_choices}
+            coin = None
+        else:
+            coin = view.trade.coin(market)
+            count = coin.candle_count if coin.candle_count is not None else view.candle_count
+            ai = dict(coin.ai) if coin.ai else {c.slot: c for c in view.ai_choices}
+        if coin is not None:
+            for key, number in (
+                (FIRST, coin.first_ratio),
+                (MR_FIRST, coin.mr_first_ratio),
+                (ADD, coin.add_ratio),
+                (TOLERANCE, coin.tolerance),
+                (STOP, coin.stop_ratio),
+                (MR_LOSS, coin.mr_tolerable_loss),
+            ):
+                if number is not None:
+                    values[key] = percent_text(number)
+            values[INTERVAL] = str(coin.order_interval_s)
+            values[METHOD] = coin.method.value
+            values[MR_SELL] = "yes" if coin.mr_sell_unknown_fee else "no"
+        if count is not None:
+            values[COUNT] = str(count)
+        for slot, choice in ai.items():
+            values[ai_key(slot, "model")] = choice.model
+            values[ai_key(slot, "effort")] = choice.effort.value
+        return values
 
     # --- 시작 ---
 

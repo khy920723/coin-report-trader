@@ -135,22 +135,24 @@ def _clear(layout) -> None:
 class AiPanel(QWidget):
     """코인 하나(`market`이 `None`이면 모든 코인에 같게 쓰는 한 벌)의 구성 고르기와 네 칸."""
 
-    def __init__(self, values: SetupValues, market: str | None) -> None:
+    def __init__(self, values: SetupValues, market: str | None, pfx: str = "firstSetup") -> None:
         super().__init__()
+        self.pfx = pfx
+        self.area = "setup" if pfx == "firstSetup" else pfx
         self.values = values
         self.market = market
         self._suffix = f"_{market}" if market else ""
         self._forced_custom = False
-        self.setObjectName(f"setupPanel6{self._suffix}")
+        self.setObjectName(f"{self.area}Panel6{self._suffix}")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(theme.FIELD_GAP)
         if market:
-            title = make_label(coin_label(market), f"setupPanelTitle_{market}")
+            title = make_label(coin_label(market), f"{self.area}PanelTitle_{market}")
             set_role(title, theme.ROLE_GROUP)
             layout.addWidget(title)
         self.profile_box = QWidget()
-        self.profile_box.setObjectName(f"{_PREFIX}AiProfile{self._suffix}")
+        self.profile_box.setObjectName(f"{self.pfx}AiProfile{self._suffix}")
         row = QHBoxLayout(self.profile_box)
         row.setContentsMargins(0, 0, 0, 0)
         self._group = QButtonGroup(self)
@@ -158,7 +160,7 @@ class AiPanel(QWidget):
         for profile in _PROFILES:
             button = QRadioButton(profile.value)
             key = SETUP_AI_PROFILE_KEYS[profile.value]
-            button.setObjectName(f"{_PREFIX}AiProfile{self._suffix}_{key}")
+            button.setObjectName(f"{self.pfx}AiProfile{self._suffix}_{key}")
             button.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
             button.clicked.connect(lambda _c=False, p=profile: self._on_profile(p))
             self._group.addButton(button)
@@ -167,7 +169,7 @@ class AiPanel(QWidget):
         row.addStretch(1)
         layout.addWidget(self.profile_box)
         self.customized = make_label(
-            MODEL_PROFILE_CUSTOMIZED, f"{_PREFIX}AiCustomized{self._suffix}"
+            MODEL_PROFILE_CUSTOMIZED, f"{self.pfx}AiCustomized{self._suffix}"
         )
         set_role(self.customized, theme.ROLE_SUB)
         self.customized.hide()
@@ -181,7 +183,7 @@ class AiPanel(QWidget):
         for index, slot in enumerate(AI_ORDER):
             title_text = AI_SLOT_TITLES[slot]
             for offset, part in enumerate(("model", "effort")):
-                name = f"{_PREFIX}Ai{part.capitalize()}_{slot.value}{self._suffix}"
+                name = f"{self.pfx}Ai{part.capitalize()}_{slot.value}{self._suffix}"
                 combo = QComboBox()
                 combo.setObjectName(name)
                 combo.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
@@ -262,24 +264,25 @@ class AiPanel(QWidget):
 class ModelStep(PerCoinStep):
     """S6: Claude 모델 구성(3.6). 코인마다 따로 정할 수 있다."""
 
-    def __init__(self, values: SetupValues) -> None:
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
         super().__init__(
             6,
             info_text(*MODEL_PROFILE_INFO.values()),
             values,
             (SETUP_AI_TITLE, "Ai"),
+            prefix=prefix,
         )
-        self.note = make_label(AI_USAGE_NOTE, f"{_PREFIX}AiNote")
+        self.note = make_label(AI_USAGE_NOTE, f"{self.pfx}AiNote")
         set_role(self.note, theme.ROLE_SUB)
         self.note.setWordWrap(True)
-        self.missing = make_label(SETUP_MODELS_MISSING, f"{_PREFIX}AiModelsMissing", Tone.WARNING)
+        self.missing = make_label(SETUP_MODELS_MISSING, f"{self.pfx}AiModelsMissing", Tone.WARNING)
         self.missing.hide()
         self.body.addWidget(self.missing)
         self.body.addWidget(self.note)
         self.body.addStretch(1)
 
     def make_panel(self, index: int, keys: tuple[str, ...], market: str | None) -> QWidget:
-        return AiPanel(self.values, market)
+        return AiPanel(self.values, market, self.pfx)
 
     def errors_for(self, market: str) -> dict[str, str]:
         return self.values.ai_errors(market)
@@ -299,18 +302,18 @@ class ModelStep(PerCoinStep):
 class OtherStep(PerCoinStep):
     """S7: '팔지'와 감내할 손해(코인마다), 알림 보관 기간, DB 백업 날 수(전체. 3.2.3, 3.10)."""
 
-    def __init__(self, values: SetupValues) -> None:
-        super().__init__(7, SETUP_EXAMPLE_NOTICE, values, (SETUP_SELL_TITLE, "Sell"))
-        retention = Card("setupCardRetention")
-        self.retention = RetentionChoice(_PREFIX, RETENTION_LABEL)
+    def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
+        super().__init__(7, SETUP_EXAMPLE_NOTICE, values, (SETUP_SELL_TITLE, "Sell"), prefix=prefix)
+        retention = Card(f"{self.area}CardRetention")
+        self.retention = RetentionChoice(self.pfx, RETENTION_LABEL)
         self.retention.changed.connect(self._on_retention)
         retention.body.addWidget(self.retention)
         self.root.addWidget(retention)
-        backup = Card("setupCardBackup")
-        info = InfoIcon(SETUP_BACKUP_TITLE, SETUP_EXAMPLE_NOTICE, f"{_PREFIX}BackupInfo")
-        backup.body.addLayout(title_row(SETUP_BACKUP_TITLE, f"{_PREFIX}BackupTitle", info))
+        backup = Card(f"{self.area}CardBackup")
+        info = InfoIcon(SETUP_BACKUP_TITLE, SETUP_EXAMPLE_NOTICE, f"{self.pfx}BackupInfo")
+        backup.body.addLayout(title_row(SETUP_BACKUP_TITLE, f"{self.pfx}BackupTitle", info))
         self.backup = QComboBox()
-        self.backup.setObjectName(f"{_PREFIX}BackupDays")
+        self.backup.setObjectName(f"{self.pfx}BackupDays")
         self.backup.setMinimumHeight(theme.FIELD_MIN_HEIGHT)
         self.backup.currentIndexChanged.connect(self._on_backup)
         backup.body.addWidget(self.backup)
