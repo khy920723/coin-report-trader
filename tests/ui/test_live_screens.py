@@ -11,7 +11,6 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QComboBox,
     QDateEdit,
     QDialog,
@@ -896,21 +895,25 @@ def test_in_live_new_coins_cannot_be_added_but_picked_ones_can_be_removed(window
     window.apply(_live_status())
     markets = tuple(Market(f"KRW-{c}", c, False) for c in ("AAA", "BBB", "CCC"))
     window.apply(MarketsView(LoadState.READY, markets))
+    coin_step = _settings(window).coin_step
     note = _find(_settings(window), QLabel, "settingsCoinsLiveNote")
     assert note.isHidden()
-    new = _find(_settings(window), QCheckBox, "settingsCoin_KRW-CCC")
-    assert new.isEnabled()
+    assert coin_step.picks() == COINS
+    before = coin_step.picks()
     _go_live(window)
     assert not note.isHidden()
     assert note.text() == (
         "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
     )
-    assert not new.isEnabled()
-    assert _find(_settings(window), QCheckBox, "settingsCoin_KRW-AAA").isEnabled()  # 빼기는 된다
+    coin_step.toggle("KRW-CCC")
+    assert coin_step.picks() == before  # 새 코인은 더해지지 않는다
+    coin_step.toggle("KRW-AAA")
+    assert "KRW-AAA" not in coin_step.picks()  # 빼기는 된다
     window.apply(_status(mode=Mode.PAPER))
     window.apply(_live_status(Mode.PAPER))
-    assert new.isEnabled()
     assert note.isHidden()
+    coin_step.toggle("KRW-CCC")
+    assert "KRW-CCC" in coin_step.picks()
 
 
 def test_in_live_the_method_the_candle_and_the_live_fields_are_dim_with_notes(window):

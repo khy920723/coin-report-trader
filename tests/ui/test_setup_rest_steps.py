@@ -636,6 +636,9 @@ def test_s9_start_sends_one_bundle_with_every_value(flow: SetupFlow) -> None:
         assert coin.candle_count == 200
         assert {s.value: (c.model, c.effort.value) for s, c in coin.ai.items()} == SAVER
     flow.next.click()
+    assert len(got) == 1  # 결과가 오기 전에는 다시 눌러도 보내지 않는다
+    flow.set_start_busy(False)  # 저장 결과가 왔다
+    flow.next.click()
     assert len(got) == 2  # 누를 때마다 한 번이다. 값은 저장하지 않는다.
 
 

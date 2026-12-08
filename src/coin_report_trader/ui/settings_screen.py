@@ -185,7 +185,7 @@ class SettingsScreen(QWidget):
         ]
         self.budget_step.set_funds_locked(True)  # 모의매매를 시작한 뒤에는 고칠 수 없다(M3 3.7.1)
         self._autostart = AutostartChoice()
-        self.other_step.body.addWidget(self._autostart)
+        self.other_step.retention_card.body.addWidget(self._autostart)  # 알림 보관 기간 아래
         for step in self.steps:
             form_layout.addWidget(step)
             step.changed.connect(self._update_save)
@@ -365,6 +365,8 @@ class SettingsScreen(QWidget):
         for step in self.steps:
             if step.reason() is not None:
                 return step
+        if not self._save_errors.isHidden():  # 저장 뒤 검사에 걸린 글(칸 이름으로 나뉘지 않는다)
+            return self._save_errors
         return self._live_fields.first_error_widget()
 
     def key_widget(self) -> QWidget:

@@ -27,7 +27,7 @@ from fakes.ai import answered, good_answers
 from fakes.live_rig import AAA, BBB, LIVE
 from fakes.upbit import CANCEL_FAILS, TEST_ACCESS_KEY, TEST_SECRET_KEY, Reply
 from PySide6.QtCore import QDate
-from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit, QPushButton, QRadioButton, QWidget
+from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QRadioButton, QWidget
 
 from coin_report_trader.app import live_flow
 from coin_report_trader.core import (
@@ -480,9 +480,9 @@ def test_f17_in_live_a_new_coin_cannot_be_added(build: Callable[..., LiveWindow]
     rig.worker.refresh_markets()
     live.settle()
     before = settings_rows(live)
-    new_coin = live.find(QCheckBox, f"settingsCoin_{BBB}")
-    assert not new_coin.isEnabled()  # 흐리다
-    assert not new_coin.isChecked()
+    coin_step = live.find(QWidget, "screen_settings").coin_step
+    coin_step.toggle(BBB)  # 새 코인은 고를 수 없다(누른 것과 같다)
+    assert BBB not in coin_step.picks()
     assert live.label("settingsCoinsLiveNote") == NEW_COIN_NOTE
     rig.worker.save_settings((AAA, BBB), 30, first_setup=False)  # 자료 스레드도 받지 않는다
     live.settle()
@@ -537,10 +537,10 @@ def test_f17_in_live_removing_a_coin_is_allowed_and_drops_its_live_ratio(
     rig = live.rig
     rig.worker.refresh_markets()
     live.settle()
-    box = live.find(QCheckBox, f"settingsCoin_{BBB}")
-    assert box.isEnabled()  # 이미 고른 코인을 빼는 것은 된다
-    assert box.isChecked()
-    box.click()
+    coin_step = live.find(QWidget, "screen_settings").coin_step
+    assert BBB in coin_step.picks()
+    coin_step.toggle(BBB)  # 이미 고른 코인을 빼는 것은 된다
+    assert BBB not in coin_step.picks()
     live.line(f"settingsCoinRatio_{AAA}").setText("100")
     save = live.button("settingsSave")
     assert save.isEnabled()

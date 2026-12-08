@@ -305,6 +305,7 @@ class OtherStep(PerCoinStep):
     def __init__(self, values: SetupValues, prefix: str = "firstSetup") -> None:
         super().__init__(7, SETUP_EXAMPLE_NOTICE, values, (SETUP_SELL_TITLE, "Sell"), prefix=prefix)
         retention = Card(f"{self.area}CardRetention")
+        self.retention_card = retention  # 설정 화면이 자동 시작 확인란을 이 카드에 더한다
         self.retention = RetentionChoice(self.pfx, RETENTION_LABEL)
         self.retention.changed.connect(self._on_retention)
         retention.body.addWidget(self.retention)

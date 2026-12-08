@@ -79,11 +79,16 @@ class SetupFlow(QWidget):
     skipped = Signal(int)
 
     def __init__(
-        self, actions: UiActions | None = None, today: Callable[[], date] = date.today
+        self,
+        actions: UiActions | None = None,
+        today: Callable[[], date] = date.today,
+        *,
+        retry_asks_markets: bool = True,
     ) -> None:
         super().__init__()
         self.setObjectName("setupFlow")
         self._actions = actions
+        self._retry_asks_markets = retry_asks_markets  # 창 안에서는 창이 코인 목록을 다시 받는다
         self.values = SetupValues()
         self.steps: list[SetupStep] = []
         self._index = 0
@@ -108,6 +113,7 @@ class SetupFlow(QWidget):
         self.back = _button(SETUP_BACK_TEXT, "setupBack")
         self.skip = _button(SETUP_SKIP_TEXT, "setupSkip")
         self.next = _button(SETUP_NEXT_TEXT, "setupNext")
+        set_role(self.next, theme.ROLE_PRIMARY)  # 한 단계의 주된 단추(S9에서는 "모의매매 시작")
         self.back.clicked.connect(self.go_back)
         self.skip.clicked.connect(self._on_skip)
         self.next.clicked.connect(self.go_next)
@@ -286,7 +292,7 @@ class SetupFlow(QWidget):
         self.refresh_quotes()
 
     def _on_retry(self) -> None:
-        if self._actions is not None:
+        if self._actions is not None and self._retry_asks_markets:
             self._actions.refresh_markets()
 
     def showEvent(self, event) -> None:

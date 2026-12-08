@@ -35,6 +35,10 @@ FETCHED_AT = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)
 @pytest.fixture
 def window(qapp: QApplication):
     made = create_main_window(UiContext("0.0.1", "X"))
+    # 최소 크기(1024 × 720, 3.9)는 test_window_min_size.py가 따로 본다. 여기서는 작은 화면에서도
+    # 처음 크기를 영역 안에 맞추는 계산만 보도록 풀고 다시 맞춘다.
+    made.setMinimumSize(0, 0)
+    made._fit_to_screen()
     yield made
     made.close()
     made.deleteLater()

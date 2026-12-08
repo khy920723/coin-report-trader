@@ -8,18 +8,17 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from acceptance.m3_support import fill_trade_fields
+from acceptance.m3_support import fill_trade_fields, start_first_setup
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
-    QComboBox,
     QLabel,
     QLineEdit,
     QListWidget,
+    QWidget,
 )
 
 from coin_report_trader.core import (
-    AiSlot,
     AlertCategory,
     AlertsView,
     AlertView,
@@ -133,20 +132,9 @@ def go(window: Any, screen: ScreenId) -> None:
     find(window, QListWidget, "screenNav").setCurrentRow(list(ScreenId).index(screen))
 
 
-def choose_ai_slots(window: Any) -> int:
-    """처음 설정의 여덟 칸(M2 명세 3.12.2. 13번부터 있다)이 있으면 모두 빈 항목이 아닌 첫 값을
-    고른다. 고른 칸의 수(0이나 8)를 돌려준다. 일부만 있으면 13번이 덜 된 것이라 실패로 본다.
-    """
-    names = [
-        f"firstSetupAi{kind}_{slot.value}" for slot in AiSlot for kind in ("Model", "Effort")
-    ]
-    combos = [combo for name in names if (combo := window.findChild(QComboBox, name)) is not None]
-    assert len(combos) in (0, len(names)), f"처음 설정의 여덟 칸 가운데 {len(combos)}칸만 있다"
-    for combo in combos:
-        index = next((i for i in range(combo.count()) if combo.itemText(i)), None)
-        assert index is not None, f"{combo.objectName()}에 고를 값이 없다"
-        combo.setCurrentIndex(index)
-    return len(combos)
+def first_setup(window: Any) -> Any:
+    """처음 설정의 단계 화면(`SetupScreen`)."""
+    return find(window, QWidget, "screen_first_setup")
 
 
 def shown(window: Any, kind: type, name: str) -> bool:
@@ -197,12 +185,9 @@ def test_b28_choosing_a_retention_first_or_longer_asks_nothing(make_window) -> N
     window = make_window(actions)
     window.apply(SettingsView((), None, False))
     window.apply(MarketsView(LoadState.READY, (Market(AAA, "에이", False),)))
-    click(window, f"firstSetupCoin_{AAA}")
-    click(window, "firstSetupRetention30")  # 처음 고르기
-    click(window, f"firstSetupUnit_{HOUR.value}")
-    choose_ai_slots(window)  # 13번부터 여덟 칸이 있다(M2 명세 3.12.2)
-    fill_trade_fields(window)  # 17번부터 매매 칸과 확인란이 있다(M3 명세 3.17.5)
-    click(window, "firstSetupStart")
+    first_setup(window).flow.coin_step.toggle(AAA)
+    fill_trade_fields(first_setup(window))  # 단계마다 기본값으로 넘기고 읽음을 고른다
+    start_first_setup(first_setup(window))
     window.apply(SettingsView((AAA,), 30, True, candle_unit=HOUR, candle_count=100))
     go(window, ScreenId.SETTINGS)
     click(window, "settingsRetention90")  # 길게 바꾸기
@@ -226,7 +211,7 @@ def test_b28_a_refused_save_shows_its_message_as_a_warning_and_keeps_the_values(
     assert label.text() == message
     assert label.property("tone") == "warning"  # 경고 색
     assert find(window, QAbstractButton, "settingsRetention90").isChecked()  # 값이 남는다
-    assert find(window, QAbstractButton, f"settingsCoin_{AAA}").isChecked()
+    assert find(window, QWidget, "screen_settings").coin_step.picks() == (AAA,)
 
 
 @pytest.mark.scenario("B28")
@@ -240,7 +225,7 @@ def test_b28_settings_that_cannot_be_read_show_the_line_and_call_nothing(make_wi
         texts += [w.text() for w in window.findChildren(QLabel) if w.isVisibleTo(window)]
     assert SETTINGS_UNREADABLE in texts
     click(window, "settingsSave")
-    click(window, "firstSetupStart")
+    first_setup(window).flow.next.click()  # 읽지 못했으면 "다음"은 흐리다
     assert "refresh_markets" not in actions.names()
     assert "save_settings" not in actions.names()
 
@@ -273,12 +258,8 @@ LISTED = (
 
 
 def rows_shown(window: Any) -> list[str]:
-    names = [box.objectName() for box in window.findChildren(QAbstractButton)]
-    return [
-        name.removeprefix("firstSetupCoin_KRW-")
-        for name in names
-        if name.startswith("firstSetupCoin_KRW-") and shown(window, QAbstractButton, name)
-    ]
+    markets = first_setup(window).flow.coin_step.row_markets()
+    return [market.removeprefix("KRW-") for market in markets]
 
 
 @pytest.mark.scenario("B39")
@@ -287,19 +268,19 @@ def test_b39_the_list_is_sorted_and_searched(make_window) -> None:
     window.apply(SettingsView((), None, False))
     window.apply(MarketsView(LoadState.READY, LISTED))
     assert rows_shown(window) == ["1AA", "AAB", "BBC", "ZZA"]
-    click(window, "firstSetupCoin_KRW-BBC")
-    search = find(window, QLineEdit, "firstSetupCoinSearch")
+    first_setup(window).flow.coin_step.toggle("KRW-BBC")
+    search = find(window, QLineEdit, "setupCoinSearch")
     search.setText("b")
     assert rows_shown(window) == ["AAB", "BBC"]
     search.setText("사")
     assert rows_shown(window) == ["BBC"]
     search.setText("가")  # 고른 BBC가 가려진다
     assert rows_shown(window) == ["ZZA"]
-    assert find(window, QAbstractButton, "firstSetupCoin_KRW-BBC").isChecked()  # 고른 상태는 남는다
+    assert "KRW-BBC" in first_setup(window).flow.coin_step.picks()  # 고른 상태는 남는다
     search.setText("없음")
     assert rows_shown(window) == []
-    assert shown(window, QLabel, "firstSetupCoinsNoMatch")
-    assert find(window, QLabel, "firstSetupCoinsNoMatch").text() == "찾는 코인이 없습니다."
+    assert shown(window, QLabel, "setupCoinsNoMatch")
+    assert find(window, QLabel, "setupCoinsNoMatch").text() == "찾는 코인이 없습니다."
 
 
 # --- B40: 봉 개수의 툴팁 -------------------------------------------------------------------
@@ -324,6 +305,11 @@ TABLE = {  # 명세 3.14.2의 표: 봉 단위 → (적중률, 개수마다의 �
 def test_b40_the_count_tooltips_follow_the_table(make_window) -> None:
     window = make_window(Actions())
     window.apply(SettingsView((), None, False))
+    window.apply(MarketsView(LoadState.READY, (Market(AAA, "에이", False),)))
+    flow = first_setup(window).flow
+    flow.coin_step.toggle(AAA)
+    while flow.current_number() < 5:  # S5(봉 단위와 봉 개수)까지 간다
+        flow.next.click()
     for unit, (rate, periods) in TABLE.items():
         if unit is not None:
             click(window, f"firstSetupUnit_{unit.value}")

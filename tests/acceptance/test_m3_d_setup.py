@@ -83,9 +83,8 @@ def first_screen(window: Any) -> Any:
 
 
 def start_button(first: Any) -> QPushButton:
-    found = first.findChild(QPushButton, "firstSetupStart")
-    assert found is not None
-    return found
+    """S9의 "모의매매 시작"(틀의 "다음" 단추)."""
+    return first.flow.next
 
 
 def ready_first(rig: Rig, window: Any, *, method: str = "trend") -> Any:
@@ -116,8 +115,7 @@ def test_d27_a_blank_required_field_keeps_the_start_button_off(
     assert start_button(first).isEnabled()  # 다 채우면 눌린다
     line(first, f"firstSetup{name}").setText("")
     assert not start_button(first).isEnabled()
-    reason = first.findChild(QLabel, "firstSetupStartReason")
-    assert reason is not None
+    reason = first.flow.reason_label
     assert reason.text() == READ_MORE
     assert settings_rows(rig).get("first_setup_level") is None  # 저장되지 않았다
 
@@ -165,8 +163,12 @@ def test_d27_without_the_read_box_or_a_chosen_button_the_start_button_is_off(
     ("changes", "message"),
     [
         (  # 예산 100,000원, 투자 비율 50%·50%에 첫 매수 10%(5,000원)
-            {"Budget": "100,000", "CoinRatio_KRW-AAA": "50", "CoinRatio_KRW-BBB": "50",
-             "FirstRatio": "10"},
+            {
+                "Budget": "100,000",
+                "CoinRatio_KRW-AAA": "50",
+                "CoinRatio_KRW-BBB": "50",
+                "FirstRatio": "10",
+            },
             "첫 매수 금액(5,000원)이 하한(5,790원)보다 작습니다.",
         ),
         (
@@ -229,9 +231,7 @@ def test_d28_a_level_two_record_shows_the_first_setup_again_with_the_saved_choic
     assert current_screen(window) is ScreenId.FIRST_SETUP
     first = first_screen(window)
     for market in (AAA, BBB):  # 저장된 코인이 채워져 있다
-        box = first.findChild(QCheckBox, f"firstSetupCoin_{market}")
-        assert box is not None
-        assert box.isChecked()
+        assert market in first.flow.coin_step.picks()
     for slot in AiSlot:  # 저장된 모델과 노력(`FOUR`의 haiku, low)이 채워져 있고 잠겨 있다
         for kind, value in (("Model", "haiku"), ("Effort", "low")):
             combo = first.findChild(QComboBox, f"firstSetupAi{kind}_{slot.value}")
@@ -272,10 +272,8 @@ def test_d29_removing_a_held_coin_asks_first_and_cancel_saves_nothing(
         return next(answers)
 
     window.set_confirm_handler(handler)
-    box = settings.findChild(QCheckBox, f"settingsCoin_{BBB}")
-    assert box is not None
-    assert box.isChecked()
-    box.click()  # 코인을 뺀다
+    assert BBB in settings.coin_step.picks()
+    settings.coin_step.toggle(BBB)  # 코인을 뺀다
     line(settings, "settingsCoinRatio_KRW-AAA").setText("100")
     save = settings.findChild(QPushButton, "settingsSave")
     assert save is not None

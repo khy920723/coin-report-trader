@@ -149,7 +149,7 @@ def test_the_icons_of_all_screens_are_covered_by_the_hover_test(window):
     for screen_id in ScreenId:
         names |= {icon.objectName() for icon in _icons(window, screen_id)}
     assert {
-        "settingsCandleNote",
+        "settingsCandleInfo",
         "settingsRetentionInfo",
         "statusCoinDisclaimer_KRW-C1",
         "statusStatsDisclaimer",
@@ -163,11 +163,7 @@ def test_the_icons_of_all_screens_are_covered_by_the_hover_test(window):
     _before_first_setup_names |= {i.objectName() for i in _icons(before, ScreenId.FIRST_SETUP)}
     before.close()
     before.deleteLater()
-    assert {
-        "firstSetupCandleNote",
-        "firstSetupRetentionInfo",
-        "firstSetupNoticesInfo",
-    } <= _before_first_setup_names
+    assert {"setupInfo"} <= _before_first_setup_names  # 단계 화면의 'ⓘ'(처음 설정 명세 3.2.1)
 
 
 @pytest.mark.parametrize("state", STATES)
@@ -182,8 +178,8 @@ def test_hovering_a_count_button_shows_its_tooltip(window, state, screen_id):
         for radio in screen.findChildren(QRadioButton)
         if "Count_" in radio.objectName() and radio.isVisible()
     ]
-    if not radios:  # 처음 설정을 마친 뒤의 처음 설정에는 고르기 칸이 없다
-        assert screen_id is ScreenId.FIRST_SETUP
+    if not radios:  # 처음 설정을 마친 뒤의 처음 설정과 처음 설정 전의 설정에는 고르기 칸이 없다
+        assert screen_id is ScreenId.FIRST_SETUP or state == "before_first_setup"
         return
     assert len(radios) == 3
     for radio in radios:
@@ -255,19 +251,21 @@ def _unreadable(window) -> None:
 )
 def test_a_dim_form_keeps_its_icons_alive_and_dims_the_controls(window, screen_id, prepare):
     prepare(window)
-    prefix = "firstSetup" if screen_id is ScreenId.FIRST_SETUP else "settings"
-    screen = _icons(window, screen_id)
-    assert {icon.objectName() for icon in screen} >= {
-        f"{prefix}CandleNote",
-        f"{prefix}RetentionInfo",
-    }
-    for icon in screen:
+    icons = _icons(window, screen_id)
+    names = {icon.objectName() for icon in icons}
+    # 처음 설정 단계 화면은 'ⓘ' 하나, 설정 화면은 흐릴 때 단계가 보이지 않아 제목의 'ⓘ'가 남는다.
+    expected = {"setupInfo"} if screen_id is ScreenId.FIRST_SETUP else {"settingsIntroInfo"}
+    assert names >= expected
+    for icon in icons:
         assert icon.isEnabled(), icon.objectName()
         assert icon.focusPolicy() & Qt.FocusPolicy.TabFocus
-    root = screen_widget(window, screen_id)
-    for radio in root.findChildren(QRadioButton):
-        assert not radio.isEnabled(), radio.objectName()  # 칸은 흐리다
-    assert not root.findChild(QWidget, f"{prefix}Coins").isEnabled()
+    if screen_id is ScreenId.SETTINGS:
+        form = screen_widget(window, screen_id).findChild(QWidget, "settingsForm")
+        assert form is not None
+        for number in range(1, 8):  # 칸을 고칠 수 없을 때 일곱 단계는 보이지 않는다
+            step = form.findChild(QWidget, f"settingsStep{number}")
+            assert step is not None
+            assert step.isHidden(), number
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])
@@ -279,15 +277,3 @@ def test_a_dim_settings_icon_takes_the_keyboard_and_opens_its_tooltip(window, ke
     assert icon.hasFocus()
     QTest.keyClick(icon, key)
     assert QToolTip.text() == tooltip_html(icon.toolTip())
-
-
-def test_a_legacy_first_setup_keeps_the_retention_icon_alive(window):
-    window.apply(SettingsView(("KRW-C1",), 30, False))  # 예전 기록: 코인이 있고 봉 단위가 없다
-    window.apply(MarketsView(LoadState.READY, MARKETS))
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
-    assert not first.findChild(QWidget, "firstSetupLegacyNotice").isHidden()
-    info = first.findChild(InfoIcon, "firstSetupRetentionInfo")
-    assert info is not None
-    assert info.isEnabled()
-    assert not first.findChild(QWidget, "firstSetupRetention7").isEnabled()  # 잠긴 칸
-    assert first.findChild(QWidget, "firstSetupUnit_minute60").isEnabled()  # 고를 수 있는 칸

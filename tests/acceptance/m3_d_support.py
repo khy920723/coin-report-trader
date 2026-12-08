@@ -382,25 +382,9 @@ def blank_rig(root: Path, *, coins: tuple[str, ...] = (AAA, BBB)) -> Rig:
 
 
 def choose_first_setup(first: Any, *coins: str) -> None:
-    """처음 설정의 3단계 앞 칸을 고른다: 코인, 보관 기간, 봉 단위, 모델과 노력 여덟 칸."""
-    from PySide6.QtWidgets import QAbstractButton, QCheckBox, QComboBox, QRadioButton
-
-    from coin_report_trader.core import AiSlot
-
+    """처음 설정의 S1에서 코인을 고른다(나머지는 단계의 기본값이다. 처음 설정 명세 3.2.3)."""
     for market in coins:
-        box = first.findChild(QCheckBox, f"firstSetupCoin_{market}")
-        assert box is not None, market
-        assert box.isEnabled(), market
-        box.click()
-    first.findChild(QRadioButton, "firstSetupRetention30").click()
-    unit = first.findChild(QAbstractButton, "firstSetupUnit_minute60")
-    assert unit is not None
-    unit.click()
-    for slot in AiSlot:
-        for kind in ("Model", "Effort"):
-            combo = first.findChild(QComboBox, f"firstSetupAi{kind}_{slot.value}")
-            assert combo is not None
-            combo.setCurrentIndex(next(i for i in range(combo.count()) if combo.itemText(i)))
+        first.flow.coin_step.toggle(market)
 
 
 def visible_texts(widget: Any) -> list[str]:

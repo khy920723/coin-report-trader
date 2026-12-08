@@ -92,7 +92,7 @@ class SetupScreen(QWidget):
         message_box.hide()
         layout.addWidget(message_box)
 
-        self.flow = SetupFlow(actions, today)
+        self.flow = SetupFlow(actions, today, retry_asks_markets=False)
         layout.addWidget(self.flow, 1)
 
         self._done_panel = QWidget()
