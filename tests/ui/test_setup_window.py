@@ -803,3 +803,9 @@ def test_the_search_box_stays_dim_with_a_list_while_the_whole_form_is_dim(window
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, MARKETS))
     assert box.isEnabled()
+
+
+def test_an_error_on_the_unchosen_methods_first_ratio_shows_under_that_field(window) -> None:
+    screen = settings(window)  # 방식은 추세추종이고 평균회귀 첫 매수 비율에 값이 있다
+    window.apply(SaveResult("settings", ok=False, field_errors={"mr_first_ratio": "걸린 글"}))
+    assert _visible_error_names(screen) == {"settingsMrFirstRatioError"}

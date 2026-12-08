@@ -483,6 +483,10 @@ class SetupValues(QObject):
             error = self.number_error(market, key)
             if error is not None:
                 errors[key] = error
+        other = MR_FIRST if first_key == FIRST else FIRST  # 고르지 않은 방식의 칸은 저장 뒤 글만
+        other_error = self._server_error(SERVER_KEYS[other], market)
+        if other_error is not None:
+            errors[other] = other_error
         budget = self.coin_budget(market)
         if budget is None:
             return errors
