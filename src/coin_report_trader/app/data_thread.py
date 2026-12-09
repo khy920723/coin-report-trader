@@ -423,6 +423,8 @@ class DataWorker(
         self._settings_failed = False
         self._settings_retry_mono: float | None = None
         self._markets_listed: frozenset[str] | None = None
+        self._quotes_pending = False
+        """코인 목록을 받기 전에 온 시세 읽기 요청이 있다(목록 뒤에 한 번 읽는다. 처음 설정 3.3)."""
         self._next_round_mono: float | None = None
         self._blocked_mono: float | None = None
         self._blocked_until: datetime | None = None
@@ -1015,6 +1017,7 @@ class DataWorker(
 
     def _refresh_markets(self) -> None:
         if self._is_blocked():
+            self._quotes_pending = False
             self._post(self._markets_view(LoadState.FAILED, error_name=ERROR_BLOCKED, blocked=True))
             return
         self._post(self._markets_view(LoadState.LOADING))
@@ -1022,6 +1025,7 @@ class DataWorker(
         try:
             markets = self._client.list_markets()
         except QuoteError as exc:
+            self._quotes_pending = False
             if exc.error_name == ERROR_BLOCKED:
                 self._set_block(exc.retry_after)
                 self._post(
@@ -1033,6 +1037,7 @@ class DataWorker(
                 self._post(self._markets_view(LoadState.FAILED, error_name=exc.error_name))
                 self._emit_markets_failed(exc.error_name, CONTENT_MARKETS_FAILED)
         except Exception as exc:
+            self._quotes_pending = False
             name = type(exc).__name__
             self._post(self._markets_view(LoadState.FAILED, error_name=name))
             self._emit_markets_failed(name, redact(str(exc)))
@@ -1040,16 +1045,24 @@ class DataWorker(
             self._markets_listed = frozenset(market.market for market in markets)
             self._rules.a31_succeeded()
             self._post(self._markets_view(LoadState.READY, markets=tuple(markets)))
+            if self._quotes_pending:  # 목록보다 먼저 온 시세 읽기를 한 번 한다
+                self._refresh_coin_quotes()
 
     def _refresh_coin_quotes(self) -> None:
         """처음 설정의 코인 표(S1)의 시세를 한 번 읽어 `CoinQuoteListView`로 보낸다(처음 설정 명세
         3.3). 요청은 봉 받기와 같은 요청 한도 장치를 거친다(`QuoteClient.read_market_stats`).
         시세는 보여 주기만 한다: 저장하지 않고 로그, 알림에도 쓰지 않으며, 읽지 못해도 알림과 오류
-        멈춤을 만들지 않는다(오류 이름만 화면에 간다). 코인 목록을 아직 받지 못했으면
-        읽지 않는다."""
-        listed = self._markets_listed
-        if listed is None or self._stop.is_set():
+        멈춤을 만들지 않는다(오류 이름만 화면에 간다). 코인 목록을 아직 받지 못했으면 읽지 않고
+        기억해 두었다가 목록을 받은 직후 한 번 읽는다(여러 번 와도 한 번이다. 목록을 받지 못하면
+        버린다)."""
+        if self._stop.is_set():
+            self._quotes_pending = False
             return
+        listed = self._markets_listed
+        if listed is None:
+            self._quotes_pending = True
+            return
+        self._quotes_pending = False
         if self._is_blocked():
             self._post(CoinQuoteListView(error_name=ERROR_BLOCKED))
             return

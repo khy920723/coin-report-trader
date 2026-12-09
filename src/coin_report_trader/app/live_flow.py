@@ -541,7 +541,7 @@ class LiveMixin:
     def _post_live_status(self, extra: tuple[str, ...] = ()) -> None:
         if not self._trade_active() or self._conn is None:
             return
-        texts, counts, rounds_n, sold = self._live_block_texts()
+        texts, counts, rounds_n, sold = self._live_block_texts(fill_budget=True)
         coins = self._trade_coins()
         self._post(
             LiveStatusView(
