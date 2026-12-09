@@ -43,7 +43,7 @@ from coin_report_trader.core import (
     TradeMethod,
     UpbitKeyView,
 )
-from coin_report_trader.core.texts import ERROR_BLOCKED
+from coin_report_trader.core.texts import ERROR_BLOCKED, ERROR_NETWORK
 from coin_report_trader.storage import trading as trade_store
 from coin_report_trader.storage.settings import read_settings, write_settings
 from coin_report_trader.trading.orders import min_budget
@@ -540,3 +540,122 @@ def test_saving_a_coins_models_checks_claude_again(build: Callable[..., LiveRig]
     rig.settle()
     assert rig.runner.check_calls == before + 1
     assert coin_ai_choices(rig.worker._settings, BBB) == OPUS
+
+
+# --- 목록보다 먼저 온 시세 읽기(처음 설정 명세 3.3) ----------------------------------------------
+
+
+def stat_requests(rig: LiveRig) -> list[Any]:
+    return [r for r in rig.quote.requests if r.kind == STATS]
+
+
+def test_quotes_asked_before_the_list_are_read_once_right_after_it(
+    build: Callable[..., LiveRig],
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    for _ in range(3):  # 여러 번 와도 목록 뒤의 읽기는 한 번이다
+        rig.worker.refresh_coin_quotes()
+    rig.worker.refresh_markets()
+    rig.settle()
+    assert len(stat_requests(rig)) == 1
+    (view,) = rig.sink.of(CoinQuoteListView)
+    assert [q.market for q in view.quotes] == [AAA, BBB]
+    rig.worker.refresh_markets()  # 기다리는 요청은 한 번 쓰면 없어진다
+    rig.settle()
+    assert len(stat_requests(rig)) == 1
+
+
+@pytest.mark.parametrize("error", [ERROR_NETWORK, ERROR_BLOCKED])
+def test_a_failed_list_drops_the_waiting_quote_read(
+    build: Callable[..., LiveRig], error: str
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.quote.script(*[QuoteError(error)] * 3, kind="markets")
+    rig.worker.refresh_coin_quotes()
+    rig.worker.refresh_markets()
+    rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.sink.of(CoinQuoteListView) == []
+    assert rig.worker._quotes_pending is False
+
+
+def test_a_waiting_quote_read_is_not_made_after_the_stop(build: Callable[..., LiveRig]) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.worker.refresh_coin_quotes()
+    rig.settle()
+    assert rig.worker._quotes_pending is True
+    rig.worker._stop.set()
+    rig.worker._refresh_markets()  # 목록은 받지만 멈춤 뒤라 읽지 않는다
+    assert stat_requests(rig) == []
+    assert rig.sink.of(CoinQuoteListView) == []
+    assert rig.worker._quotes_pending is False
+
+
+# --- 실거래 예산이 비어 있는 상태(처음 설정 명세 3.5.3) -----
+
+
+def test_an_empty_live_budget_alone_does_not_block_the_status(
+    build: Callable[..., LiveRig],
+) -> None:
+    live = LiveSettings(
+        budget=None, coin_ratios={AAA: Decimal(100)}, daily_loss_limit=Decimal(3000)
+    )
+    rig = started(build, live=live)
+    assert rig.sink.of(LiveStatusView)[-1].blocks == ()
+
+
+def test_a_wrong_live_budget_and_missing_settings_still_block_the_status(
+    build: Callable[..., LiveRig],
+) -> None:
+    wrong = LiveSettings(
+        budget=Decimal(1), coin_ratios={AAA: Decimal(100)}, daily_loss_limit=Decimal(3000)
+    )
+    rig = started(build, live=wrong)
+    assert rig.sink.of(LiveStatusView)[-1].blocks == (LiveBlock.NO_SETTINGS.value,)
+    rig = started(build, live=LiveSettings(budget=None))
+    assert rig.sink.of(LiveStatusView)[-1].blocks == (LiveBlock.NO_SETTINGS.value,)
+
+
+def test_a_list_asked_while_blocked_drops_the_waiting_quote_read(
+    build: Callable[..., LiveRig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.worker.refresh_coin_quotes()
+    rig.settle()
+    assert rig.worker._quotes_pending is True
+    with monkeypatch.context() as patched:
+        patched.setattr(rig.worker, "_is_blocked", lambda: True)
+        rig.worker.refresh_markets()
+        rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.worker._quotes_pending is False
+    rig.worker.refresh_markets()  # 차단이 풀린 뒤 목록을 받아도 그 요청은 읽히지 않는다
+    rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.sink.of(CoinQuoteListView) == []
+
+
+def test_a_list_that_fails_with_another_error_drops_the_waiting_quote_read(
+    build: Callable[..., LiveRig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.worker.refresh_coin_quotes()
+    rig.settle()
+
+    def broken() -> list[Any]:
+        raise RuntimeError("x")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(rig.worker._client, "list_markets", broken)
+        rig.worker.refresh_markets()
+        rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.worker._quotes_pending is False
+    rig.worker.refresh_markets()
+    rig.settle()
+    assert stat_requests(rig) == []
