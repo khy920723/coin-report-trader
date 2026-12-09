@@ -660,7 +660,8 @@ for coins in (1, 3):
 
 check_window_and_table(f"배율 {os.environ.get('QT_SCALE_FACTOR')}")
 
-print("RESULT " + json.dumps(result, ensure_ascii=False))
+# 실행기의 표준 출력 인코딩(Windows의 cp1252 등)에 기대지 않게 ASCII로만 쓴다
+print("RESULT " + json.dumps(result, ensure_ascii=True))
 sys.exit(3 if BLOCKED else 0)
 '''
 
