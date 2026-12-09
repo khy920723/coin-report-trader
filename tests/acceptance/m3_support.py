@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 
-from PySide6.QtWidgets import QAbstractButton, QCheckBox, QLineEdit, QWidget
+from PySide6.QtWidgets import QCheckBox, QWidget
 
 from coin_report_trader.core import PauseStopLoss, TradeMethod, TradeSettings, TradeStatusView
 
@@ -92,55 +92,39 @@ def release_error_pause(rig: Any) -> bool:
     return True
 
 
-def trade_fields_exist(parent: QWidget, *, prefix: str = PREFIX) -> bool:
-    """3단계의 매매 칸이 이 화면에 있는지(17번 뒤인지). 예산 칸으로 본다."""
-    return parent.findChild(QLineEdit, f"{prefix}Budget") is not None
-
-
-def _ratio_boxes(parent: QWidget, prefix: str) -> list[QLineEdit]:
-    return [
-        box
-        for box in parent.findChildren(QLineEdit)
-        if box.objectName().startswith(f"{prefix}{COIN_RATIO}")
-    ]
-
-
 def _shares(count: int) -> list[Decimal]:
     """합이 100이 되는 소수 둘째 자리까지의 몫. 마지막 칸이 나머지를 받는다."""
     each = (Decimal(100) / count).quantize(Decimal("0.01"), rounding="ROUND_DOWN")
     return [*([each] * (count - 1)), Decimal(100) - each * (count - 1)]
 
 
-def fill_trade_fields(parent: QWidget, *, prefix: str = PREFIX, read: bool = True) -> int:
-    """3단계의 매매 칸을 만든 값으로 채우고 단추를 고른다. 채운 칸의 수를 돌려준다.
+def trade_fields_exist(parent: QWidget, *, prefix: str = PREFIX) -> bool:
+    """처음 설정의 단계 화면(`SetupScreen`)이 이 화면에 있는지. 틀(`flow`)로 본다."""
+    return prefix == PREFIX and getattr(parent, "flow", None) is not None
 
-    칸이 하나도 없으면 0이고 아무것도 하지 않는다(17번 앞). 일부만 있으면 `AssertionError`다.
-    투자 비율 칸은 고른 코인마다 하나씩 있어야 한다(코인을 먼저 고른 뒤에 부른다). `read`가
-    참이면 "꼭 읽을 글을 읽었습니다"도 고른다(처음 설정에만 있다).
+
+def fill_trade_fields(parent: QWidget, *, prefix: str = PREFIX, read: bool = True) -> int:
+    """처음 설정을 S1~S9의 기본값 그대로 넘기고(코인을 먼저 고른 뒤에 부른다) `read`가 참이면
+    S9의 "꼭 읽을 글을 읽었습니다"도 고른다. "모의매매 시작"은 누르지 않는다(`start_first_setup`).
+    넘긴 단계의 수를 돌려준다. 단계 화면이 없는 화면(설정 화면)이면 0이고 아무것도 하지 않는다.
     """
-    if not trade_fields_exist(parent, prefix=prefix):
-        found = [name for name in TRADE_NAMES if parent.findChild(QWidget, f"{prefix}{name}")]
-        assert not found, f"3단계의 매매 칸 가운데 일부({found})만 있다"
+    flow = getattr(parent, "flow", None)
+    if prefix != PREFIX or flow is None:
         return 0
-    filled = 0
-    for name, value in LINE_VALUES:
-        box = parent.findChild(QLineEdit, f"{prefix}{name}")
-        assert box is not None, f"{prefix}{name}이 없다"
-        box.setText(value)
-        filled += 1
-    boxes = _ratio_boxes(parent, prefix)
-    assert boxes, "고른 코인의 투자 비율 칸이 없다(코인을 먼저 고른다)"
-    for box, share in zip(boxes, _shares(len(boxes)), strict=True):
-        box.setText(f"{share:f}")
-        filled += 1
-    for name in BUTTONS:
-        button: Any = parent.findChild(QAbstractButton, f"{prefix}{name}")
-        assert button is not None, f"{prefix}{name}이 없다"
-        button.click()
-        filled += 1
+    steps = 0
+    while flow.current_number() < len(flow.steps):
+        assert flow.next.isEnabled(), f"S{flow.current_number()}: {flow.reason_label.text()}"
+        flow.next.click()
+        steps += 1
     if read:
         check = parent.findChild(QCheckBox, f"{prefix}{READ}")
         assert check is not None, f"{prefix}{READ}가 없다"
         check.setChecked(True)
-        filled += 1
-    return filled
+    return steps
+
+
+def start_first_setup(parent: QWidget) -> None:
+    """S9의 "모의매매 시작"을 누른다(`fill_trade_fields` 뒤)."""
+    flow = parent.flow  # type: ignore[attr-defined]
+    assert flow.next.isEnabled(), flow.reason_label.text()
+    flow.next.click()

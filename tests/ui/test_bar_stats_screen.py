@@ -56,6 +56,9 @@ class FakeActions:
     def count(self, name: str) -> int:
         return sum(1 for call in self.calls if call[0] == name)
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 

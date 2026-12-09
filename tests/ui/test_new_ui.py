@@ -80,6 +80,10 @@ def _stats(market: str, **changes) -> BarStats:
     return BarStats(**values)
 
 
+FIRST_SETUP_CARDS = 12
+SETTINGS_CARDS = 11
+
+
 def _filled(window):
     window.apply(SettingsView(("KRW-AAA", "KRW-BBB"), 30, True, candle_unit=CandleUnit.MINUTE_60))
     for market in ("KRW-AAA", "KRW-BBB"):
@@ -113,9 +117,8 @@ def test_every_info_icon_has_the_tooltip_as_its_screen_reader_description(window
     icons = window.findChildren(InfoIcon)
     names = {icon.objectName() for icon in icons}
     assert {
-        "firstSetupCandleNote",
-        "settingsCandleNote",
-        "firstSetupRetentionInfo",
+        "setupInfo",
+        "settingsCandleInfo",
         "settingsRetentionInfo",
         "firstSetupNoticesInfo",
         "statusStatsDisclaimer",
@@ -151,11 +154,7 @@ def _row_names_with(parent: QWidget, name: str) -> list[str]:
 
 def test_the_icons_sit_right_after_their_titles(window):
     first = screen_widget(window, ScreenId.FIRST_SETUP)
-    for title, info in (
-        ("firstSetupUnitTitle", "firstSetupCandleNote"),
-        ("firstSetupRetentionTitle", "firstSetupRetentionInfo"),
-        ("firstSetupNoticesTitle", "firstSetupNoticesInfo"),
-    ):
+    for title, info in (("firstSetupNoticesTitle", "firstSetupNoticesInfo"),):
         label = first.findChild(QLabel, title)
         assert label is not None
         names = _row_names_with(label.parentWidget(), title)
@@ -249,16 +248,14 @@ def test_the_first_card_is_long_on_the_left_when_split(qapp):
     wide.close()
 
 
-def test_the_first_setup_and_settings_cards_are_the_eight_and_the_seven(window):
+def test_the_first_setup_and_settings_cards_are_the_counted_ones(window):
     first = screen_widget(window, ScreenId.FIRST_SETUP)
     cards = list(first.findChildren(Card))
-    # 코인, 예산과 투자 비율, 매수 비율, 손절과 한도, 봉 단위·봉 개수, Claude 모델, 그 밖의 값,
-    # 꼭 읽을 글
-    assert len(cards) == 8
+    # S2~S8의 카드 일곱, S7의 곁 카드 둘, S9의 요약, 꼭 읽을 글 둘(S9와 처음 설정을 마친 뒤)
+    assert len(cards) == FIRST_SETUP_CARDS
     settings = screen_widget(window, ScreenId.SETTINGS)
-    # 코인, 예산과 투자 비율, 매수 비율, 손절과 한도, 봉 단위·봉 개수, Claude 모델, 그 밖의 값,
-    # 업비트 키, 실거래 설정, 모드(M5 명세 3.11)
-    assert len(settings.findChildren(Card)) == 10
+    # S2~S7의 카드 여섯(S1은 카드가 아니다), S7의 곁 카드 둘, 업비트 키, 실거래 설정, 모드
+    assert len(settings.findChildren(Card)) == SETTINGS_CARDS
     status = _filled(window) and screen_widget(window, ScreenId.STATUS)
     # 오늘 요약, 코인 카드 둘, 지금 회차, 모의 성적, 봉 통계 카드, 알림센터 카드(M3 명세 3.17.2).
     assert len(status.findChildren(Card)) == 7
@@ -275,14 +272,14 @@ def test_only_the_main_buttons_are_primary(window):
         for button in screen_widget(window, screen_id).findChildren(QPushButton)
         if button.property(theme.ROLE_PROPERTY) == theme.ROLE_PRIMARY
     }
-    assert primary == {"firstSetupStart", "settingsSave", "alertWebhookSave"}
+    assert primary == {"setupNext", "settingsSave", "alertWebhookSave"}
     assert f'QPushButton[{theme.ROLE_PROPERTY}="{theme.ROLE_PRIMARY}"]' in theme.app_stylesheet()
 
 
 def test_the_screen_titles_and_coin_names_use_the_title_and_big_value_roles(window):
     _filled(window)
     first = screen_widget(window, ScreenId.FIRST_SETUP)
-    title = first.findChild(QLabel, "screenTitle")
+    title = first.findChild(QLabel, "setupTitle")
     assert title is not None
     status = screen_widget(window, ScreenId.STATUS)
     name = status.findChild(QLabel, "statusCoinName_KRW-AAA")
@@ -406,7 +403,8 @@ def _chain(start: QWidget) -> list[str]:
 def test_each_icon_comes_before_the_buttons_of_its_card_in_the_tab_order(window):
     first = screen_widget(window, ScreenId.FIRST_SETUP)
     chain = _chain(first)
-    assert chain.index("firstSetupCandleNote") < chain.index("firstSetupUnit_minute30")
-    assert chain.index("firstSetupRetentionInfo") < chain.index("firstSetupRetention7")
-    assert chain.index("firstSetupRetention90") < chain.index("firstSetupNoticesInfo")
-    assert chain.index("firstSetupNoticesInfo") < chain.index("firstSetupStart")
+    assert chain.index("setupInfo") < chain.index("setupNext")
+    settings = screen_widget(window, ScreenId.SETTINGS)
+    chain = _chain(settings)
+    assert chain.index("settingsCandleInfo") < chain.index("settingsUnit_minute30")
+    assert chain.index("settingsRetentionInfo") < chain.index("settingsRetention7")

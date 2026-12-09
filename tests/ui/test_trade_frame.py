@@ -64,6 +64,9 @@ class Actions:
     def __init__(self) -> None:
         self.calls: list[str] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None: ...
 
     def save_settings(self, coins, retention_days, **kwargs) -> None: ...
@@ -932,7 +935,7 @@ def test_a_15_goes_to_the_first_field_with_an_error_in_the_settings(window, monk
     _click_line(window, _alert("A-15", AlertCategory.LIMIT))
     settings = screen_widget(window, ScreenId.SETTINGS)
     assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsTolerance").parentWidget())]
+    assert scrolls == [(settings, _find(settings, QWidget, "settingsStep3"))]  # 허용 범위의 칸
 
 
 def test_a_15_without_a_visible_error_goes_to_the_settings_top(window, monkeypatch):
@@ -952,7 +955,7 @@ def test_a_16_goes_to_the_coins_of_the_settings(window, monkeypatch):
     _click_line(window, _alert("A-16", AlertCategory.HOLDING))
     settings = screen_widget(window, ScreenId.SETTINGS)
     assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsCoins"))]
+    assert scrolls == [(settings, _find(settings, QWidget, "settingsStep1"))]
 
 
 # --- 보고서 ---

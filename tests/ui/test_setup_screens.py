@@ -11,9 +11,7 @@ from acceptance.m3_support import fill_trade_fields
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QLabel,
-    QListWidget,
     QMessageBox,
     QPushButton,
     QRadioButton,
@@ -22,8 +20,6 @@ from PySide6.QtWidgets import (
 )
 
 from coin_report_trader.core import (
-    AiSlot,
-    CandleUnit,
     LoadState,
     Market,
     MarketsView,
@@ -228,41 +224,21 @@ def _tone(screen: QWidget, name: str) -> str:
     return _find(screen, QLabel, name).property("tone")
 
 
+def _area(prefix: str) -> str:
+    """처음 설정 단계 화면의 이름 앞머리는 `setup`, 설정 화면은 `settings`다."""
+    return "setup" if prefix == "firstSetup" else prefix
+
+
+def _coin_step(screen: QWidget):
+    return screen.flow.coin_step if hasattr(screen, "flow") else screen.coin_step
+
+
 def _list_shown(screen: QWidget, prefix: str) -> bool:
-    return _find(screen, QStackedWidget, f"{prefix}CoinsPages").currentIndex() == 1
-
-
-def _coin_box(screen: QWidget, prefix: str, market: str) -> QCheckBox:
-    return _find(screen, QCheckBox, f"{prefix}Coin_{market}")
-
-
-def _selected_texts(screen: QWidget, prefix: str) -> list[str]:
-    selected = _find(screen, QListWidget, f"{prefix}CoinsSelected")
-    return [selected.item(i).text() for i in range(selected.count())]
-
-
-def _choose(screen: QWidget, prefix: str, *markets: str) -> None:
-    for market in markets:
-        _coin_box(screen, prefix, market).click()
+    return _find(screen, QStackedWidget, f"{_area(prefix)}CoinPages").currentIndex() == 1
 
 
 def _choose_days(screen: QWidget, prefix: str, days: int) -> None:
     _find(screen, QRadioButton, f"{prefix}Retention{days}").click()
-
-
-def _choose_ai(screen: QWidget, prefix: str) -> None:
-    """여덟 칸(네 칸의 모델과 노력 값)을 모두 고른다(M2 명세 3.12.2)."""
-    for slot in AiSlot:
-        _find(screen, QComboBox, f"{prefix}AiModel_{slot.value}").setCurrentIndex(1)
-        _find(screen, QComboBox, f"{prefix}AiEffort_{slot.value}").setCurrentIndex(1)
-
-
-def _choose_unit(screen: QWidget, prefix: str, unit: CandleUnit) -> None:
-    _find(screen, QRadioButton, f"{prefix}Unit_{unit.value}").click()
-
-
-def _choose_count(screen: QWidget, prefix: str, count: int) -> None:
-    _find(screen, QRadioButton, f"{prefix}Count_{count}").click()
 
 
 def _days(screen: QWidget, prefix: str) -> int | None:
@@ -317,17 +293,12 @@ def test_without_actions_nothing_is_called_and_the_first_screen_is_first_setup(m
     assert current_screen(window) is ScreenId.FIRST_SETUP
     first = _first(window)
     assert _shown_text(first, "firstSetupMessage") is None
-    assert _find(first, QWidget, "firstSetupCoins").isEnabled()
+    assert _coin_step(first).isEnabled()
     # 값을 받아도 예외 없이 그리고, 눌러도 부를 동작이 없다.
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, ALL))
-    _choose(first, "firstSetup", "KRW-AAA")
-    _choose_days(first, "firstSetup", 30)
-    _choose_unit(first, "firstSetup", CandleUnit.MINUTE_60)
-    _choose_ai(first, "firstSetup")
-    _button(first, "firstSetupStart").click()
+    _fill_and_start(first, "KRW-AAA")
     window.apply(MarketsView(LoadState.FAILED, error_name="시간 초과"))
-    _button(first, "firstSetupCoinsRetry").click()
     assert current_screen(window) is ScreenId.FIRST_SETUP
 
 
@@ -336,13 +307,13 @@ def test_without_actions_nothing_is_called_and_the_first_screen_is_first_setup(m
 
 def test_before_the_first_settings_view_the_form_is_dim_and_says_loading(make_window, actions):
     window = make_window(actions)
-    for screen, prefix, message in (
+    for screen, _prefix, message in (
         (_first(window), "firstSetup", "firstSetupMessage"),
         (_settings(window), "settings", "settingsMessage"),
     ):
         assert _shown_text(screen, message) == "불러오는 중"
-        assert not _find(screen, QWidget, f"{prefix}Coins").isEnabled()
-    assert not _button(_first(window), "firstSetupStart").isEnabled()
+        assert not _coin_step(screen).isEnabled()
+    assert not _start_button(_first(window)).isEnabled()
     assert not _button(_settings(window), "settingsSave").isEnabled()
     assert current_screen(window) is ScreenId.FIRST_SETUP
     assert actions.calls == []
@@ -355,12 +326,12 @@ def test_first_settings_view_without_first_setup_stays_and_asks_for_markets(make
     assert actions.calls == [("refresh_markets",)]
     first = _first(window)
     assert _shown_text(first, "firstSetupMessage") is None
-    assert _find(first, QWidget, "firstSetupCoins").isEnabled()
+    assert _coin_step(first).isEnabled()
     # 요청한 때부터 목록이 올 때까지 "불러오는 중" 줄이 보인다.
     assert not _list_shown(first, "firstSetup")
-    assert _shown_text(first, "firstSetupCoinsMessage") == LOADING_MARKETS
+    assert _shown_text(first, "setupCoinsMessage") == LOADING_MARKETS
     window.apply(MarketsView(LoadState.LOADING))
-    assert _shown_text(first, "firstSetupCoinsMessage") == LOADING_MARKETS
+    assert _shown_text(first, "setupCoinsMessage") == LOADING_MARKETS
     window.apply(MarketsView(LoadState.READY, ALL))
     assert _list_shown(first, "firstSetup")
 
@@ -378,14 +349,14 @@ def test_unreadable_settings_keep_both_screens_dim_and_call_nothing(make_window,
     window = make_window(actions)
     window.apply(SettingsView(state=LoadState.FAILED))
     assert current_screen(window) is ScreenId.FIRST_SETUP
-    for screen, prefix, message in (
+    for screen, _prefix, message in (
         (_first(window), "firstSetup", "firstSetupMessage"),
         (_settings(window), "settings", "settingsMessage"),
     ):
         assert _shown_text(screen, message) == UNREADABLE
         assert _tone(screen, message) == "warning"
-        assert not _find(screen, QWidget, f"{prefix}Coins").isEnabled()
-    start = _button(_first(window), "firstSetupStart")
+        assert not _coin_step(screen).isEnabled()
+    start = _start_button(_first(window))
     save = _button(_settings(window), "settingsSave")
     assert not start.isEnabled()
     assert not save.isEnabled()
@@ -411,7 +382,7 @@ def test_a_ready_settings_view_after_unreadable_counts_as_the_first_one(make_win
     other.apply(SettingsView())
     assert current_screen(other) is ScreenId.FIRST_SETUP
     assert other._actions.calls == [("refresh_markets",)]
-    assert _find(_first(other), QWidget, "firstSetupCoins").isEnabled()
+    assert _coin_step(_first(other)).isEnabled()
 
 
 # --- 코인 목록을 부르는 때 ---
@@ -456,8 +427,8 @@ def test_settings_screen_before_first_setup_is_empty_and_never_calls(make_window
     assert actions.count("refresh_markets") == 1
     assert _shown_text(settings, "settingsMessage") == BEFORE_SETUP
     assert _tone(settings, "settingsMessage") == "normal"
-    assert not _find(settings, QWidget, "settingsCoins").isEnabled()
-    assert _selected_texts(settings, "settings") == []
+    assert not _coin_step(settings).isEnabled()
+    assert _coin_step(settings).picks() == ()
     assert _days(settings, "settings") is None
     save = _button(settings, "settingsSave")
     assert not save.isEnabled()
@@ -485,48 +456,17 @@ def test_markets_loading(picker_screen):
     window, screen, prefix = picker_screen
     window.apply(MarketsView(LoadState.LOADING))
     assert not _list_shown(screen, prefix)
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == LOADING_MARKETS
-    assert _find(screen, QPushButton, f"{prefix}CoinsRetry").isHidden()
-
-
-def test_markets_ready_lists_the_markets_in_order_and_marks_caution(picker_screen):
-    window, screen, prefix = picker_screen
-    window.apply(MarketsView(LoadState.READY, ALL))
-    assert _list_shown(screen, prefix)
-    boxes = [b.text() for b in _coin_boxes(screen)]
-    assert boxes == ["AAA 가짜에이", "BBB 가짜비", "CCC 가짜씨", "DDD 가짜디"]
-    caution = _find(screen, QLabel, f"{prefix}CoinCaution_KRW-BBB")
-    assert caution.text() == "유의·주의"
-    assert caution.property("tone") == "warning"
-    assert screen.findChild(QLabel, f"{prefix}CoinCaution_KRW-AAA") is None
-    # 유의·주의 코인도 고를 수 있다.
-    _choose(screen, prefix, "KRW-BBB")
-    assert "KRW-BBB" in _picks_of(screen, prefix)
-
-
-def _coin_boxes(screen: QWidget) -> list[QCheckBox]:
-    """코인 고르기의 체크 상자(자동 시작과 읽었습니다 확인란은 코인이 아니라서 뺀다)."""
-    boxes = screen.findChildren(QCheckBox)
-    return [box for box in boxes if "Coin_" in box.objectName()]
-
-
-def _picks_of(screen: QWidget, prefix: str) -> list[str]:
-    """고른 코인의 마켓 코드(체크 상자가 켜진 줄)."""
-    return [
-        box.objectName().removeprefix(f"{prefix}Coin_")
-        for box in screen.findChildren(QCheckBox)
-        if box.isChecked() and box.objectName().startswith(f"{prefix}Coin_")
-    ]
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == LOADING_MARKETS
+    assert _find(screen, QPushButton, f"{_area(prefix)}CoinsRetry").isHidden()
 
 
 def test_markets_ready_with_no_markets_is_an_empty_list_and_no_saving(picker_screen):
     window, screen, prefix = picker_screen
     window.apply(MarketsView(LoadState.READY, ()))
     assert _list_shown(screen, prefix)
-    assert _coin_boxes(screen) == []
+    assert _coin_step(screen).row_markets() == ()
     if prefix == "firstSetup":
-        _choose_days(screen, prefix, 30)
-        assert not _button(screen, "firstSetupStart").isEnabled()
+        assert not screen.flow.next.isEnabled()
 
 
 def test_markets_failed_shows_only_the_line_and_retry_and_hides_the_old_list(picker_screen):
@@ -535,9 +475,9 @@ def test_markets_failed_shows_only_the_line_and_retry_and_hides_the_old_list(pic
     assert _list_shown(screen, prefix)
     window.apply(MarketsView(LoadState.FAILED, (), "네트워크 끊김"))
     assert not _list_shown(screen, prefix)
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == FAILED_MARKETS
-    assert not _find(screen, QPushButton, f"{prefix}CoinsRetry").isHidden()
-    assert _find(screen, QPushButton, f"{prefix}CoinsRetry").text() == "다시 시도"
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == FAILED_MARKETS
+    assert not _find(screen, QPushButton, f"{_area(prefix)}CoinsRetry").isHidden()
+    assert _find(screen, QPushButton, f"{_area(prefix)}CoinsRetry").text() == "다시 시도"
 
 
 def test_markets_blocked_shows_the_kst_time_and_retry(picker_screen):
@@ -545,27 +485,27 @@ def test_markets_blocked_shows_the_kst_time_and_retry(picker_screen):
     window.apply(MarketsView(LoadState.READY, ALL))
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", UNTIL_1030))
     assert not _list_shown(screen, prefix)
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == BLOCKED_AT_1030
-    assert not _find(screen, QPushButton, f"{prefix}CoinsRetry").isHidden()
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == BLOCKED_AT_1030
+    assert not _find(screen, QPushButton, f"{_area(prefix)}CoinsRetry").isHidden()
 
 
 def test_blocked_without_a_time_falls_back_to_the_failed_line(picker_screen):
     window, screen, prefix = picker_screen
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", None))
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == FAILED_MARKETS
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == FAILED_MARKETS
 
 
 def test_retry_shows_loading_until_a_non_loading_view_arrives(picker_screen, actions):
     window, screen, prefix = picker_screen
     window.apply(MarketsView(LoadState.FAILED, (), "시간 초과"))
     before = actions.count("refresh_markets")
-    _button(screen, f"{prefix}CoinsRetry").click()
+    _button(screen, f"{_area(prefix)}CoinsRetry").click()
     assert actions.count("refresh_markets") == before + 1
     # 자료 스레드가 앞 일을 하는 동안에도 "불러오는 중"이 보인다.
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == LOADING_MARKETS
-    assert _find(screen, QPushButton, f"{prefix}CoinsRetry").isHidden()
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == LOADING_MARKETS
+    assert _find(screen, QPushButton, f"{_area(prefix)}CoinsRetry").isHidden()
     window.apply(MarketsView(LoadState.LOADING))
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == LOADING_MARKETS
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == LOADING_MARKETS
     window.apply(MarketsView(LoadState.READY, ALL))
     assert _list_shown(screen, prefix)
 
@@ -573,114 +513,52 @@ def test_retry_shows_loading_until_a_non_loading_view_arrives(picker_screen, act
 def test_no_data_state_is_drawn_as_a_failed_list(picker_screen):
     window, screen, prefix = picker_screen
     window.apply(MarketsView(LoadState.NO_DATA))
-    assert _shown_text(screen, f"{prefix}CoinsMessage") == FAILED_MARKETS
+    assert _shown_text(screen, f"{_area(prefix)}CoinsMessage") == FAILED_MARKETS
 
 
 # --- 코인 고르기 ---
 
 
-@pytest.fixture(params=["firstSetup", "settings"])
-def picker_ready(request, make_window, actions):
-    window = make_window(actions)
-    if request.param == "firstSetup":
-        screen = _ready_first_setup(window)
-    else:
-        screen = _ready_settings(window, coins=(), days=30)
-    return window, screen, request.param
-
-
-def test_the_fourth_coin_cannot_be_chosen(picker_ready):
-    _window, screen, prefix = picker_ready
-    _choose(screen, prefix, "KRW-AAA", "KRW-BBB", "KRW-CCC")
-    assert _selected_texts(screen, prefix) == ["AAA 가짜에이", "BBB 가짜비", "CCC 가짜씨"]
-    fourth = _coin_box(screen, prefix, "KRW-DDD")
-    assert not fourth.isEnabled()
-    fourth.click()
-    assert not fourth.isChecked()
-    assert len(_selected_texts(screen, prefix)) == 3
-    # 하나를 빼면 다시 고를 수 있다.
-    _coin_box(screen, prefix, "KRW-BBB").click()
-    assert fourth.isEnabled()
-
-
-def test_up_down_and_remove_change_the_order(picker_ready, actions):
-    _window, screen, prefix = picker_ready
-    _choose(screen, prefix, "KRW-AAA", "KRW-BBB", "KRW-CCC")
-    selected = _find(screen, QListWidget, f"{prefix}CoinsSelected")
-    selected.setCurrentRow(2)
-    _button(screen, f"{prefix}CoinUp").click()  # AAA, CCC, BBB
-    _button(screen, f"{prefix}CoinUp").click()  # CCC, AAA, BBB
-    assert _selected_texts(screen, prefix) == ["CCC 가짜씨", "AAA 가짜에이", "BBB 가짜비"]
-    selected.setCurrentRow(0)
-    _button(screen, f"{prefix}CoinDown").click()  # AAA, CCC, BBB
-    assert _selected_texts(screen, prefix) == ["AAA 가짜에이", "CCC 가짜씨", "BBB 가짜비"]
-    selected.setCurrentRow(1)
-    _button(screen, f"{prefix}CoinRemove").click()  # AAA, BBB
-    assert _selected_texts(screen, prefix) == ["AAA 가짜에이", "BBB 가짜비"]
-    assert not _coin_box(screen, prefix, "KRW-CCC").isChecked()
-    _choose_days(screen, prefix, 90)
-    if prefix == "firstSetup":
-        _choose_unit(screen, prefix, CandleUnit.MINUTE_60)
-        _choose_ai(screen, prefix)
-        fill_trade_fields(screen)  # 3단계 칸(M3 명세 3.17.5)을 만든 값으로 채운다
-    button = "firstSetupStart" if prefix == "firstSetup" else "settingsSave"
-    _button(screen, button).click()
-    expected_first = prefix == "firstSetup"
-    assert actions.last("save_settings") == (
-        "save_settings",
-        ("KRW-AAA", "KRW-BBB"),
-        90,
-        expected_first,
-    )
-
-
-def test_the_end_buttons_of_the_order_are_disabled(picker_ready):
-    _window, screen, prefix = picker_ready
-    _choose(screen, prefix, "KRW-AAA", "KRW-BBB")
-    selected = _find(screen, QListWidget, f"{prefix}CoinsSelected")
-    selected.setCurrentRow(0)
-    assert not _button(screen, f"{prefix}CoinUp").isEnabled()
-    assert _button(screen, f"{prefix}CoinDown").isEnabled()
-    selected.setCurrentRow(1)
-    assert _button(screen, f"{prefix}CoinUp").isEnabled()
-    assert not _button(screen, f"{prefix}CoinDown").isEnabled()
-
-
 # --- 처음 설정 화면 ---
 
 
-def test_first_setup_start_needs_both_a_coin_and_a_retention(make_window, actions):
+def _start_button(first: QWidget) -> QPushButton:
+    return first.flow.next
+
+
+def _fill_and_start(first: QWidget, *markets: str) -> None:
+    """코인을 고르고 S1~S9를 기본값으로 넘긴 뒤 "모의매매 시작"을 누른다."""
+    for market in markets:
+        first.flow.coin_step.toggle(market)
+    fill_trade_fields(first)
+    _start_button(first).click()
+
+
+def test_first_setup_start_needs_both_a_coin_and_the_read_check(make_window, actions):
     window = make_window(actions)
     first = _ready_first_setup(window)
-    start = _button(first, "firstSetupStart")
+    flow = first.flow
+    assert not flow.next.isEnabled()  # S1: 코인이 없다
+    flow.coin_step.toggle("KRW-AAA")
+    assert flow.next.isEnabled()
+    flow.coin_step.toggle("KRW-AAA")  # 다시 빼면 코인이 없다
+    assert not flow.next.isEnabled()
+    flow.coin_step.toggle("KRW-AAA")
+    fill_trade_fields(first, read=False)
+    start = _start_button(first)
     assert start.text() == "모의매매 시작"
-    assert not start.isEnabled()
-    _choose(first, "firstSetup", "KRW-AAA")
-    assert not start.isEnabled()
-    _coin_box(first, "firstSetup", "KRW-AAA").click()  # 다시 빼면 코인이 없다
-    _choose_days(first, "firstSetup", 7)
-    _choose_unit(first, "firstSetup", CandleUnit.MINUTE_60)
-    _choose_ai(first, "firstSetup")
-    assert not start.isEnabled()
-    _choose(first, "firstSetup", "KRW-AAA")
-    assert not start.isEnabled()  # 3단계 칸과 "꼭 읽을 글을 읽었습니다"가 남았다
-    fill_trade_fields(first)
+    assert not start.isEnabled()  # "꼭 읽을 글을 읽었습니다"가 남았다
+    _find(first, QCheckBox, "firstSetupRead").setChecked(True)
     assert start.isEnabled()
-    # 보관 기간은 미리 고른 값이 없고, 처음 고를 때 확인 창이 없다.
     assert actions.count("save_settings") == 0
 
 
 def test_first_setup_start_calls_save_settings_and_goes_to_status_when_saved(make_window, actions):
     window = make_window(actions)
     first = _ready_first_setup(window)
-    _choose(first, "firstSetup", "KRW-CCC", "KRW-AAA")
-    _choose_days(first, "firstSetup", 30)
-    _choose_unit(first, "firstSetup", CandleUnit.MINUTE_60)
-    _choose_ai(first, "firstSetup")
-    fill_trade_fields(first)
     confirm = Confirm(False)
     window.set_confirm_handler(confirm)
-    _button(first, "firstSetupStart").click()
+    _fill_and_start(first, "KRW-CCC", "KRW-AAA")
     assert actions.last("save_settings") == ("save_settings", ("KRW-CCC", "KRW-AAA"), 30, True)
     assert confirm.asked == []  # 처음 설정에는 확인 창이 없다
     assert current_screen(window) is ScreenId.FIRST_SETUP  # 결과가 오기 전
@@ -695,13 +573,8 @@ def test_first_setup_start_calls_save_settings_and_goes_to_status_when_saved(mak
 def test_first_setup_goes_to_status_whichever_update_comes_first(make_window, actions):
     window = make_window(actions)
     first = _ready_first_setup(window)
-    _choose(first, "firstSetup", "KRW-AAA")
-    _choose_days(first, "firstSetup", 7)
-    _choose_unit(first, "firstSetup", CandleUnit.MINUTE_60)
-    _choose_ai(first, "firstSetup")
-    fill_trade_fields(first)
-    _button(first, "firstSetupStart").click()
-    window.apply(SettingsView(("KRW-AAA",), 7, True))
+    _fill_and_start(first, "KRW-AAA")
+    window.apply(SettingsView(("KRW-AAA",), 30, True))
     assert current_screen(window) is ScreenId.STATUS
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
     assert current_screen(window) is ScreenId.STATUS
@@ -718,22 +591,20 @@ def test_first_setup_failed_save_stays_and_shows_the_message_in_warning_color(
 ):
     window = make_window(actions)
     first = _ready_first_setup(window)
-    _choose(first, "firstSetup", "KRW-BBB", "KRW-AAA")
-    _choose_days(first, "firstSetup", 90)
-    _choose_unit(first, "firstSetup", CandleUnit.MINUTE_60)
-    _choose_ai(first, "firstSetup")
-    fill_trade_fields(first)
-    _button(first, "firstSetupStart").click()
+    _fill_and_start(first, "KRW-BBB", "KRW-AAA")
+    start = _start_button(first)
+    assert not start.isEnabled()  # 결과가 오기 전에는 흐려서 다시 눌러도 저장을 또 부르지 않는다
+    start.click()
+    assert actions.count("save_settings") == 1
     window.apply(SaveResult("settings", ok=False, message=message))
     assert current_screen(window) is ScreenId.FIRST_SETUP
     assert _shown_text(first, "firstSetupMessage") == message
     assert _tone(first, "firstSetupMessage") == "warning"
-    # 고른 값은 칸에 남는다.
-    assert _selected_texts(first, "firstSetup") == ["BBB 가짜비", "AAA 가짜에이"]
-    assert _days(first, "firstSetup") == 90
-    assert _button(first, "firstSetupStart").isEnabled()
+    # 고른 값은 칸에 남고, 오류이면 다시 누를 수 있다.
+    assert first.flow.coin_step.picks() == ("KRW-BBB", "KRW-AAA")
+    assert start.isEnabled()
     # 다시 누르면 앞의 글은 지워진다.
-    _button(first, "firstSetupStart").click()
+    start.click()
     assert _shown_text(first, "firstSetupMessage") is None
     assert actions.count("save_settings") == 2
 
@@ -745,8 +616,7 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
     from coin_report_trader.ui import select_screen
 
     select_screen(window, ScreenId.FIRST_SETUP)
-    assert _find(first, QWidget, "firstSetupForm").isHidden()
-    assert _button(first, "firstSetupStart").isHidden()
+    assert first.flow.isHidden()  # 단계 화면은 보이지 않는다
     assert not _find(first, QWidget, "firstSetupDonePanel").isHidden()
     assert (
         _find(first, QLabel, "firstSetupDone").text()
@@ -784,13 +654,15 @@ def test_first_setup_read_first_texts_are_the_design_texts(make_window):
     )
     for old in ("screenNotice", "noticeDiscordOffline", "noticeDiscordNoAddress"):
         assert first.findChild(QLabel, old) is None
+    # 이름이 같은 카드가 둘이다(S9의 요약 곁 카드와 처음 설정을 마친 뒤의 카드). 앞의 것이 S9다.
     names = _flat(_find(first, QWidget, "firstSetupNotices").layout())
     assert names == ["firstSetupNoticesTitle", "firstSetupNoticesInfo", "firstSetupRead"]
     # 이 마일스톤에 없는 글과 칸은 없다.
     texts = [label.text() for label in first.findChildren(QLabel)]
     assert not any("모의매매를 시작합니다" in text for text in texts)
     assert not any("손절" in text and "없습니다" in text for text in texts)
-    read = first.findChild(QCheckBox, "firstSetupRead")  # 제목과 'ⓘ' 바로 아래(M3 명세 3.17.5)
+    # "꼭 읽을 글을 읽었습니다"는 S9에 있다(처음 설정 명세 3.2.1).
+    read = first.findChild(QCheckBox, "firstSetupRead")
     assert read is not None
     assert read.text() == "꼭 읽을 글을 읽었습니다"
     assert not read.isChecked()
@@ -804,7 +676,8 @@ def test_retention_choice_has_three_options_and_the_two_notices(make_window, pre
         _find(screen, QRadioButton, f"{prefix}Retention{days}").text() for days in (7, 30, 90)
     ]
     assert options == ["7일", "30일", "90일"]
-    assert _days(screen, prefix) is None  # 미리 고른 값이 없다
+    if prefix == "settings":
+        assert _days(screen, prefix) is None  # 설정을 마치기 전에는 채우지 않는다
     # 두 글은 제목 옆 'ⓘ'의 툴팁이고, 옛 글 라벨은 없다(M1 명세 3.14.6).
     assert _tip(screen, f"{prefix}RetentionInfo") == (
         "• 생긴 때부터 고른 기간이 지난 알림은 영구히 지워집니다.\n"
@@ -812,11 +685,8 @@ def test_retention_choice_has_three_options_and_the_two_notices(make_window, pre
     )
     assert screen.findChild(QLabel, f"{prefix}RetentionNoticeKeep") is None
     assert screen.findChild(QLabel, f"{prefix}RetentionNoticeShorten") is None
-    required = _find(screen, QLabel, f"{prefix}RetentionTitle").text()
-    assert required == ("알림 보관 기간*" if prefix == "firstSetup" else "알림 보관 기간")
-    assert _find(screen, QLabel, f"{prefix}CoinsTitle").text() == (
-        "코인*" if prefix == "firstSetup" else "코인"
-    )
+    # 기본값이 있어서 별표가 없다.
+    assert _find(screen, QLabel, f"{prefix}RetentionTitle").text() == "알림 보관 기간"
 
 
 # --- 설정 화면 ---
@@ -825,9 +695,9 @@ def test_retention_choice_has_three_options_and_the_two_notices(make_window, pre
 def test_settings_screen_shows_the_saved_values_selected(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-CCC", "KRW-AAA"), days=90)
-    assert _selected_texts(settings, "settings") == ["CCC 가짜씨", "AAA 가짜에이"]
+    assert _coin_step(settings).picks() == ("KRW-CCC", "KRW-AAA")
     assert _days(settings, "settings") == 90
-    assert _find(settings, QWidget, "settingsCoins").isEnabled()
+    assert _coin_step(settings).isEnabled()
     assert _shown_text(settings, "settingsMessage") is None
     assert _button(settings, "settingsSave").text() == "저장"
     assert _button(settings, "settingsSave").isEnabled()
@@ -839,7 +709,7 @@ def test_settings_screen_shows_the_saved_values_selected(make_window, actions):
 def test_settings_save_calls_save_settings_with_first_setup_false(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_box(settings, "settings", "KRW-BBB").click()
+    _coin_step(settings).toggle("KRW-BBB")
     _choose_days(settings, "settings", 90)
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
@@ -933,7 +803,7 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
 ):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_box(settings, "settings", "KRW-DDD").click()
+    _coin_step(settings).toggle("KRW-DDD")
     _choose_days(settings, "settings", 7)
     # 7일은 30일보다 짧으므로 확인 창이 뜬다.
     window.set_confirm_handler(Confirm(True))
@@ -941,7 +811,7 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
     window.apply(SaveResult("settings", ok=False, message=NOT_LISTED))
     assert _shown_text(settings, "settingsMessage") == NOT_LISTED
     assert _tone(settings, "settingsMessage") == "warning"
-    assert _selected_texts(settings, "settings") == ["AAA 가짜에이", "CCC 가짜씨", "DDD 가짜디"]
+    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-CCC", "KRW-DDD")
     assert _days(settings, "settings") == 7
     window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
     assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
@@ -950,12 +820,12 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
 def test_a_failed_save_then_the_same_settings_view_keeps_the_edits(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_box(settings, "settings", "KRW-BBB").click()
+    _coin_step(settings).toggle("KRW-BBB")
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
     window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 30, True))  # 저장된 값은 그대로
-    assert _selected_texts(settings, "settings") == ["AAA 가짜에이", "CCC 가짜씨", "BBB 가짜비"]
+    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-CCC", "KRW-BBB")
     assert _days(settings, "settings") == 90
     assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
 
@@ -964,7 +834,7 @@ def test_a_new_settings_view_replaces_the_values_on_both_screens(make_window, ac
     window = make_window(actions)
     settings = _ready_settings(window)
     window.apply(SettingsView(("KRW-DDD",), 7, True))
-    assert _selected_texts(settings, "settings") == ["DDD 가짜디"]
+    assert _coin_step(settings).picks() == ("KRW-DDD",)
     assert _days(settings, "settings") == 7
 
 
@@ -1011,18 +881,17 @@ def test_saving_only_the_retention_while_the_list_is_hidden_sends_the_saved_coin
 def test_saved_coins_that_are_not_in_the_list_are_kept_and_can_be_removed(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-ZZZ", "KRW-AAA"), days=30)
-    assert _selected_texts(settings, "settings") == ["ZZZ", "AAA 가짜에이"]
+    assert _coin_step(settings).picks() == ("KRW-ZZZ", "KRW-AAA")
     _button(settings, "settingsSave").click()
     assert actions.last("save_settings")[1] == ("KRW-ZZZ", "KRW-AAA")
-    _find(settings, QListWidget, "settingsCoinsSelected").setCurrentRow(0)
-    _button(settings, "settingsCoinRemove").click()
-    assert _selected_texts(settings, "settings") == ["AAA 가짜에이"]
+    _button(settings, "settingsPickRemove_KRW-ZZZ").click()
+    assert _coin_step(settings).picks() == ("KRW-AAA",)
 
 
 def test_settings_save_is_disabled_without_a_coin(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-AAA",), days=30)
-    _coin_box(settings, "settings", "KRW-AAA").click()
+    _coin_step(settings).toggle("KRW-AAA")
     assert not _button(settings, "settingsSave").isEnabled()
     _button(settings, "settingsSave").click()
     assert actions.count("save_settings") == 0
@@ -1036,7 +905,7 @@ def test_shortening_the_retention_asks_and_cancel_calls_nothing_and_keeps_the_ed
 ):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-AAA",), days=30)
-    _coin_box(settings, "settings", "KRW-BBB").click()  # 같이 고친 코인
+    _coin_step(settings).toggle("KRW-BBB")  # 같이 고친 코인
     _choose_days(settings, "settings", 7)
     cancel = Confirm(False)
     window.set_confirm_handler(cancel)
@@ -1050,7 +919,7 @@ def test_shortening_the_retention_asks_and_cancel_calls_nothing_and_keeps_the_ed
     ]
     assert actions.count("save_settings") == 0
     assert _days(settings, "settings") == 7
-    assert _selected_texts(settings, "settings") == ["AAA 가짜에이", "BBB 가짜비"]
+    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-BBB")
     assert _shown_text(settings, "settingsMessage") is None
 
     confirm = Confirm(True)
@@ -1075,7 +944,6 @@ def test_the_same_or_a_longer_retention_does_not_ask(make_window, actions, new_d
 def test_choosing_a_retention_for_the_first_time_does_not_ask(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-AAA",), days=None)
-    assert not _button(settings, "settingsSave").isEnabled()
     _choose_days(settings, "settings", 7)
     confirm = Confirm(False)
     window.set_confirm_handler(confirm)

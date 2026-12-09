@@ -44,6 +44,9 @@ class FakeActions:
     def count(self, name: str) -> int:
         return sum(1 for call in self.calls if call[0] == name)
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         self.calls.append(("refresh_markets",))
 
@@ -671,16 +674,16 @@ def test_the_markets_blocked_line_uses_the_as_of_of_the_markets_view(make_window
     until = datetime(2026, 1, 1, 15, 20, tzinfo=UTC)  # 한국 2026-01-02 00:20
     blocked = "거래소가 잠시 요청을 막았습니다. {} 뒤에 다시 시도할 수 있습니다."
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", until))
-    assert _text(screen, "firstSetupCoinsMessage") == blocked.format("00:20")
+    assert _text(screen, "setupCoinsMessage") == blocked.format("00:20")
     window.apply(
         MarketsView(
             LoadState.FAILED, (), "일시 차단", until, datetime(2026, 1, 1, 14, 50, tzinfo=UTC)
         )
     )
-    assert _text(screen, "firstSetupCoinsMessage") == blocked.format("2026-01-02 00:20")
+    assert _text(screen, "setupCoinsMessage") == blocked.format("2026-01-02 00:20")
     window.apply(
         MarketsView(
             LoadState.FAILED, (), "일시 차단", until, datetime(2026, 1, 1, 15, 0, tzinfo=UTC)
         )
     )
-    assert _text(screen, "firstSetupCoinsMessage") == blocked.format("00:20")
+    assert _text(screen, "setupCoinsMessage") == blocked.format("00:20")

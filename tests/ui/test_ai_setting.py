@@ -4,7 +4,6 @@
 """
 
 import pytest
-from acceptance.m3_support import fill_trade_fields
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -15,8 +14,6 @@ from PySide6.QtWidgets import (
 )
 
 from coin_report_trader.core import (
-    AI_SLOT_TITLES,
-    CLAUDE_MODELS,
     AiChoice,
     AiSlot,
     CandleUnit,
@@ -24,7 +21,6 @@ from coin_report_trader.core import (
     LoadState,
     Market,
     MarketsView,
-    SaveResult,
     ScreenId,
     SettingsView,
     UiContext,
@@ -43,6 +39,9 @@ class Actions:
     def __init__(self) -> None:
         self.saves: list[tuple[tuple, dict]] = []
         self.calls: list[str] = []
+
+    def refresh_coin_quotes(self) -> None:
+        pass
 
     def refresh_markets(self) -> None:
         self.calls.append("refresh_markets")
@@ -150,187 +149,10 @@ def _ready_start(screen: QWidget) -> None:
 # --- 칸 ---
 
 
-@pytest.mark.parametrize("prefix", ["firstSetup", "settings"])
-def test_eight_drop_downs_with_a_blank_first_item_then_the_models_and_efforts(window, prefix):
-    screen = _first(window) if prefix == "firstSetup" else _settings(window, ai_choices=())
-    for slot in AiSlot:
-        model = _combo(screen, prefix, "Model", slot)
-        effort = _combo(screen, prefix, "Effort", slot)
-        assert [model.itemText(i) for i in range(model.count())] == ["", *CLAUDE_MODELS]
-        assert [effort.itemText(i) for i in range(effort.count())] == [
-            "",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max",
-        ]
-        assert model.currentIndex() == 0  # 처음에는 빈 항목이다
-        assert effort.currentIndex() == 0
-
-
-def test_captions_are_the_slot_names_with_a_star_only_in_the_first_setup(window):
-    first = _first(window)
-    texts = {label.text() for label in first.findChildren(QLabel)}
-    for slot in AiSlot:
-        assert f"{AI_SLOT_TITLES[slot]} 모델*" in texts
-        assert f"{AI_SLOT_TITLES[slot]} 노력 값*" in texts
-    settings = _settings(window, ai_choices=())
-    texts = {label.text() for label in settings.findChildren(QLabel)}
-    for slot in AiSlot:
-        assert f"{AI_SLOT_TITLES[slot]} 모델" in texts
-        assert f"{AI_SLOT_TITLES[slot]} 노력 값" in texts
-        assert f"{AI_SLOT_TITLES[slot]} 모델*" not in texts
-    assert _label(first, "firstSetupAiTitle").text() == "Claude 모델*"
-    assert _label(settings, "settingsAiTitle").text() == "Claude 모델"
-
-
-@pytest.mark.parametrize("prefix", ["firstSetup", "settings"])
-def test_the_usage_note_is_an_icon_next_to_the_card_title(window, prefix):
-    screen = _first(window) if prefix == "firstSetup" else _settings(window)
-    info = screen.findChild(InfoIcon, f"{prefix}AiInfo")
-    assert info is not None
-    assert info.toolTip() == info.accessibleDescription() == USAGE
-    title = "Claude 모델*" if prefix == "firstSetup" else "Claude 모델"
-    assert info.accessibleName() == f"{title} 설명"
-    assert not any(label.text() == USAGE for label in screen.findChildren(QLabel))
-
-
 # --- 처음 설정 ---
 
 
-def test_the_intro_icon_next_to_the_title_hides_after_the_first_setup_is_done(window):
-    first = _first(window)
-    info = first.findChild(InfoIcon, "firstSetupIntroInfo")
-    assert info is not None
-    assert info.toolTip() == INTRO
-    assert info.accessibleName() == "처음 설정 설명"
-    assert not info.isHidden()
-    window.apply(SettingsView(("KRW-C1",), 30, True, candle_unit=CandleUnit.DAY, candle_count=200))
-    assert info.isHidden()
-
-
-def test_start_needs_all_eight_values_and_the_reason_is_shown_until_then(window, actions):
-    first = _first(window)
-    start = _button(first, "firstSetupStart")
-    reason = _label(first, "firstSetupStartReason")
-    _ready_start(first)
-    assert not start.isEnabled()
-    assert not reason.isHidden()
-    assert reason.text() == REASON
-    start.click()
-    assert actions.saves == []
-    for index, slot in enumerate(AiSlot):
-        _combo(first, "firstSetup", "Model", slot).setCurrentIndex(index + 1)
-        assert not start.isEnabled(), "일곱 칸이 골라진 채로는 누를 수 없다"
-        if index < len(AiSlot) - 1:
-            _combo(first, "firstSetup", "Effort", slot).setCurrentIndex(1)
-    _combo(first, "firstSetup", "Effort", AiSlot.SESSION).setCurrentIndex(2)
-    assert not start.isEnabled()  # 여덟 칸만으로는 안 된다: 3단계 칸과 확인란이 남았다
-    assert not reason.isHidden()
-    fill_trade_fields(first)
-    assert start.isEnabled()
-    assert reason.isHidden()  # 누를 수 있으면 보이지 않는다
-    # 하나를 다시 비우면 다시 눌리지 않고 까닭이 돌아온다.
-    _combo(first, "firstSetup", "Effort", AiSlot.SEARCH).setCurrentIndex(0)
-    assert not start.isEnabled()
-    assert not reason.isHidden()
-
-
-def test_start_passes_the_four_choices_in_the_slot_order(window, actions):
-    first = _first(window)
-    _ready_start(first)
-    models = {AiSlot.SEARCH: 1, AiSlot.CANDLE: 2, AiSlot.FINAL: 3, AiSlot.SESSION: 4}
-    efforts = {AiSlot.SEARCH: 5, AiSlot.CANDLE: 4, AiSlot.FINAL: 3, AiSlot.SESSION: 1}
-    for slot in AiSlot:
-        _combo(first, "firstSetup", "Model", slot).setCurrentIndex(models[slot])
-        _combo(first, "firstSetup", "Effort", slot).setCurrentIndex(efforts[slot])
-    fill_trade_fields(first)
-    _button(first, "firstSetupStart").click()
-    ((_args, kwargs),) = actions.saves
-    assert kwargs["ai_choices"] == (
-        AiChoice(AiSlot.SEARCH, "fable", Effort.MAX),
-        AiChoice(AiSlot.CANDLE, "opus", Effort.XHIGH),
-        AiChoice(AiSlot.FINAL, "sonnet", Effort.HIGH),
-        AiChoice(AiSlot.SESSION, "haiku", Effort.LOW),
-    )
-    assert kwargs["first_setup"] is True
-
-
-def test_a_legacy_record_does_not_lock_the_eight_values(window, actions):
-    window.apply(SettingsView(("KRW-C1",), 30, False))
-    window.apply(MarketsView(LoadState.READY, MARKETS))
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
-    for slot in AiSlot:
-        assert _combo(first, "firstSetup", "Model", slot).isEnabled()
-        assert _combo(first, "firstSetup", "Effort", slot).isEnabled()
-        assert _combo(first, "firstSetup", "Model", slot).currentIndex() == 0
-    start = _button(first, "firstSetupStart")
-    first.findChild(QRadioButton, "firstSetupUnit_minute60").click()
-    assert not start.isEnabled()  # 봉 단위만으로는 안 된다
-    _choose_all(first, "firstSetup")
-    assert not start.isEnabled()  # 3단계 칸과 확인란이 남았다
-    fill_trade_fields(first)
-    assert start.isEnabled()
-
-
-def test_the_eight_values_are_dim_while_the_settings_cannot_be_read(window):
-    window.apply(SettingsView(state=LoadState.FAILED))
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
-    for slot in AiSlot:
-        assert not _combo(first, "firstSetup", "Model", slot).isEnabled()
-        assert not _combo(first, "firstSetup", "Effort", slot).isEnabled()
-    assert first.findChild(InfoIcon, "firstSetupAiInfo").isEnabled()
-
-
 # --- 설정 ---
-
-
-def test_settings_shows_the_saved_choices_and_an_older_record_shows_blanks(window):
-    settings = _settings(window)
-    for slot in AiSlot:
-        assert _combo(settings, "settings", "Model", slot).currentText() == "sonnet"
-        assert _combo(settings, "settings", "Effort", slot).currentText() == "high"
-    window.apply(SettingsView(("KRW-C1",), 30, True, candle_unit=CandleUnit.DAY, ai_choices=()))
-    for slot in AiSlot:
-        assert _combo(settings, "settings", "Model", slot).currentIndex() == 0
-        assert _combo(settings, "settings", "Effort", slot).currentIndex() == 0
-    assert _label(settings, "settingsAiWarning").isHidden()  # 모두 비었으면 경고가 없다
-
-
-def test_settings_save_passes_the_eight_values_only_when_all_are_chosen(window, actions):
-    settings = _settings(window)
-    _combo(settings, "settings", "Effort", AiSlot.FINAL).setCurrentIndex(5)  # max
-    _button(settings, "settingsSave").click()
-    ((_args, kwargs),) = actions.saves
-    assert kwargs["ai_choices"][2] == AiChoice(AiSlot.FINAL, "sonnet", Effort.MAX)
-    assert len(kwargs["ai_choices"]) == 4
-
-
-def test_a_partial_choice_shows_the_warning_and_saves_the_rest_without_ai_choices(window, actions):
-    settings = _settings(window)
-    warning = _label(settings, "settingsAiWarning")
-    assert warning.isHidden()
-    _combo(settings, "settings", "Model", AiSlot.CANDLE).setCurrentIndex(0)
-    assert not warning.isHidden()
-    assert warning.text() == "네 칸의 모델과 노력 값을 모두 골라야 저장됩니다."
-    assert warning.property("tone") == "warning"
-    save = _button(settings, "settingsSave")
-    assert save.isEnabled()  # 나머지 값은 저장된다
-    save.click()
-    ((_args, kwargs),) = actions.saves
-    assert "ai_choices" not in kwargs
-    # 다시 모두 고르면 경고가 사라진다.
-    _combo(settings, "settings", "Model", AiSlot.CANDLE).setCurrentIndex(2)
-    assert warning.isHidden()
-
-
-def test_all_blank_saves_without_ai_choices_and_without_a_warning(window, actions):
-    settings = _settings(window, ai_choices=())
-    assert _label(settings, "settingsAiWarning").isHidden()
-    _button(settings, "settingsSave").click()
-    ((_args, kwargs),) = actions.saves
-    assert "ai_choices" not in kwargs
 
 
 def test_the_intro_icon_is_next_to_the_settings_title(window):
@@ -339,38 +161,6 @@ def test_the_intro_icon_is_next_to_the_settings_title(window):
     assert info is not None
     assert info.toolTip() == "값을 고친 뒤 저장을 누르면 적용됩니다."
     assert info.accessibleName() == "설정 설명"
-
-
-def test_revert_puts_back_every_field_and_calls_nothing(window, actions):
-    settings = _settings(window)
-    calls_before = list(actions.calls)
-    _combo(settings, "settings", "Model", AiSlot.SEARCH).setCurrentIndex(4)
-    _combo(settings, "settings", "Effort", AiSlot.SESSION).setCurrentIndex(0)
-    settings.findChild(QRadioButton, "settingsRetention90").click()
-    settings.findChild(QRadioButton, "settingsUnit_day").click()
-    assert not _label(settings, "settingsAiWarning").isHidden()
-    revert = _button(settings, "settingsRevert")
-    assert revert.text() == "되돌리기"
-    assert revert.isEnabled()
-    revert.click()
-    assert _combo(settings, "settings", "Model", AiSlot.SEARCH).currentText() == "sonnet"
-    assert _combo(settings, "settings", "Effort", AiSlot.SESSION).currentText() == "high"
-    assert settings.findChild(QRadioButton, "settingsRetention30").isChecked()
-    assert settings.findChild(QRadioButton, "settingsUnit_minute60").isChecked()
-    assert _label(settings, "settingsAiWarning").isHidden()
-    assert actions.saves == []
-    assert actions.calls == calls_before  # `UiActions`를 부르지 않는다
-
-
-def test_revert_is_dim_before_the_first_setup_and_while_unreadable(window):
-    window.apply(SettingsView())
-    settings = screen_widget(window, ScreenId.SETTINGS)
-    assert not _button(settings, "settingsRevert").isEnabled()
-    assert not _button(settings, "settingsSave").isEnabled()
-    window.apply(SaveResult("settings", ok=True))
-    for slot in AiSlot:
-        assert not _combo(settings, "settings", "Model", slot).isEnabled()
-    assert settings.findChild(InfoIcon, "settingsAiInfo").isEnabled()
 
 
 def test_revert_goes_back_to_the_latest_view_not_the_first_one(window):

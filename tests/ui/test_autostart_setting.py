@@ -41,6 +41,9 @@ class Actions:
     def __init__(self) -> None:
         self.saves: list[tuple[tuple, dict]] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None:
         pass
 
@@ -139,23 +142,15 @@ def test_the_field_sits_in_the_other_values_card_under_the_retention_choice(wind
     screen = _open(window, _view(autostart_supported=True))
     retention = screen.findChild(QWidget, "settingsRetention")
     assert retention is not None
+    # 그 밖의 값 단계(S7)의 알림 보관 기간 카드 안, 알림 보관 기간 바로 아래다.
     card = retention.parentWidget()
     assert isinstance(card, Card)
-    names = []
-    layout = card.layout()
-    for index in range(layout.count()):
-        widget = layout.itemAt(index).widget()
-        if widget is not None:
-            names.append(widget.objectName())
-    assert names[-2] == "settingsRetention"  # 그 밖의 값 카드의 끝: 알림 보관 기간, 자동 시작
+    assert card.objectName() == "settingsCardRetention"
     box = _box(screen)
     assert card.isAncestorOf(box)
     assert box.mapTo(card, box.rect().topLeft()).y() > retention.mapTo(
         card, retention.rect().bottomLeft()
     ).y() - 1
-    # 카드는 코인, 예산과 투자 비율, 매수 비율, 손절과 한도, 봉 단위·봉 개수, Claude 모델, 그 밖의
-    # 값(M3 명세 3.17.5)에 업비트 키, 실거래 설정, 모드(M5 명세 3.11)가 더해져 열이다.
-    assert len(screen.findChildren(Card)) == 10
     # 'ⓘ'는 확인란 바로 오른쪽이다.
     row = box.parentWidget().layout().itemAt(0).layout()
     assert [row.itemAt(i).widget().objectName() for i in range(2)] == [
@@ -258,7 +253,7 @@ def test_saving_does_not_pass_autostart_when_it_is_not_supported(window, actions
     (_args, kwargs) = actions.saves[0]
     assert "autostart" not in kwargs  # 저장된 값을 그대로 둔다
     assert kwargs["candle_unit"] is CandleUnit.MINUTE_60
-    assert kwargs["candle_count"] == 200
+    assert kwargs.get("candle_count") is None  # 봉 개수는 코인마다 값으로 간다
 
 
 def test_a_changed_box_alone_keeps_the_save_button_enabled_as_before(window):

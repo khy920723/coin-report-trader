@@ -60,7 +60,9 @@ def test_six_screens_in_order_with_object_names(window):
 def test_each_screen_shows_its_title(window):
     for screen_id in ScreenId:
         widget = screen_widget(window, screen_id)
-        assert _text(widget, "screenTitle") == SCREEN_TITLES[screen_id]
+        # 처음 설정은 단계 화면의 제목 `setupTitle`이다(처음 설정 명세 3.2.1).
+        name = "setupTitle" if screen_id is ScreenId.FIRST_SETUP else "screenTitle"
+        assert _text(widget, name) == SCREEN_TITLES[screen_id]
 
 
 def test_no_screen_keeps_the_empty_body_any_more(window):

@@ -31,13 +31,13 @@ from coin_report_trader.core import (
     WINDOW_TITLE,
     AccountState,
     AccountView,
-    AiChoice,
     AiStatusView,
     AlertCategory,
     AlertsView,
     AlertView,
     BelowStopView,
     CandleUnit,
+    CoinQuoteListView,
     CoinTradeView,
     CoinView,
     HistoryTab,
@@ -80,7 +80,6 @@ from coin_report_trader.core.texts import (
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.account_screen import AccountScreen
 from coin_report_trader.ui.dialogs import ask_confirm, ask_live_confirm
-from coin_report_trader.ui.first_setup import FirstSetupScreen
 from coin_report_trader.ui.help import HelpWindow, guide_path
 from coin_report_trader.ui.history_screen import HistoryScreen, history_day_of
 from coin_report_trader.ui.icons import screen_icon
@@ -88,6 +87,8 @@ from coin_report_trader.ui.live_cards import UpbitKeyDialog
 from coin_report_trader.ui.report_screen import ReportScreen
 from coin_report_trader.ui.screens import build_screen, screen_object_name
 from coin_report_trader.ui.settings_screen import SettingsScreen
+from coin_report_trader.ui.setup_screen import SetupScreen
+from coin_report_trader.ui.setup_values import SetupResult
 from coin_report_trader.ui.state import Message, Phase, PickerKind, PickerMode, Tone
 from coin_report_trader.ui.status_screen import StatusScreen
 from coin_report_trader.ui.texts import (
@@ -280,8 +281,8 @@ class MainWindow(QMainWindow):
         nav.setObjectName(NAV_NAME)
         stack = QStackedWidget()
         stack.setObjectName(STACK_NAME)
-        self._first_setup = FirstSetupScreen()
-        self._settings = SettingsScreen()
+        self._first_setup = SetupScreen(self._actions)
+        self._settings = SettingsScreen(self._actions)
         self._status = StatusScreen()
         self._reports = ReportScreen()
         self._history = HistoryScreen()
@@ -351,6 +352,7 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(status, 1)
         self._status_label = status
 
+        self.setMinimumSize(*theme.MIN_WINDOW)  # 3.9: 1024 × 720보다 작게 줄지 않는다
         self._auto_size = QSize()
         self._fit_to_screen()
         self._frame_fitted = False
@@ -360,6 +362,7 @@ class MainWindow(QMainWindow):
         self._saved_timer.timeout.connect(self._clear_saved_message)
 
         self._first_setup.start_requested.connect(self._on_start)
+        self._first_setup.key_submitted.connect(self._on_setup_key)
         self._first_setup.retry_requested.connect(self._retry_markets)
         self._first_setup.open_settings_requested.connect(
             lambda: select_screen(self, ScreenId.SETTINGS)
@@ -512,6 +515,11 @@ class MainWindow(QMainWindow):
             self._update()
         elif isinstance(update, LiveConfirmView):
             self._on_live_confirm(update)
+        elif isinstance(update, CoinQuoteListView):
+            self._first_setup.set_quotes(
+                update
+            )  # 코인 표의 시세(처음 설정 명세 3.3). 저장하지 않는다
+            self._settings.set_quotes(update)
         elif isinstance(update, UpbitKeyView):
             self._key_view = update
             self._key_message = Message(update.message, Tone.WARNING) if update.message else None
@@ -570,24 +578,8 @@ class MainWindow(QMainWindow):
             )
         )
         if key != old_key:
-            self._first_setup.load_saved(
-                view.coins,
-                view.retention_days,
-                view.candle_unit,
-                view.candle_count,
-                view.ai_choices,
-                view.trade,
-            )
-            self._settings.load_saved(
-                view.coins,
-                view.retention_days,
-                view.candle_unit,
-                view.candle_count,
-                view.autostart,
-                view.ai_choices,
-                view.trade,
-                view.live,
-            )
+            self._first_setup.load_saved(view)
+            self._settings.load_saved(view)
         self._settings.set_autostart_state(view.autostart_supported, view.autostart_error)
         # 고른 코인에 없는 코인의 마지막 `CoinView`는 버린다(다시 고르면 새 값이 올 때까지
         # "불러오는 중").
@@ -665,6 +657,8 @@ class MainWindow(QMainWindow):
         # 받지 않는 값의 글은 걸린 칸 아래에 보인다(비어 있으면 이전 글을 걷는다. 3.11.2).
         screen = self._first_setup if origin is ScreenId.FIRST_SETUP else self._settings
         screen.show_errors(result.field_errors)
+        if origin is ScreenId.FIRST_SETUP:
+            self._first_setup.finish_start()  # 결과가 왔으니 오류면 다시 누를 수 있다
         if result.ok:
             if origin is ScreenId.FIRST_SETUP:
                 select_screen(self, ScreenId.STATUS)
@@ -686,27 +680,28 @@ class MainWindow(QMainWindow):
 
     # --- 사용자의 동작 ---
 
-    def _on_start(
-        self,
-        coins: tuple[str, ...],
-        days: int,
-        unit: CandleUnit | None,
-        count: int | None,
-        ai_choices: tuple[AiChoice, ...] | None = None,
-        trade: TradeSettings | None = None,
-    ) -> None:
-        self._submit(
-            ScreenId.FIRST_SETUP, coins, days, unit, count, ai_choices=ai_choices, trade=trade
+    def _on_start(self, result: SetupResult) -> None:
+        """S9의 "모의매매 시작": 모든 단계의 값을 코인마다 값으로 한 번 저장한다(3.8)."""
+        sent = self._submit(
+            ScreenId.FIRST_SETUP,
+            result.coins,
+            result.retention_days,
+            result.candle_unit,
+            trade=result.trade,
         )
+        if not sent:
+            self._first_setup.finish_start()  # 보내지 못했으면 단추를 다시 연다
+
+    def _on_setup_key(self, access: str, secret: str, created: date) -> None:
+        """S8의 "키 넣기": 키 받기로만 넘긴다(3.7. 화면에 남기지 않는다)."""
+        self._on_key_chosen(access, secret, created)
 
     def _on_save(
         self,
         coins: tuple[str, ...],
         days: int,
         unit: CandleUnit | None,
-        count: int | None,
         autostart: bool | None = None,
-        ai_choices: tuple[AiChoice, ...] | None = None,
         trade: TradeSettings | None = None,
         live: LiveSettings | None = None,
     ) -> None:
@@ -721,9 +716,7 @@ class MainWindow(QMainWindow):
         for market in self._removed_held_coins(coins):
             if not self._ask_confirm(HOLDING_REMOVE_TITLE, holding_remove_body(coin_label(market))):
                 return
-        self._submit(
-            ScreenId.SETTINGS, coins, days, unit, count, autostart, ai_choices, trade, live
-        )
+        self._submit(ScreenId.SETTINGS, coins, days, unit, autostart, trade, live)
 
     def _removed_held_coins(self, coins: tuple[str, ...]) -> list[str]:
         if self._saved is None:
@@ -742,19 +735,19 @@ class MainWindow(QMainWindow):
         coins: tuple[str, ...],
         days: int,
         unit: CandleUnit | None,
-        count: int | None,
         autostart: bool | None = None,
-        ai_choices: tuple[AiChoice, ...] | None = None,
         trade: TradeSettings | None = None,
         live: LiveSettings | None = None,
-    ) -> None:
+    ) -> bool:
+        """저장을 부른다. 코인마다 값은 `trade.coin_settings`로만 넘긴다(전체 하나의 봉 개수와
+        모델·노력의 인자는 쓰지 않는다. 처음 설정 명세 3.4, 3.11). 보냈으면 `True`."""
         first_setup = origin is ScreenId.FIRST_SETUP
         if (
             self._actions is None
             or self._phase is not Phase.READY
             or first_setup is self._first_setup_done()
         ):
-            return
+            return False
         self._messages.pop(origin, None)
         if origin is ScreenId.SETTINGS:
             self._saved_timer.stop()
@@ -763,9 +756,7 @@ class MainWindow(QMainWindow):
         extra: dict[str, object] = {}
         if autostart is not None:  # 쓸 수 없으면 넘기지 않는다(M1 명세 3.16.1)
             extra["autostart"] = autostart
-        if ai_choices is not None:  # 여덟 칸이 다 골라져 있을 때만 넘긴다(M2 명세 3.12.2)
-            extra["ai_choices"] = ai_choices
-        if trade is not None:  # 3단계 칸이 있을 때만 넘긴다(M3 명세 3.11.2)
+        if trade is not None:  # 매매 칸이 있을 때만 넘긴다(M3 명세 3.11.2)
             extra["trade"] = trade
         if live is not None:  # 실거래 설정 칸을 채웠을 때만 넘긴다(M5 명세 3.7.5)
             extra["live"] = live
@@ -774,14 +765,18 @@ class MainWindow(QMainWindow):
             "retention_days": days,
             "first_setup": first_setup,
             "candle_unit": unit,
-            "candle_count": count,
             **extra,
         }
         self._accepted_below_stop = ()
         self._actions.save_settings(
-            coins, days, first_setup=first_setup, candle_unit=unit, candle_count=count, **extra
+            coins,
+            days,
+            first_setup=first_setup,
+            candle_unit=unit,
+            **extra,  # type: ignore[arg-type]
         )
         self._update()
+        return True
 
     def _on_below_stop(self, view: BelowStopView) -> None:
         """손절선 아래인 보유(3.11.4): 저장하지 않고 SCR-06-5를 띄운다. "확인"이면 그 코인을
@@ -853,7 +848,7 @@ class MainWindow(QMainWindow):
         return self._mode()
 
     def _on_key_set(self) -> None:
-        """"키 넣기": 키 넣기 창을 연다(모달). 저장하면 `save_upbit_key`를 부른다."""
+        """ "키 넣기": 키 넣기 창을 연다(모달). 저장하면 `save_upbit_key`를 부른다."""
         if self._actions is None or self._phase is not Phase.READY:
             return
         dialog = UpbitKeyDialog(self, self._today_kst())
@@ -875,7 +870,7 @@ class MainWindow(QMainWindow):
         self._update()
 
     def _on_key_delete(self) -> None:
-        """"키 지우기": SCR-06-11 뒤에 지운다."""
+        """ "키 지우기": SCR-06-11 뒤에 지운다."""
         if self._actions is None or self._phase is not Phase.READY:
             return
         if not self._ask_confirm(
@@ -887,7 +882,7 @@ class MainWindow(QMainWindow):
         self._update()
 
     def _on_live_on(self) -> None:
-        """"실거래 켜기": `prepare_live_on`을 부른다. 통과하면 `LiveConfirmView`가 와서 SCR-06-9가
+        """ "실거래 켜기": `prepare_live_on`을 부른다. 통과하면 `LiveConfirmView`가 와서 SCR-06-9가
         뜬다."""
         if self._actions is None or self._phase is not Phase.READY:
             return
@@ -912,7 +907,7 @@ class MainWindow(QMainWindow):
         self._actions.turn_live_on()
 
     def _on_live_off(self) -> None:
-        """"모의매매로 바꾸기": SCR-06-10 뒤에 `turn_live_off`를 부른다."""
+        """ "모의매매로 바꾸기": SCR-06-10 뒤에 `turn_live_off`를 부른다."""
         if self._actions is None or self._phase is not Phase.READY:
             return
         if not self._ask_confirm(
@@ -924,12 +919,12 @@ class MainWindow(QMainWindow):
         self._update()
 
     def _on_pause(self) -> None:
-        """"멈춤": 확인 창 없이 바로 멈춘다(M3 명세 3.10.1)."""
+        """ "멈춤": 확인 창 없이 바로 멈춘다(M3 명세 3.10.1)."""
         if self._actions is not None:
             self._actions.pause()
 
     def _on_sell_all(self) -> None:
-        """"멈추고 전량 매도": SCR-06-7 뒤에 `pause_and_sell_all()`(M3 명세 3.10.3)."""
+        """ "멈추고 전량 매도": SCR-06-7 뒤에 `pause_and_sell_all()`(M3 명세 3.10.3)."""
         if self._actions is None:
             return
         if self._ask_confirm(SELL_ALL_TITLE, SELL_ALL_BODY):
@@ -1034,20 +1029,25 @@ class MainWindow(QMainWindow):
 
     def _render_account(self) -> None:
         state = self._account_state()
-        view = self._account_view if state not in (
-            AccountState.BEFORE_SETUP,
-            AccountState.NO_KEY,
-            AccountState.LOADING,
-        ) else None
+        view = (
+            self._account_view
+            if state
+            not in (
+                AccountState.BEFORE_SETUP,
+                AccountState.NO_KEY,
+                AccountState.LOADING,
+            )
+            else None
+        )
         self._account_screen.render(state=state, view=view)
 
     def _on_account_refresh(self) -> None:
-        """"새로 고침": 읽는 중이면 단추가 흐려 눌리지 않는다."""
+        """ "새로 고침": 읽는 중이면 단추가 흐려 눌리지 않는다."""
         if self._actions is not None and self._phase is Phase.READY:
             self._actions.refresh_account()
 
     def _go_account_key(self) -> None:
-        """"업비트 키 넣으러 가기": 설정 화면의 '업비트 키' 묶음으로 간다."""
+        """ "업비트 키 넣으러 가기": 설정 화면의 '업비트 키' 묶음으로 간다."""
         select_screen(self, ScreenId.SETTINGS)
         self._scroll_page_to(self._settings, self._settings.key_widget())
 
@@ -1089,7 +1089,7 @@ class MainWindow(QMainWindow):
         self._update()
 
     def _on_report_mode(self, _mode: object) -> None:
-        """"모의매매 기록" / "실거래 기록"을 골랐다: 받아 둔 목록과 보고서를 버리고 다시 부른다."""
+        """ "모의매매 기록" / "실거래 기록"을 골랐다: 받아 둔 목록과 보고서를 버리고 다시 부른다."""
         self._clear_report_cache()
         self._request_reports()
         self._update()
@@ -1160,9 +1160,7 @@ class MainWindow(QMainWindow):
     # --- 기록 화면(M3 명세 3.15, 3.17.4) ---
 
     def _history_ready(self) -> bool:
-        return (
-            self._actions is not None and self._phase is Phase.READY and self._first_setup_done()
-        )
+        return self._actions is not None and self._phase is Phase.READY and self._first_setup_done()
 
     def _request_history(self) -> None:
         """지금 고른 탭, 코인, 날짜로 `load_history`를 부른다. 아직 부를 수 없으면 벼른다."""
@@ -1184,7 +1182,7 @@ class MainWindow(QMainWindow):
         self._update()
 
     def _on_history_export(self, tab: str, market: object, default_name: str) -> None:
-        """"CSV로 내보내기": 파일 저장 창에서 경로를 고르면 `export_history`를 부른다."""
+        """ "CSV로 내보내기": 파일 저장 창에서 경로를 고르면 `export_history`를 부른다."""
         if self._actions is None or self._phase is not Phase.READY:
             return
         if self._save_dialog is not None:
@@ -1364,16 +1362,6 @@ class MainWindow(QMainWindow):
     def _first_setup_done(self) -> bool:
         return self._saved is not None and self._saved.first_setup_done
 
-    def _legacy_record(self) -> bool:
-        """예전 기록: 첫 `SettingsView`가 `READY`이고 처음 설정을 마치지 않았는데 코인이 있다
-        (M1 명세 3.14.4)."""
-        return (
-            self._phase is Phase.READY
-            and self._saved is not None
-            and not self._saved.first_setup_done
-            and bool(self._saved.coins)
-        )
-
     def _showing_picker(self) -> ScreenId | None:
         """코인 고르기가 지금 보이는 화면. 없으면 `None`."""
         if self._phase is not Phase.READY:
@@ -1447,8 +1435,11 @@ class MainWindow(QMainWindow):
             done=done,
             picker=mode,
             message=self._first_setup_message(),
-            legacy=self._legacy_record(),
         )
+        key = self._key_view
+        if key is not None:
+            created = key.created.isoformat() if key.created is not None else None
+            self._first_setup.set_key_state(key.present, created)
         self._sync_record_modes()
         self._render_account()
         self._render_reports()
@@ -1531,65 +1522,42 @@ def create_main_window(context: UiContext) -> MainWindow:
       `coin_report_trader.ui.dialogs.build_confirm_box`가 띄우지 않고 만들어 주며, 버튼은
       `confirmOk`("확인"), `confirmCancel`("취소", 기본 버튼)이다.
 
-    처음 설정 자리(`screen_first_setup`)의 `objectName`:
+    처음 설정 자리(`screen_first_setup`. `ui/setup_screen.py`의 `SetupScreen`)의 `objectName`:
 
-    - 글 라벨: `firstSetupMessage`(2 자리. 불러오는 중, 설정을 읽지 못함, 저장 거절·실패),
-      `firstSetupLegacyNotice`(예전 기록일 때만 보임. 그 아래 2 자리),
-      `firstSetupNoticesTitle`('꼭 읽을 글' 카드의 제목),
-      `firstSetupDone`(처음 설정을 마친 뒤의 글).
-    - 'ⓘ'(`InfoIcon`. 툴팁과 읽는 설명이 같고 읽는 이름은 "{제목} 설명"): `firstSetupNoticesInfo`
-      (제목 옆. 툴팁이 10의 가, 마, 바 세 글을 "• "로 시작하는 줄로 잇는다), `firstSetupCandleNote`,
-      `firstSetupRetentionInfo`. 설정 자리에는 `settingsCandleNote`, `settingsRetentionInfo`가 있다.
-    - 묶음: `firstSetupForm`(칸 전체), `firstSetupNotices`, `firstSetupDonePanel`.
-    - 단추: `firstSetupStart`("저장하고 시작"), `firstSetupToSettings`("설정 화면으로").
-    - 코인 고르기(`firstSetupCoins`, 찾기 칸 `firstSetupCoinSearch`), 봉 단위와 봉 개수(라디오
-      버튼 `firstSetupUnit_<봉 단위 값>`, `firstSetupCount_<수>`),
-      보관 기간(`firstSetupRetention`)의 안쪽 이름은 `coin_picker.py`, `candle_choice.py`,
-      `retention.py`의 문서 문자열에 있다. 앞이 `firstSetup`이다.
-    - 2단계(M2 명세 3.12.2~3.12.3): 모델과 노력 값 드롭다운 `firstSetupAiModel_<칸>`,
-      `firstSetupAiEffort_<칸>`(`<칸>`은 `AiSlot` 값. 라벨 뒤 '*'), 칸 이름 옆 'ⓘ'
-      `firstSetupAiInfo`, 제목 옆 'ⓘ' `firstSetupIntroInfo`(2 자리의 글. 처음 설정을 마친 뒤에는
-      숨김), 시작할 수 없는 까닭 `firstSetupStartReason`(단추가 눌리지 않을 때만 보임).
-      "꼭 읽을 글" 'ⓘ'는 다섯 글(가, 마, 바, 사, 아)을 "• "로 잇는다.
+    - 처음 설정을 마치기 전에는 단계 화면 `setupFlow`(제목 `setupTitle`, 단계 표시 `setupProgress`,
+      'ⓘ' `setupInfo`, 단추 `setupBack`·`setupNext`·`setupSkip`, 단계 `setupStep<1~9>`)가 보인다.
+      칸의 이름 앞머리는 `firstSetup`이다(`ui/setup_steps.py`, `ui/setup_rest_steps.py`,
+      `ui/setup_coin_step.py`의 문서 문자열). 코인은 표 `setupCoinTable`에서 고른다.
+    - 글 라벨: `firstSetupMessage`(불러오는 중, 설정을 읽지 못함, 저장 거절·실패),
+      `firstSetupSaveErrors`(저장 뒤 검사에 걸린 글 `SaveResult.field_errors`).
+    - S9의 "모의매매 시작"은 `setupNext`다. 누르면 `save_settings(..., first_setup=True)`를 한 번
+      부르고, 저장 결과가 올 때까지 흐리며, 오류면 다시 눌린다. 봉 개수와 모델·노력은
+      `trade.coin_settings`로 보내고 `candle_count`와 `ai_choices`는 `None`이다. 업비트 키(S8)는
+      `save_upbit_key`로만 가고 화면에 남기지 않는다.
+    - 처음 설정을 마친 뒤에는 단계 화면이 숨고 `firstSetupDonePanel`이 보인다:
+      `firstSetupDone`(마친 뒤의 글), `firstSetupNotices`('꼭 읽을 글' 카드. 제목
+      `firstSetupNoticesTitle`, 'ⓘ' `firstSetupNoticesInfo`), 단추 `firstSetupToSettings`
+      ("설정 화면으로").
+    - 보유가 있는 코인을 빼고 설정의 "저장"을 누르면 SCR-06-6을 띄우고
+      (`CoinTradeView.holding.qty > 0`), `BelowStopView`가 오면 SCR-06-5를 띄운다. "확인"이면 그
+      코인을 `accept_below_stop`에 넣어 다시 저장하고, "취소"면 아무것도 저장하지 않는다.
 
-    - 3단계(M3 명세 3.17.5. 이름은 `trade_fields.py`의 문서 문자열에 모두 있다. 앞은
-      `firstSetup`이나 `settings`): 예산 `<앞>Budget`, 투자 비율 `<앞>CoinRatio_<마켓 코드>`,
-      "코인 예산 {금액}원"
-      `<앞>CoinBudget_<마켓 코드>`, "합계 {합}%" `<앞>CoinRatioSum`(받지 않는 합의 글
-      `<앞>CoinRatioSumError`), `<앞>FirstRatio`, `<앞>MrFirstRatio`, `<앞>AddRatio`,
-      `<앞>Tolerance`, 코인마다의 "첫 매수 금액 …" `<앞>CoinBuy_<마켓 코드>`, `<앞>StopRatio`,
-      `<앞>DailyLoss`, `<앞>OrderInterval`, 둥근 단추 `<앞>Method_<값>`, `<앞>PauseStop_<값>`,
-      `<앞>MrSell_yes`·`<앞>MrSell_no`, `<앞>MrLoss`, `<앞>PaperFunds`, `<앞>BackupDays`, 칸 아래 글
-      `<칸 객체 이름>Error`, 'ⓘ' `<앞>BudgetInfo`, `<앞>RatioInfo`, `firstSetupLimitsInfo`
-      (설정에는 없다), 유의·주의 코인을 고르면 `<앞>CautionNote`.
-    - 처음 설정의 확인란 `firstSetupRead`("꼭 읽을 글을 읽었습니다". '꼭 읽을 글'의 제목과 'ⓘ' 바로
-      아래)와 단추 `firstSetupStart`("모의매매 시작"). 꼭 넣는 칸이 모두 차고 확인란을 골랐을 때만
-      눌리고, 아니면 곁에 `firstSetupStartReason`이 보인다. `firstSetupNoticesInfo`의 툴팁은
-      일곱 글(가, 나, 라, 마, 바, 사, 아)이다. 누르면 칸의 꼴을 보고, 걸리면 그 칸 아래에 글이
-      보이고 `save_settings`를 부르지 않는다. 걸리지 않으면 `trade=TradeSettings`를 넘긴다.
-      저장 뒤 검사에 걸린 글(`SaveResult.field_errors`)은 걸린 칸 아래에 보인다.
-    - 예전 기록(1·2단계를 마침)은 저장된 값이 있는 칸(코인, 알림 보관 기간, 봉 단위와 봉 개수,
-      모델과 노력 값)이 채워진 채 잠기고, 3단계 칸만 고른다(M3 명세 3.11.3).
-    - 설정의 가상 자금 `settingsPaperFunds`는 늘 흐리다(`set_dim`이 다시 켜지 못한다). 설정의
-      "저장"은 저장된 3단계 값이 있으면 3단계의 꼭 넣는 칸이 모두 차야 눌리고 `trade`를 넘긴다.
-      보유가 있는 코인을 빼고 "저장"을 누르면 SCR-06-6을 띄우고(`CoinTradeView.holding.qty > 0`),
-      `BelowStopView`가 오면 SCR-06-5를 띄운다. "확인"이면 그 코인을 `accept_below_stop`에 넣어
-      다시 저장하고, "취소"면 아무것도 저장하지 않는다.
+    설정 자리(`screen_settings`. `ui/settings_screen.py`)의 `objectName`:
 
-    설정 자리(`screen_settings`)의 `objectName`:
-
-    - 글 라벨: `settingsMessage`(1 자리), 단추: `settingsSave`("저장"), 묶음: `settingsForm`.
-    - 자동 시작(M1 명세 3.16.1. "그 밖의 값" 카드의 알림 보관 기간 아래): 확인란 `settingsAutostart`
+    - 글 라벨: `settingsMessage`(1 자리), `settingsSaveErrors`, 단추: `settingsSave`("저장"),
+      `settingsRevert`("되돌리기". 저장된 값으로 칸을 되돌리고 동작은 부르지 않는다), 묶음
+      `settingsForm`, 제목 옆 'ⓘ' `settingsIntroInfo`.
+    - 처음 설정의 단계와 같은 칸(앞머리가 `settings`): 코인 표 `settingsCoinTable`, 예산
+      `settingsBudget`, 매매 방식 `settingsMethod_<값>`, 봉 단위 `settingsUnit_<값>`, 봉 개수
+      `settingsCount_<수>`, 모델 `settingsAiModel_<칸>`·`settingsAiEffort_<칸>`, 알림 보관 기간
+      `settingsRetention<일>`, 백업 `settingsBackupDays` 등. 코인마다 다른 값은 "코인마다 따로
+      정하기"(`settingsPerCoin<단계>`)로 고른다. 저장은 코인마다 값(`trade.coin_settings`)만 쓴다.
+    - 처음 설정 전, 불러오는 중, 설정을 읽지 못함에서는 칸이 비어 있고 흐리다(6.7).
+    - 자동 시작(M1 명세 3.16.1. 알림 보관 기간 카드의 보관 기간 아래): 확인란 `settingsAutostart`
       ("PC를 켜면 자동으로 시작"), 그 옆 'ⓘ' `settingsAutostartInfo`(툴팁이 글 하나. 이 실행에서
       쓸 수 없으면 둘째 줄이 더해져 두 줄이 "• "로 시작), 결과 글 `settingsAutostartMessage`
       (`SettingsView.autostart_error`가 있을 때만 보이고 `tone`이 "warning"). 쓸 수 없으면
       (`autostart_supported`가 거짓) 확인란은 흐리고 "저장"이 `autostart`를 넘기지 않는다.
-    - 코인 고르기(찾기 칸 `settingsCoinSearch`), 봉 단위(`settingsUnit_<봉 단위 값>`)와 봉 개수
-      (`settingsCount_<수>`), 보관 기간의 안쪽 이름은 앞이 `settings`다.
-    - 2단계: 모델과 노력 값 `settingsAiModel_<칸>`, `settingsAiEffort_<칸>`, 'ⓘ' `settingsAiInfo`,
-      네 칸 중 일부만 골랐을 때의 경고 `settingsAiWarning`, "되돌리기" `settingsRevert`(저장된
-      값으로 칸을 되돌리고 동작은 부르지 않는다), 제목 옆 'ⓘ' `settingsIntroInfo`.
-      "저장"은 여덟 값이 모두 골라졌을 때만 `ai_choices`를 넘긴다.
 
     현황 자리(`screen_status`)의 `objectName`(`<m>`은 마켓 코드, 자세한 것은 `status_screen.py`):
 

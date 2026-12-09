@@ -63,6 +63,8 @@ ROW_HEIGHT: Final = 40
 FIELD_MIN_HEIGHT: Final = 36
 """입력 위젯(칸, 내림 목록, 콤보 상자, 날짜 고르기)의 최소 높이(처음 설정 명세 3.9)."""
 TABLE_ROW_HEIGHT: Final = 44
+MIN_WINDOW: Final = (1024, 720)
+"""창이 줄어들 수 있는 가장 작은 크기(가로, 세로. 처음 설정 명세 3.9)."""
 """코인 표(S1)의 줄 높이. 한글명과 코드명의 두 줄이다(처음 설정 명세 3.9)."""
 TWO_LINE_ROW_HEIGHT: Final = 52
 FIELD_GAP: Final = 12
@@ -148,7 +150,7 @@ QPushButton:focus, QLineEdit:focus, QComboBox:focus, QRadioButton:focus, QCheckB
 QListWidget:focus {{ border: 2px solid {FOCUS}; }}
 QLineEdit, QComboBox {{
     background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {BUTTON_RADIUS}px;
-    min-height: {BUTTON_HEIGHT - 4}px; padding: 0 {FIELD_GAP}px;
+    min-height: {FIELD_MIN_HEIGHT}px; padding: 0 {FIELD_GAP}px;
     selection-background-color: {ACCENT};
 }}
 QComboBox QAbstractItemView {{

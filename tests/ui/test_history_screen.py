@@ -79,6 +79,9 @@ class Actions:
         self.exports: list[tuple[HistoryTab, str | None, str]] = []
         self.calls: list[str] = []
 
+    def refresh_coin_quotes(self) -> None:
+        pass
+
     def refresh_markets(self) -> None: ...
 
     def save_settings(self, coins, retention_days, **kwargs) -> None: ...
