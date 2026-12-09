@@ -34,6 +34,15 @@ def _step(qtbot: QtBot, prefix: str = "firstSetup") -> tuple[CoinStep, QTableWid
     return step, table
 
 
+def _expected_minimum(table: QTableWidget) -> int:
+    return (
+        table.horizontalHeader().sizeHint().height()
+        + NEEDED
+        + table.frameWidth() * 2
+        + table.horizontalScrollBar().sizeHint().height()
+    )
+
+
 def _at_minimum(table: QTableWidget, width: int = 700) -> int:
     """표를 가장 작은 높이로 두었을 때 화면부(viewport)의 높이."""
     table.setFixedSize(width, table.minimumHeight())
@@ -47,23 +56,56 @@ def test_the_minimum_table_shows_eight_rows(qtbot: QtBot, prefix: str) -> None:
     assert _at_minimum(table) >= NEEDED
 
 
-def test_a_taller_header_font_still_shows_eight_rows(qtbot: QtBot) -> None:
+def test_a_taller_header_still_shows_eight_rows(qtbot: QtBot) -> None:
     step, table = _step(qtbot)
     header = table.horizontalHeader()
-    font = header.font()
-    font.setPointSize(font.pointSize() + 12)
-    header.setFont(font)
+    before = table.minimumHeight()
+    header.setStyleSheet("QHeaderView::section { padding: 24px 0; }")  # 머리줄을 키운다
     QApplication.processEvents()
-    assert header.sizeHint().height() > theme.ROW_HEIGHT
-    assert table.minimumHeight() >= header.sizeHint().height() + NEEDED
+    assert header.sizeHint().height() > theme.ROW_HEIGHT + 10
+    assert table.minimumHeight() > before
+    assert table.minimumHeight() == _expected_minimum(table)  # 여유로 통과하지 못하게 정확히 비교
     assert _at_minimum(table) >= NEEDED
     assert step.isVisible()
+
+
+def test_a_style_change_of_the_header_refits_the_minimum(qtbot: QtBot) -> None:
+    _, table = _step(qtbot)
+    before = table.minimumHeight()
+    table.horizontalHeader().setStyleSheet("QHeaderView::section { min-height: 90px; }")
+    QApplication.processEvents()
+    assert table.horizontalHeader().sizeHint().height() >= 90
+    assert table.minimumHeight() > before
+    assert table.minimumHeight() == _expected_minimum(table)
+    assert _at_minimum(table) >= NEEDED
+
+
+def test_the_minimum_is_fitted_again_when_the_step_is_shown(qtbot: QtBot) -> None:
+    step = CoinStep()
+    qtbot.addWidget(step)
+    table = step.findChild(QTableWidget, f"{step.area}CoinTable")
+    assert table is not None
+    table.setMinimumHeight(0)  # 보이기 전에 잰 값이 어긋났다고 본다
+    step.show()
+    assert table.minimumHeight() == _expected_minimum(table)
 
 
 def test_the_minimum_counts_the_frame_and_the_horizontal_scrollbar(qtbot: QtBot) -> None:
     _, table = _step(qtbot)
     table.setFrameShape(QTableWidget.Shape.Box)
     table.setLineWidth(3)
+    table.setStyleSheet("")
     QApplication.processEvents()
     table.horizontalScrollBar().setRange(0, 500)  # 칸이 넓어 막대가 생기는 모습
     assert _at_minimum(table, width=200) >= NEEDED
+
+
+def test_the_minimum_is_exact_with_a_thick_frame(qtbot: QtBot) -> None:
+    _, table = _step(qtbot)
+    table.setFrameShape(QTableWidget.Shape.Box)
+    table.setLineWidth(4)
+    table.setStyleSheet("")  # `border: 0`을 걷어 테두리가 서게 한다
+    QApplication.processEvents()
+    assert table.frameWidth() >= 4
+    assert table.minimumHeight() == _expected_minimum(table)
+    assert _at_minimum(table) >= NEEDED

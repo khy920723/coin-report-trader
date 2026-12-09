@@ -20,7 +20,7 @@
 from decimal import Decimal
 from html import escape
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -126,8 +126,12 @@ class CoinStep(SetupStep):
             QEvent.Type.StyleChange,
             QEvent.Type.Polish,
             QEvent.Type.ScreenChangeInternal,
+            QEvent.Type.FocusIn,  # 고른 표의 테두리(`:focus`)가 두꺼워진다
+            QEvent.Type.FocusOut,
         ):
             self._fit_table_height()
+            # 테두리 폭과 막대 크기는 스타일이 다 입혀진 다음에 정해지므로 한 번 더 잰다
+            QTimer.singleShot(0, self, self._fit_table_height)
         return super().eventFilter(watched, event)
 
     def showEvent(self, event: QShowEvent) -> None:
