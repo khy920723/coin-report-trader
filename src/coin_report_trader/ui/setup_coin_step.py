@@ -20,8 +20,8 @@
 from decimal import Decimal
 from html import escape
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -106,6 +106,38 @@ class CoinStep(SetupStep):
     refresh_requested = Signal()
     retry_requested = Signal()
 
+    def _fit_table_height(self) -> None:
+        """표의 최소 높이: 실제 머리줄 + 줄 `TABLE_MIN_ROWS`개 + 테두리 + 가로 스크롤 막대.
+        화면부가 어느 글꼴과 배율에서도 8줄을 다 보이게 한다(처음 설정 명세 3.3)."""
+        table = self._table
+        scrollbar = table.horizontalScrollBar().sizeHint().height()
+        height = (
+            table.horizontalHeader().sizeHint().height()
+            + theme.TABLE_ROW_HEIGHT * TABLE_MIN_ROWS
+            + table.frameWidth() * 2
+            + scrollbar
+        )
+        if table.minimumHeight() != height:
+            table.setMinimumHeight(height)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() in (
+            QEvent.Type.FontChange,
+            QEvent.Type.StyleChange,
+            QEvent.Type.Polish,
+            QEvent.Type.ScreenChangeInternal,
+            QEvent.Type.FocusIn,  # 고른 표의 테두리(`:focus`)가 두꺼워진다
+            QEvent.Type.FocusOut,
+        ):
+            self._fit_table_height()
+            # 테두리 폭과 막대 크기는 스타일이 다 입혀진 다음에 정해지므로 한 번 더 잰다
+            QTimer.singleShot(0, self, self._fit_table_height)
+        return super().eventFilter(watched, event)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        self._fit_table_height()  # 스타일이 입혀진 뒤의 머리줄로 다시 잰다
+        super().showEvent(event)
+
     def __init__(self, prefix: str = "firstSetup") -> None:
         super().__init__(1, SETUP_COINS_INFO, prefix=prefix)
         self._markets: tuple[Market, ...] = ()
@@ -161,7 +193,10 @@ class CoinStep(SetupStep):
         self._table.horizontalHeader().sectionClicked.connect(self._on_header)
         self._table.cellClicked.connect(self._on_cell)
         self._table.setSelectionMode(self._table.SelectionMode.NoSelection)
-        self._table.setMinimumHeight(theme.TABLE_ROW_HEIGHT * TABLE_MIN_ROWS + theme.ROW_HEIGHT)
+        self._fit_table_height()
+        # 머리줄 글꼴이나 스타일이 바뀌면(배율 변경, 스타일 적용) 최소 높이를 다시 잰다
+        self._table.installEventFilter(self)
+        self._table.horizontalHeader().installEventFilter(self)
         table_layout.addWidget(self._table, 1)
         self._no_match = make_label(NO_COIN_FOUND, f"{self.area}CoinsNoMatch")
         set_role(self._no_match, theme.ROLE_SUB)
