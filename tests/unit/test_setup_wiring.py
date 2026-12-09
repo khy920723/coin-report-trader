@@ -617,3 +617,45 @@ def test_a_wrong_live_budget_and_missing_settings_still_block_the_status(
     assert rig.sink.of(LiveStatusView)[-1].blocks == (LiveBlock.NO_SETTINGS.value,)
     rig = started(build, live=LiveSettings(budget=None))
     assert rig.sink.of(LiveStatusView)[-1].blocks == (LiveBlock.NO_SETTINGS.value,)
+
+
+def test_a_list_asked_while_blocked_drops_the_waiting_quote_read(
+    build: Callable[..., LiveRig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.worker.refresh_coin_quotes()
+    rig.settle()
+    assert rig.worker._quotes_pending is True
+    with monkeypatch.context() as patched:
+        patched.setattr(rig.worker, "_is_blocked", lambda: True)
+        rig.worker.refresh_markets()
+        rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.worker._quotes_pending is False
+    rig.worker.refresh_markets()  # 차단이 풀린 뒤 목록을 받아도 그 요청은 읽히지 않는다
+    rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.sink.of(CoinQuoteListView) == []
+
+
+def test_a_list_that_fails_with_another_error_drops_the_waiting_quote_read(
+    build: Callable[..., LiveRig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = started(build)
+    rig.quote.set_stats(*quote_stats(AAA, BBB))
+    rig.worker.refresh_coin_quotes()
+    rig.settle()
+
+    def broken() -> list[Any]:
+        raise RuntimeError("x")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(rig.worker._client, "list_markets", broken)
+        rig.worker.refresh_markets()
+        rig.settle()
+    assert stat_requests(rig) == []
+    assert rig.worker._quotes_pending is False
+    rig.worker.refresh_markets()
+    rig.settle()
+    assert stat_requests(rig) == []
