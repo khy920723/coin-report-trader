@@ -626,7 +626,7 @@ def _read_coin_rows(conn: sqlite3.Connection) -> dict[str, str]:
 
 
 def _coin_key_names(market: str) -> tuple[str, ...]:
-    """그 코인의 코인마다 키 스무 개(값 열 개와 AI의 여덟 개)."""
+    """그 코인의 코인마다 키 열여덟 개(값 열 개와 AI의 여덟 개)."""
     ai_keys = tuple(
         f"{prefix}{market}:{slot.value}"
         for prefix in (KEY_COIN_AI_MODEL_PREFIX, KEY_COIN_AI_EFFORT_PREFIX)
