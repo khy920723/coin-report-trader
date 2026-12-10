@@ -216,9 +216,13 @@ def picked_names(first: Any, codes: tuple[str, ...]) -> list[str]:
     return texts
 
 
+PICK_BUTTON_TEXT = {"Up": "위로", "Down": "아래로", "Remove": "빼기"}
+
+
 def pick_button(first: Any, kind: str, code: str) -> QPushButton:
     button = first.findChild(QPushButton, f"setupPick{kind}_{code}")
     assert button is not None, (kind, code)
+    assert button.text() == PICK_BUTTON_TEXT[kind], (kind, button.text())  # 명세 6절 G3의 글자
     return button
 
 

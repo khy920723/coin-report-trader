@@ -34,12 +34,14 @@ from acceptance.m3_d_support import (
 )
 from PySide6.QtWidgets import QCheckBox, QRadioButton
 
+from coin_report_trader.app import data_thread
 from coin_report_trader.core import (
     AiChoice,
     AiSlot,
     Effort,
     ScreenId,
     SettingsView,
+    StorageError,
     TradeMethod,
 )
 from coin_report_trader.storage.database import open_database
@@ -256,6 +258,8 @@ def test_g9_the_app_turned_on_without_coin_keys_uses_the_old_values(
     windows(rig)
     db = rig.db
     before = global_keys(db)
+    moved = coin_keys(db)
+    assert len(moved) == 2 * 18
     rig.stop()
     delete_coin_keys(db)
     again = restart(rig)  # 같은 자료 폴더로 다시 켠다
@@ -265,7 +269,51 @@ def test_g9_the_app_turned_on_without_coin_keys_uses_the_old_values(
     assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
     assert_old_values(view)  # 옛 값이 그대로 쓰인다
     assert global_keys(db) == before  # 전체 하나 키는 지워지지 않았다
+    assert coin_keys(db) == moved  # 켤 때 옛 값으로 다시 옮겼다(개수와 값이 처음 옮긴 것과 같다)
     # 같은 시세에서 옛 값(손절 6%, 코인 예산의 20%)으로 주문이 난다
+    answer(again, AAA, direction="오를 것", buy_price="990")
+    answer(again, BBB, direction="오를 것", buy_price="990")
+    again.round()
+    assert [(row[0], D(row[5]), D(row[6])) for row in orders(again)] == [
+        (AAA, D(999), D("40.04004004")),
+        (BBB, D(999), D("40.04004004")),
+    ]  # 옛 허용 범위 1%와 코인 예산의 20%
+
+
+def _cannot_write(conn: Any) -> bool:
+    raise StorageError("설정 저장")
+
+
+def _does_nothing(conn: Any) -> bool:
+    return False
+
+
+@pytest.mark.scenario("G9")
+@pytest.mark.parametrize("mover", [_cannot_write, _does_nothing], ids=["쓰지 못함", "옮기지 않음"])
+def test_g9_the_app_continues_with_the_read_fallback_when_the_move_cannot_write(
+    windows: Callable[..., Opened],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mover: Callable[[Any], bool],
+) -> None:
+    """3.4.3: 옮기기가 쓰지 못하면 읽기 폴백으로 계속한다(코인마다 키는 없는 채 옛 값이 쓰인다)."""
+    rig = planted_rig(tmp_path / "old")
+    windows(rig)
+    db = rig.db
+    before = global_keys(db)
+    rig.stop()
+    delete_coin_keys(db)
+    monkeypatch.setattr(
+        data_thread, "migrate_to_coin_settings", mover
+    )  # 읽기 폴백은 가로채지 않는다
+    again = restart(rig)
+    opened = windows(again)
+    view = opened.rig.sink.of(SettingsView)[-1]
+    assert coin_keys(db) == {}  # 다시 옮기지 못했다
+    assert view.first_setup_done is True
+    assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
+    assert_old_values(view)  # 그래도 옛 값이 그대로 쓰인다
+    assert global_keys(db) == before
     answer(again, AAA, direction="오를 것", buy_price="990")
     answer(again, BBB, direction="오를 것", buy_price="990")
     again.round()
