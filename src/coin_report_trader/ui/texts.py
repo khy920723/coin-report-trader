@@ -358,6 +358,11 @@ def webhook_delete_body(category_title: str) -> str:
 READ_LABEL: Final = "꼭 읽을 글을 읽었습니다"
 NOTICE_STOP_OFF: Final = "PC가 꺼져 있으면 손절이 없습니다."
 """10 자리의 나(M3 명세 3.17)."""
+NOTICE_SLEEP: Final = (
+    "이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
+    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다."
+)
+"""10 자리의 다(M4 명세 3.9.4. 설계서 10.1)."""
 NOTICE_AUTO_ORDER: Final = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다."
 """10 자리의 라(M3 명세 3.17)."""
 CAUTION_NOTE: Final = "이 코인은 유의·주의 표시가 있어 새로 사지 않습니다."
@@ -887,3 +892,14 @@ def setup_key_state_text(created: str | None, expires: str | None) -> str:
     if expires:
         parts.append(f"만료일 {expires}")
     return " · ".join(parts)
+
+
+# --- 4단계: 트레이와 "끝내기"(M4 명세 3.2) ---
+TRAY_OPEN_TEXT: Final = "열기"
+TRAY_QUIT_TEXT: Final = "끝내기"
+TRAY_TOOLTIP_NAME: Final = "Coin Report Trader"
+QUIT_TITLE: Final = "프로그램을 끝낼까요?"
+QUIT_BODY: Final = (
+    "끝내도 보유와 걸어 둔 주문은 그대로 남습니다. "
+    "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있습니다."
+)

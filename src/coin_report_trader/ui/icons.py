@@ -83,3 +83,36 @@ def search_icon() -> QIcon:
         p.drawLine(QPointF(10, 10), QPointF(14, 14))
 
     return QIcon(_draw(theme.TEXT_SUB, magnifier))
+
+
+_APP_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
+
+
+def _app_pixmap(size: int) -> QPixmap:
+    """앱 그림 한 장: `ACCENT` 둥근 네모에 `TEXT` 색 오르는 선. 상표가 없다."""
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(theme.ACCENT))
+    radius = size * 0.22
+    painter.drawRoundedRect(QRectF(0, 0, size, size), radius, radius)
+    pen = QPen(QColor(theme.TEXT), max(1.0, size * 0.09))
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    points = ((0.2, 0.7), (0.42, 0.46), (0.58, 0.6), (0.8, 0.3))
+    painter.drawPolyline([QPointF(x * size, y * size) for x, y in points])
+    painter.end()
+    return pixmap
+
+
+def app_icon() -> QIcon:
+    """창과 트레이의 그림(M4 명세 3.2.1). 부를 때만 그린다. 모듈을 읽을 때 `QPixmap`을 만들지 않는다
+    (`--self-test`의 import 점검이 `QApplication`보다 먼저 돈다)."""
+    icon = QIcon()
+    for size in _APP_ICON_SIZES:
+        icon.addPixmap(_app_pixmap(size))
+    return icon

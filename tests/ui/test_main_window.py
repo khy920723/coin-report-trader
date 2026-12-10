@@ -86,7 +86,7 @@ def test_only_first_setup_shows_advice_notice(window):
             assert info is not None
             lines = info.toolTip().split("\n")
             assert lines[0] == f"• {ADVICE_NOTICE}"
-            assert len(lines) == 7  # 가, 나, 라, 마, 바, 사, 아(M3 명세 3.17)
+            assert len(lines) == 8  # 가, 나, 다, 라, 마, 바, 사, 아(M4 명세 3.9.4)
             assert info.accessibleDescription() == info.toolTip()
             assert info.accessibleName() == "꼭 읽을 글 설명"
         else:

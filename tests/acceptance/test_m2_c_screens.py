@@ -65,6 +65,10 @@ START_REASON_M3 = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었�
 START_TEXT = "저장하고 시작"
 START_TEXT_M3 = "모의매매 시작"
 NOTICE_NA = "PC가 꺼져 있으면 손절이 없습니다."
+NOTICE_DA = (
+    "이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
+    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다."
+)
 NOTICE_RA = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다."
 NOTICE_MA = (
     "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다. 인터넷이 끊긴 "
@@ -356,12 +360,13 @@ def test_c28_the_read_first_icon_carries_the_notices_that_are_not_in_any_label(
     icon = find(screen, InfoIcon, "firstSetupNoticesInfo")
     assert icon.accessibleDescription() == icon.toolTip()  # 읽는 설명이 툴팁과 같다
     lines = icon.toolTip().split("\n")
-    if trade_fields_exist(screen):  # 17번 뒤: 가, 나, 라, 마, 바, 사, 아(M3 명세 3.17.5)
-        assert len(lines) == 7
+    if trade_fields_exist(screen):  # 가, 나, 다, 라, 마, 바, 사, 아(M3 명세 3.17.5, M4 명세 3.9.4)
+        assert len(lines) == 8
         assert "투자 자문이 아닙니다" in lines[0]  # 가
         assert lines[1].removeprefix("• ") == NOTICE_NA  # 나
-        assert lines[2].removeprefix("• ") == NOTICE_RA  # 라
-        lines_after = lines[3:]
+        assert lines[2].removeprefix("• ") == NOTICE_DA  # 다
+        assert lines[3].removeprefix("• ") == NOTICE_RA  # 라
+        lines_after = lines[4:]
     else:  # 17번 앞: 가, 마, 바, 사, 아(M2 명세 3.12.3)
         assert len(lines) == 5
         assert "투자 자문이 아닙니다" in lines[0]  # 가

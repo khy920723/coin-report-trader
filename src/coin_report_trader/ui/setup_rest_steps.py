@@ -96,6 +96,7 @@ from coin_report_trader.ui.texts import (
     NOTICE_DISCORD_NO_ADDRESS,
     NOTICE_DISCORD_OFFLINE,
     NOTICE_PERSONAL,
+    NOTICE_SLEEP,
     NOTICE_STOP_OFF,
     NOTICES_TITLE,
     READ_LABEL,
@@ -542,6 +543,7 @@ class SummaryStep(SetupStep):
             info_text(
                 ADVICE_NOTICE,
                 NOTICE_STOP_OFF,
+                NOTICE_SLEEP,
                 NOTICE_AUTO_ORDER,
                 NOTICE_DISCORD_OFFLINE,
                 NOTICE_DISCORD_NO_ADDRESS,

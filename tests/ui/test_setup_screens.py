@@ -634,12 +634,14 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
 
 def test_first_setup_read_first_texts_are_the_design_texts(make_window):
     first = _first(make_window())
-    # 일곱 글(가, 나, 라, 마, 바, 사, 아)은 '꼭 읽을 글' 제목 옆 'ⓘ'의 툴팁이다(M3 명세 3.17).
+    # 여덟 글(가, 나, 다, 라, 마, 바, 사, 아)은 '꼭 읽을 글' 제목 옆 'ⓘ'의 툴팁이다(M3 명세 3.17).
     assert _find(first, QLabel, "firstSetupNoticesTitle").text() == "꼭 읽을 글"
     assert _tip(first, "firstSetupNoticesInfo") == "\n".join(
         (
             "• 이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다.",
             "• PC가 꺼져 있으면 손절이 없습니다.",
+            "• 이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
+            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다.",
             "• 주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다.",
             "• 프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다. "
             "인터넷이 끊긴 동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않습니다"

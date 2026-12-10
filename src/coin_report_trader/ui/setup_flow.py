@@ -175,6 +175,11 @@ class SetupFlow(QWidget):
         self._stack.addWidget(step)
         step.changed.connect(self._refresh_buttons)
 
+    def set_confirm_handler(self, handler: Callable[[str, str, str], bool] | None) -> None:
+        """단계의 확인 창을 창의 확인 처리로 돌린다(M4 명세 3.2.2). `None`이면 진짜 창이다."""
+        for step in self.steps:
+            step.confirm_handler = handler
+
     @property
     def current(self) -> SetupStep:
         return self.steps[self._index]
