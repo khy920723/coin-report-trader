@@ -1292,9 +1292,11 @@ def test_a_block_on_the_list_is_an_a31_and_blocks_the_coins(build: Any) -> None:
     rig.quote.script(QuoteError(ERROR_BLOCKED, 90.0), kind="markets")
     rig.worker.refresh_markets()
     rig.settle()
+    # 켤 때 네트워크 확인의 요청 간격으로 시계가 먼저 움직였으므로 지금 시각에서 센다(M4 명세 3.4)
+    until = rig.clock.now() + timedelta(seconds=90)
     view = rig.sink.of(MarketsView)[-1]
     assert (view.state, view.error_name, view.blocked_until) == (
-        LoadState.FAILED, ERROR_BLOCKED, NOW + timedelta(seconds=90),
+        LoadState.FAILED, ERROR_BLOCKED, until,
     )  # fmt: skip
     (alert,) = candle_alerts(rig)
     assert alert.code == "A-31"
@@ -1302,7 +1304,7 @@ def test_a_block_on_the_list_is_an_a31_and_blocks_the_coins(build: Any) -> None:
     assert alert.detail.content == "거래소가 공개 시세 요청을 잠시 막았습니다."
     blocked = [v for v in rig.sink.of(CoinView) if v.error_name == ERROR_BLOCKED]
     assert [v.market for v in blocked] == [AAA, BBB]  # 봉은 요청하지 않았으므로 A-1은 없다
-    assert all(v.blocked_until == NOW + timedelta(seconds=90) for v in blocked)
+    assert all(v.blocked_until == until for v in blocked)
 
 
 def test_an_exception_from_the_list_request_is_an_a31_not_an_a30(build: Any) -> None:
