@@ -123,6 +123,8 @@ class RoundRow:
     state: str
     close_utc: datetime | None = None
     ended_utc: datetime | None = None
+    trigger: str = "bar_close"
+    """회차의 계기(`RoundTrigger`의 값. M4 명세 3.5, 3.10.3)."""
 
 
 @dataclass(frozen=True)
@@ -801,13 +803,13 @@ def list_round_rows(
     """`started_utc`가 `start` 이상 `end` 미만인 회차. 새것이 앞이다(3.15.1의 회차 탭)."""
     with translate_errors("회차 읽기"):
         rows = conn.execute(
-            "SELECT id, number, started_utc, stage, state, close_utc, ended_utc FROM rounds"
-            " WHERE mode = ? AND started_utc >= ? AND started_utc < ?"
+            'SELECT id, number, started_utc, stage, state, close_utc, ended_utc, "trigger"'
+            " FROM rounds WHERE mode = ? AND started_utc >= ? AND started_utc < ?"
             " ORDER BY started_utc DESC, id DESC",
             (Mode(mode).value, format_utc(start), format_utc(end)),
         ).fetchall()
     result: list[RoundRow] = []
-    for round_id, number, started, stage, state, close, ended in rows:
+    for round_id, number, started, stage, state, close, ended, trigger in rows:
         try:
             parsed_stage = None if stage is None else RoundStage(stage)
         except ValueError:
@@ -821,6 +823,7 @@ def list_round_rows(
                 str(state),
                 None if close is None else parse_utc(str(close)),
                 None if ended is None else parse_utc(str(ended)),
+                str(trigger),
             )
         )
     return tuple(result)

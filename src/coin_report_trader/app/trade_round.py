@@ -270,6 +270,9 @@ class TradeMixin:
     _live_lists: Callable[[], bool]
     _live_startup: Callable[[], None]
     _exchange: Any
+    _begin_sequence: Callable[..., None]
+    _sequence_blocks_minute: Callable[[], bool]
+    _last_failure_name: str
 
     def _init_trade(self, min_order: Decimal | None) -> None:
         self._min_order: Decimal = MIN_ORDER_FALLBACK if min_order is None else min_order
@@ -505,8 +508,8 @@ class TradeMixin:
     # --- 켤 때(2의 3, 3.7.4, 3.8.3) -------------------------------------------------------------
 
     def _trade_startup(self) -> None:
-        """끊긴 회차 정리 뒤: 멈춤 이어 가기 → `sent` 0인 주문 닫기 → 소급 판정과 손절 점검(켜는
-        중의 두 칸) → 저장된 설정의 검사 → 화면의 값(켤 때 차례 5)."""
+        """끊긴 회차 정리 뒤: 멈춤 이어 가기 → `sent` 0인 주문 닫기 → 저장된 설정의 검사 → 켠 직후의
+        차례(네트워크 확인, 소급 판정, 손절 점검, 놓친 회차. M4 명세 3.4)."""
         self._trade_ready = False
         if self._trade() is None:
             self._stop_check_mono = None
@@ -520,7 +523,7 @@ class TradeMixin:
             self._post_pause_views()
             self._post_trade_views()
             return
-        self._start_checks()
+        self._begin_sequence()  # 켠 직후의 차례(M4 명세 3.4)
 
     def _close_unsent(self) -> None:
         """켤 때 `sent` 0인 줄(보내기 전에 꺼짐)을 `NOT_SENT`로 닫고 묶음을 푼다(3.8.3)."""
@@ -540,6 +543,8 @@ class TradeMixin:
     # --- 1분 점검(3.9) ----------------------------------------------------------------------------
 
     def _minute_due(self, now_mono: float) -> bool:
+        if self._sequence_blocks_minute():  # 네트워크 확인 전에는 주문하지 않는다(M4 명세 3.4)
+            return False
         due = self._stop_check_mono
         return due is not None and now_mono >= due
 
@@ -675,6 +680,7 @@ class TradeMixin:
     ) -> None:
         """정해진 알림이 없는 일의 공개 시세 실패(3.8.4): 일시 차단은 차단을 걸고, 목록에 없는
         오류는 A-24(같은 코인, 같은 오류 이름은 60분에 한 번), 잠깐의 문제는 알림이 없다."""
+        self._last_failure_name = str(exc.error_name)
         branch = error_branch(exc.error_name)
         if branch is ErrorBranch.BLOCKING:
             self._set_block(exc.retry_after)

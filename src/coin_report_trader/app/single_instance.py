@@ -71,14 +71,12 @@ class Started:
             lock.unlock()
 
     def bring_to_front(self) -> None:
-        """주 스레드에서 창을 앞으로 낸다: 최소화되어 있으면 되돌리고 앞으로 올리고 활성화한다."""
+        """주 스레드에서 창을 앞으로 낸다. 숨었거나 최소화되어 있으면 다시 열고 앞으로 올리고
+        활성화하는 일은 `MainWindow.bring_to_front()` 하나가 한다(M4 명세 3.2.3)."""
         window = self._window
         if window is None:
             return
-        if window.isMinimized():
-            window.showNormal()
-        window.raise_()
-        window.activateWindow()
+        window.bring_to_front()
 
     def _on_connection(self) -> None:
         server = self._server

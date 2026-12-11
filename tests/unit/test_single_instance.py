@@ -49,6 +49,15 @@ class FakeWindow(QWidget):
     def activateWindow(self) -> None:
         self.calls.append("activateWindow")
 
+    def bring_to_front(self) -> None:
+        """`MainWindow.bring_to_front()`(M4 명세 3.2.3)의 꼴: 숨었거나 최소화되어 있으면
+        `showNormal()`부터 하고 앞으로 올리고 활성화한다. 부른 것을 먼저 적는다."""
+        self.calls.append("bring_to_front")
+        if self._minimized:
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
 
 def pump(condition: Callable[[], bool], seconds: float = 5.0) -> bool:
     end = time.monotonic() + seconds
@@ -170,7 +179,8 @@ def test_a_second_start_asks_the_first_to_show_the_window_and_makes_nothing(
     first.set_window(window)
     assert finish(spawn(CHILD_START, str(root), name)) == "later"
     assert pump(lambda: "activateWindow" in window.calls)
-    assert window.calls == ["showNormal", "raise_", "activateWindow"]  # 최소화는 되돌린다
+    # 창의 `bring_to_front()` 하나를 부른다(최소화는 되돌린다)
+    assert window.calls == ["bring_to_front", "showNormal", "raise_", "activateWindow"]
     assert sorted(path.name for path in root.iterdir()) == ["instance.lock"]
 
 
@@ -184,7 +194,7 @@ def test_a_window_that_is_not_minimized_is_only_raised_and_activated(
     first.set_window(window)
     assert finish(spawn(CHILD_START, str(root), name)) == "later"
     assert pump(lambda: "activateWindow" in window.calls)
-    assert window.calls == ["raise_", "activateWindow"]
+    assert window.calls == ["bring_to_front", "raise_", "activateWindow"]
 
 
 def test_other_text_is_ignored_and_show_still_works_after_it(

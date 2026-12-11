@@ -139,6 +139,7 @@ class ReportRoundMixin:
     _clock: Any
     _settings: Any
     _client: Any
+    _round_trigger: RoundTrigger
     _rules: Any
     _last_stats: Any
     _stop: Any
@@ -374,7 +375,7 @@ class ReportRoundMixin:
             self._conn,
             mode=self._mode,
             number=number,
-            trigger=RoundTrigger.BAR_CLOSE,
+            trigger=self._round_trigger,
             unit=unit,
             close_at=close,
             next_at=next_close,

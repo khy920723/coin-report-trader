@@ -15,11 +15,13 @@ from coin_report_trader.core import (
     AlertCategory,
     AlertDetail,
     Direction,
+    StartupStep,
     coin_label,
 )
 from coin_report_trader.core.texts import (
     AFTER_ERROR_PAUSE,
     AFTER_MARKETS_FAILED,
+    AFTER_NETWORK_UNLISTED,
     AFTER_SAVE_FAILED,
     AFTER_UNEXPECTED,
     CODE_BUDGET,
@@ -47,25 +49,31 @@ from coin_report_trader.core.texts import (
     CODE_REPORT_FAILED,
     CODE_SAVE_FAILED,
     CODE_SELL_ALL_LEFT,
+    CODE_STARTUP_FAILED,
     CODE_STOP_FAILED,
     CODE_TOO_SMALL,
     CODE_UNEXPECTED,
     CODE_UNKNOWN_EXCHANGE,
+    CONTENT_NETWORK_UNLISTED,
     ERROR_CLAUDE_NOT_FOUND,
     ERROR_STORAGE,
     ERROR_VERSION_UNREADABLE,
     STAGE_MARKETS,
+    STAGE_NETWORK,
     STAGE_ORDER,
     STAGE_PRICE,
     STAGE_REPORT,
     STAGE_SELL_ALL,
     STAGE_STOP_LOSS,
     STOP_ONLY_LEFT,
+    after_startup_failed,
+    content_startup_failed,
     text_candles_failed,
     text_filled,
     text_markets_failed,
     text_order_placed,
     text_save_failed,
+    text_startup_failed,
     text_unexpected,
 )
 
@@ -340,6 +348,26 @@ def unknown_exchange(coin: str | None, stage: str, error_name: str) -> AlertSpec
         f"거래소가 알 수 없는 오류를 냈습니다({stage}, {error_name}).", stage, error_name,
         f"{stage}에서 거래소가 목록에 없는 오류를 냈습니다.",
         "그 일만 그만두고 다음 회차나 다음 1분 점검에서 다시 합니다.",
+    )  # fmt: skip
+
+
+def network_unlisted(coin: str, error_name: str) -> AlertSpec:
+    """A-24(기타 알림)의 네트워크 확인 판: 거래소가 목록에 없는 오류로 답했으므로 네트워크는 이어진
+    것으로 보고 다음 단계로 간다(M4 명세 3.4의 표)."""
+    return AlertSpec(
+        AlertCategory.OTHER, CODE_UNKNOWN_EXCHANGE, coin,
+        f"거래소가 알 수 없는 오류를 냈습니다({STAGE_NETWORK}, {error_name}).",
+        STAGE_NETWORK, error_name, CONTENT_NETWORK_UNLISTED, AFTER_NETWORK_UNLISTED,
+    )  # fmt: skip
+
+
+def startup_failed(step: StartupStep, error_name: str, count: int, when_text: str) -> AlertSpec:
+    """A-21(오류 알림): 켜거나 절전에서 돌아온 뒤의 점검을 잇달아 마치지 못함(M4 명세 3.4). 코인이
+    없어 현황 화면 맨 위로 간다(3.9.6). `when_text`는 다음 시도의 때(`kst_when_text`)다."""
+    return AlertSpec(
+        AlertCategory.ERROR, CODE_STARTUP_FAILED, None, text_startup_failed(step),
+        StartupStep(step).value, error_name, content_startup_failed(step, count),
+        after_startup_failed(when_text),
     )  # fmt: skip
 
 
