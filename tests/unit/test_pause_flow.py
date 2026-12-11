@@ -36,13 +36,12 @@ from coin_report_trader.core import (
     PauseKind,
     PauseStopLoss,
     QuoteError,
+    StartupStep,
     TradeStatusView,
 )
 from coin_report_trader.core.texts import (
     AFTER_ERROR_PAUSE,
     ERROR_BLOCKED,
-    STARTING_RECONCILE,
-    STARTING_STOP_CHECK,
 )
 from coin_report_trader.storage import trading as trade_store
 
@@ -139,7 +138,7 @@ def test_resuming_the_user_pause_reconciles_checks_the_stop_loss_and_runs_the_ne
     rig.worker.resume_user()
     rig.settle()
     steps = [s.starting_step for s in rig.sink.of(TradeStatusView)]
-    assert steps[:2] == [STARTING_RECONCILE, STARTING_STOP_CHECK]
+    assert steps[:2] == [StartupStep.RECONCILE, StartupStep.STOP_CHECK]
     assert steps[-1] is None
     assert rig.status().user_paused is False
     assert rig.pauses() == [("user", None, 0, 0)]

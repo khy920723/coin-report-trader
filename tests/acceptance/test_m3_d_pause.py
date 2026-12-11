@@ -44,9 +44,10 @@ from coin_report_trader.core import (
     HistoryView,
     PauseStopLoss,
     QuoteError,
+    StartupStep,
     TradeStatusView,
 )
-from coin_report_trader.core.texts import ERROR_BLOCKED, STARTING_RECONCILE
+from coin_report_trader.core.texts import ERROR_BLOCKED
 from coin_report_trader.storage import trading as trade_store
 from coin_report_trader.ui.texts import BAND_PAUSE_USER, BAND_STOP_OFF
 
@@ -350,7 +351,7 @@ def test_d25_the_error_pause_of_a_block_cannot_be_released_before_the_block_ends
     rig.data.resume_error()
     rig.settle()
     assert status(rig).error_paused is False
-    assert STARTING_RECONCILE in [v.starting_step for v in rig.sink.of(TradeStatusView)]
+    assert StartupStep.RECONCILE in [v.starting_step for v in rig.sink.of(TradeStatusView)]
 
 
 # --- D26: 두 멈춤이 함께 --------------------------------------------------------------------------

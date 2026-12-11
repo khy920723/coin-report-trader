@@ -103,7 +103,10 @@ def blocks(live: LiveWindow) -> list[str]:
 
 
 def settings_rows(live: LiveWindow) -> dict[str, str]:
-    return dict(live.rig.query("SELECT key, value FROM settings"))
+    """`settings` 표의 줄. `fetched_at:`(봉을 받은 때)은 켤 때의 네트워크 확인이 요청 간격으로
+    시계를 움직여 달라질 수 있어 뺀다(M4 명세 3.4). 이 시험은 설정 값을 본다."""
+    rows = dict(live.rig.query("SELECT key, value FROM settings"))
+    return {k: v for k, v in rows.items() if not k.startswith("fetched_at:")}
 
 
 def mode_message(live: LiveWindow) -> str | None:

@@ -241,7 +241,14 @@ def _run_window(
         )
         sender.attach(worker)
         actions = AppActions(worker, sender)
-        window = create_main_window(UiContext(__version__, display_path(paths.root), actions))
+        window = create_main_window(
+            UiContext(
+                __version__,
+                display_path(paths.root),
+                actions,
+                tray=None if services is None else services.tray,
+            )
+        )
         bridge.set_apply(window.apply)
         if instance is not None:
             instance.set_window(window)

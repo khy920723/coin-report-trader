@@ -159,6 +159,7 @@ from .send_types import (
     SendPort,
     WebhookResult,
 )
+from .startup_flow import FETCH_MARGIN, StartupMixin
 from .trade_round import TradeMixin
 
 log = logging.getLogger(__name__)
@@ -170,8 +171,6 @@ _PROBLEM_CATEGORIES: Final = MappingProxyType(
 
 DATA_THREAD_NAME: Final = "crt-data"
 """자료 스레드의 이름. 시험이 SQLite를 쓰는 스레드와 `apply`를 부르는 스레드를 가린다."""
-FETCH_MARGIN: Final = timedelta(seconds=10)
-"""2의 1의 (라): 봉이 끝난 때에서 이만큼 뒤에 받는다(3.5.3)."""
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 """저장된 봉이 없을 때 봉의 경계를 세는 기준(UTC 1970-01-01 00:00)."""
 SETTINGS_RETRY_SECONDS: Final = 3600.0
@@ -360,6 +359,7 @@ class DataWorker(
     TradeMixin,
     ReportRoundMixin,
     PauseMixin,
+    StartupMixin,
     RecordsMixin,
     LiveMixin,
     LiveEngineMixin,
@@ -396,6 +396,7 @@ class DataWorker(
         self._init_account()
         self._init_trade(min_order)
         self._init_pause()
+        self._init_startup()
         self._init_records()
         self._problems = ProblemReport(logs_dir.parent)
         self._alert_round: int | None = None
@@ -631,6 +632,7 @@ class DataWorker(
     # --- 켤 때 차례(3.8) ----------------------------------------------------------------------
 
     def _startup(self) -> None:
+        self._suspended_seen = float(self._clock.suspended_seconds())  # 절전 감지의 처음 값(3.6)
         self._await_address_states()  # 차례 1
         self._problems.prune(self._clock.now())  # 남기는 파일(M2 명세 3.11.1. 차례 3의 앞)
         try:
@@ -811,6 +813,7 @@ class DataWorker(
             self._wake.clear()
             self._wake.waiting.clear()
             self._idle.clear()  # 일하는 동안은 쉬는 중이 아니다(`wait_idle`이 끝나기를 기다린다)
+            self._check_standby()  # 절전에서 돌아옴(M4 명세 3.6)
             with self._lock:
                 task = self._queue.popleft() if self._queue else None
             if task is not None:
@@ -935,6 +938,8 @@ class DataWorker(
             return self._cleanup_old
         if self._backup_due(now):
             return self._backup_check
+        if self._sequence_due(now):  # 켜는 차례의 실패한 단계를 다시 한다(M4 명세 3.4)
+            return self._sequence_tick
         # 회차와 1분 점검이 함께 되었으면 회차가 먼저다(회차의 현재가와 주문이 앞선다). 원인이 일시
         # 차단인 오류 멈춤 동안은 공개 시세 요청을 하나도 내지 않으므로 받기도 없다(M3 명세 3.10.2).
         if self._quotes_allowed():
@@ -945,6 +950,8 @@ class DataWorker(
                 due = self._next_round_mono
                 if due is not None and now >= due:
                     return self._scheduled_round
+        elif self._suppressed_tick_due(now):  # 받지 못하는 동안에도 (라)의 때를 센다(3.5)
+            return self._suppressed_tick
         if self._minute_due(now):
             return self._minute_check
         return self._account_tick if self._account_due(now) else None
@@ -954,7 +961,7 @@ class DataWorker(
         if self._settings_failed:
             due = self._settings_retry_mono
         elif not self._quotes_allowed():
-            due = None
+            due = self._next_round_mono if self._trade_active() else None
         elif self._blocked_mono is not None:
             due = self._blocked_mono
         else:
@@ -966,8 +973,11 @@ class DataWorker(
         if cleanup is not None and not self._settings_failed:
             due = cleanup if due is None else min(due, cleanup)
         minute = self._stop_check_mono
-        if minute is not None and not self._settings_failed:
+        if minute is not None and not self._settings_failed and not self._sequence_blocks_minute():
             due = minute if due is None else min(due, minute)
+        retry = self._seq_due_mono
+        if retry is not None and not self._settings_failed:
+            due = retry if due is None else min(due, retry)
         account = self._acct_next_mono if self._acct_visible else None
         if account is not None and not self._settings_failed:
             due = account if due is None else min(due, account)
@@ -1002,7 +1012,9 @@ class DataWorker(
         # 일시 차단이 풀려 저절로 하는 받기는 회차가 아니다(M2 명세 3.5.1). (라)의 받기만 회차다.
         due = self._next_due
         is_round = self._blocked_mono is None and due is not None
-        self._fetch_round(due - FETCH_MARGIN if is_round and due is not None else None)
+        close = self._record_due_tick() if is_round else None  # `round_last_due_utc`(M4 명세 3.5)
+        # 켜는 차례가 도는 동안 온 (라)는 회차를 시작하지 않는다(그 T는 놓친 회차가 거둔다)
+        self._fetch_round(close if self._seq is None else None)
 
     # --- 화면의 동작 ----------------------------------------------------------------------------
 

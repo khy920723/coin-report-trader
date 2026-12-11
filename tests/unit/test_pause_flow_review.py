@@ -33,13 +33,12 @@ from coin_report_trader.core import (
     OrderSide,
     QuoteError,
     RoundNowView,
+    StartupStep,
     TradeStatusView,
 )
 from coin_report_trader.core.texts import (
     ERROR_BLOCKED,
     ERROR_NETWORK,
-    STARTING_RECONCILE,
-    STARTING_STOP_CHECK,
 )
 
 BUY_99 = order_seed(AAA, OrderSide.BUY, OrderKind.LIMIT, Decimal(99), "10")
@@ -82,7 +81,7 @@ def test_resuming_the_user_pause_judges_the_open_order_before_the_stop_check(
     assert rig.query("SELECT state FROM orders") == [("filled",)]  # 대조가 판정했다
     assert calls == [1]  # 그 뒤에 손절 점검
     steps = [s.starting_step for s in rig.sink.of(TradeStatusView)]
-    assert steps[:2] == [STARTING_RECONCILE, STARTING_STOP_CHECK]
+    assert steps[:2] == [StartupStep.RECONCILE, StartupStep.STOP_CHECK]
 
 
 def test_a_reconcile_that_fails_keeps_the_error_pause_until_it_succeeds(

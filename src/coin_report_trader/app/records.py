@@ -40,6 +40,7 @@ from coin_report_trader.core import (
     PerformanceView,
     ReportState,
     RoundStage,
+    RoundTrigger,
     SaveResult,
     StorageError,
     TradeSettings,
@@ -77,6 +78,8 @@ EXPORT_FAILED: Final = "내보내지 못했습니다."
 BOM: Final = chr(0xFEFF)
 ROUND_RESULTS: Final = {"done": "끝남", "interrupted": "끊김", "discarded": "멈춤으로 버림"}
 """기록 화면의 회차 결과 글(3.5.3)."""
+MISSED_RESULT: Final = "놓친 회차로 돔"
+"""계기가 `missed`이고 `done`인 회차의 결과 글("끝남"을 대신한다. M4 명세 3.5)."""
 PAUSE_CAUSE_TEXTS: Final = {
     ErrorPauseCause.UNEXPECTED: "예상하지 못한 오류",
     ErrorPauseCause.SAVE: "저장 실패",
@@ -104,7 +107,9 @@ _TITLES: Final = {
 }  # fmt: skip
 """화면의 머리글(3.15.1. 외부 변동 탭은 M5 명세 3.11)."""
 HISTORY_COLUMNS: Final = {
-    HistoryTab.ROUNDS: ("number", "started_utc", "stage", "state", "close_utc", "ended_utc"),
+    HistoryTab.ROUNDS: (
+        "number", "started_utc", "stage", "state", "trigger", "close_utc", "ended_utc",
+    ),
     HistoryTab.JUDGMENTS: (
         "round_number", "market", "direction", "predicted_price", "actual_price", "diff", "hit",
         "buy_price", "sell_price", "state", "failure", "predicted_reason",
@@ -127,6 +132,7 @@ _ENUMS: Final[Mapping[str, frozenset[str]]] = {
     "direction": frozenset(d.value for d in Direction),
     "hit": frozenset(v.value for v in Verdict),
     "stage": frozenset(s.value for s in RoundStage),
+    "trigger": frozenset(t.value for t in RoundTrigger),
     "side": frozenset(s.value for s in OrderSide),
     "kind": frozenset([k.value for k in OrderKind] + [k.value for k in PauseKind]),
     "reason": frozenset(r.value for r in OrderReason),
@@ -291,6 +297,8 @@ class RecordsMixin:
         ):
             stage = NO_VALUE if row.stage is None else row.stage.value
             result = ROUND_RESULTS.get(row.state, "도는 중")
+            if row.state == "done" and row.trigger == RoundTrigger.MISSED.value:
+                result = MISSED_RESULT
             when = kst_datetime_text(row.started_utc)
             cells = (str(row.number), when, stage, result)
             detail = (("번호", str(row.number)), ("시작", when), ("결과", result))
@@ -483,6 +491,7 @@ class RecordsMixin:
                     utc_text(row.started_utc),
                     "" if row.stage is None else row.stage.value,
                     row.state,
+                    row.trigger,
                     "" if row.close_utc is None else utc_text(row.close_utc),
                     "" if row.ended_utc is None else utc_text(row.ended_utc),
                 ]

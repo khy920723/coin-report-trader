@@ -26,6 +26,7 @@ from coin_report_trader.core import (
     OrderReason,
     OrderRules,
     PauseKind,
+    StartupStep,
     StorageError,
     TradeSettings,
     TradeStatusView,
@@ -34,12 +35,11 @@ from coin_report_trader.core import (
 from coin_report_trader.core.texts import (
     ERROR_BLOCKED,
     STAGE_CANDLES,
+    STAGE_DUE_SAVE,
     STAGE_ORDER_SAVE,
     STAGE_PAUSE_SAVE,
     STAGE_REPORT_SAVE,
     STAGE_SELL_ALL,
-    STARTING_RECONCILE,
-    STARTING_STOP_CHECK,
     kst_when_text,
     qty_text,
 )
@@ -66,9 +66,12 @@ from .trade_round import _summary
 log = logging.getLogger(__name__)
 
 _MODULE: Final = __name__.removeprefix("coin_report_trader.")
-TRADE_WRITE_STAGES: Final = frozenset({STAGE_ORDER_SAVE, STAGE_PAUSE_SAVE, STAGE_REPORT_SAVE})
+TRADE_WRITE_STAGES: Final = frozenset(
+    {STAGE_ORDER_SAVE, STAGE_PAUSE_SAVE, STAGE_REPORT_SAVE, STAGE_DUE_SAVE}
+)
 """오류 멈춤에 드는 저장 실패의 단계: 주문·체결·가상 계정("주문 저장"), 회차와 보고서("보고서
-저장"), 멈춤("멈춤 저장")의 쓰기다(3.10.2). 설정, 설정 바뀜, 봉, 알림, 보관소, 백업은 안 든다."""
+저장"), 멈춤("멈춤 저장"), 마지막 예정 시각("예정 시각 저장". M4 명세 3.5)의 쓰기다(3.10.2).
+설정, 설정 바뀜, 봉, 알림, 보관소, 백업은 안 든다."""
 TOO_SMALL_NAME: Final = "최소 주문 금액보다 작음"
 """A-25의 오류 이름: 평가 금액이 최소 주문 금액보다 작아 팔지 못함(3.14.1)."""
 _ZERO: Final = Decimal(0)
@@ -122,7 +125,9 @@ class PauseMixin:
         self._pause = PauseState()
         self._pause_rows: dict[str, int] = {}
         """풀리지 않은 멈춤의 `pauses.id`("user", "error"). 쓰지 못한 멈춤은 메모리에만 있다."""
-        self._starting_step: str | None = None
+        self._starting_step: StartupStep | None = None
+        self._starting_retry = False
+        """켜는 차례의 단계가 실패해 다시 시도하는 중이다(`TradeStatusView.starting_retry`)."""
         self._sell_all_state: dict[str, tuple[SellAllResult, Decimal | None]] = {}
         self._sell_all_alerted: set[str] = set()
         self._stage_now = STAGE_CANDLES
@@ -153,6 +158,7 @@ class PauseMixin:
                 return False
             self._pause = enter_error(self._pause, cause, detail)
             self._starting_step = None
+            self._starting_retry = False
             for market, (result, _) in tuple(self._sell_all_state.items()):
                 if result is not SellAllResult.DONE:
                     self._sell_all_state[market] = (SellAllResult.STOPPED, None)
@@ -321,7 +327,7 @@ class PauseMixin:
         exchange = state.error_cause is ErrorPauseCause.EXCHANGE
         if exchange and until is not None and self._clock.now() < until:
             return
-        self._set_starting(STARTING_RECONCILE)
+        self._set_starting(StartupStep.RECONCILE)
         if not self._reconcile():
             self._set_starting(None)
             return
@@ -345,19 +351,21 @@ class PauseMixin:
         """대조(소급 판정)와 손절 점검을 하고 다음 예정 시각부터 회차를 돌린다."""
         self._trade_ready = False
         if not reconciled:
-            self._set_starting(STARTING_RECONCILE)
+            self._set_starting(StartupStep.RECONCILE)
             self._reconcile()
-        self._set_starting(STARTING_STOP_CHECK)
+        self._set_starting(StartupStep.STOP_CHECK)
         try:
             self._minute_check()
         finally:
             self._starting_step = None
+            self._starting_retry = False
         self._schedule_next()
         self._post_pause_views()
         self._post_trade_views()
 
-    def _set_starting(self, step: str | None) -> None:
+    def _set_starting(self, step: StartupStep | None, *, retry: bool = False) -> None:
         self._starting_step = step
+        self._starting_retry = retry and step is not None
         self._post_trade_status()
 
     # --- 전량 매도(3.10.3) --------------------------------------------------------------------
@@ -480,6 +488,7 @@ class PauseMixin:
                 error_detail=state.error_detail,
                 stop_loss_off=stop_loss_off(state, trade.pause_stop_loss),
                 starting_step=self._starting_step,
+                starting_retry=self._starting_retry,
                 next_round_utc=self._next_due,
                 blocked_until=self._blocked_until if exchange else None,
                 uncanceled=self._uncanceled_orders() if state.error else (),
