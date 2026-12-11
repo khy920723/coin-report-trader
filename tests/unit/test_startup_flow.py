@@ -19,6 +19,7 @@ from fakes.quote import PRICE as PRICE_KIND
 from fakes.trade_rig import (
     AAA,
     BBB,
+    HOUR,
     SAFETY,
     THIS_HOUR,
     Rig,
@@ -226,6 +227,37 @@ def test_the_stop_check_waits_for_the_network_check(build: Callable[..., Rig]) -
     assert [o[3] for o in rig.orders()] == ["stop_loss"]
 
 
+def test_a_live_reconcile_that_fails_does_not_hold_the_sequence(
+    build: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """실거래의 대조가 실패하면 다음 1분 점검에서 다시 하고(M5 명세 3.6.5) 차례는 막지 않는다."""
+    rig = build()
+    monkeypatch.setattr(rig.worker, "_mode_is_live", lambda: True)
+    monkeypatch.setattr(rig.worker, "_reconcile", lambda: False)
+    rig.start()
+    order = distinct([step for step, _ in steps(rig) if step is not None])
+    assert order == ALL_STEPS  # 손절 점검과 놓친 회차 단계까지 간다
+    assert [r for _, r in steps(rig)].count(True) == 0  # 다시 하는 칸이 없다
+    assert rig.status().starting_step is None
+    assert rig.worker._seq is None
+
+
+def test_the_minute_check_waits_while_the_network_check_of_a_standby_return_fails(
+    build: Callable[..., Rig],
+) -> None:
+    rig = build(seed=holding_seed(AAA, "100", "100"))
+    rig.start()
+    rig.round()  # 1분 점검의 때가 정해져 있다
+    rig.quote.set_prices({AAA: Decimal(90)})  # 손절선 95 아래
+    network_fail(rig, 1)
+    rig.clock.suspend(200)  # 절전에서 돌아옴: 1분 점검의 때가 이미 지났다
+    rig.settle()
+    assert rig.status().starting_step is StartupStep.NETWORK
+    assert rig.orders() == []  # 네트워크 확인이 끝나기 전에는 1분 점검의 주문이 없다
+    rig.advance(60)  # 다시 한 네트워크 확인이 성공하고 손절 점검이 돈다
+    assert [o[3] for o in rig.orders()] == ["stop_loss"]
+
+
 def test_a_failed_reconcile_still_runs_the_stop_check_and_retries_the_reconcile(
     build: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -364,20 +396,25 @@ def test_the_daily_limit_of_48_rounds_stops_a_missed_round(build: Callable[..., 
 
 
 def test_a_round_time_during_the_sequence_is_taken_by_the_missed_round(
-    build: Callable[..., Rig],
+    build: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """대조가 실패해 다시 하는 동안은 손절 점검을 마쳐 회차를 돌릴 수 있는 상태다. 그래도 차례가
+    도는 동안 온 (라)는 회차를 시작하지 않고 그 T를 쓰지 않는다. 4가 놓친 회차로 거둔다."""
     seeded = THIS_HOUR - timedelta(hours=1)
     rig = build(clock=at_twenty(), seed=seed_last_due(seeded))
-    network_fail(rig, 70)
+    reconcile_ok = [False]
+    monkeypatch.setattr(rig.worker, "_reconcile", lambda: reconcile_ok[0])
     rig.start()
-    assert rig.status().starting_step is StartupStep.NETWORK
+    status = rig.status()
+    assert (status.starting_step, status.starting_retry) == (StartupStep.RECONCILE, True)
     due = rig.worker._next_due
     assert due is not None
     rig.clock.advance((due - rig.clock.now()).total_seconds())  # 차례가 도는 동안 (라)가 온다
     rig.settle()
+    wait_pending(rig)  # 회차가 시작됐다면 끝날 때까지 기다린다
     assert rounds(rig) == []  # 차례가 도는 동안은 새 회차를 시작하지 않는다
     assert last_due(rig) == seeded  # 그 T는 쓰지 않는다
-    rig.quote.clear_script()
+    reconcile_ok[0] = True
     rig.advance(60)
     wait_pending(rig)
     assert [t for (t,) in rig.query('SELECT "trigger" FROM rounds')] == ["missed"]
@@ -442,6 +479,19 @@ def test_a_standby_return_runs_the_sequence_and_a_missed_round(build: Callable[.
     assert last_due(rig) == THIS_HOUR + timedelta(hours=3)
 
 
+def test_a_standby_return_receives_the_bars_once(
+    build: Callable[..., Rig],
+) -> None:
+    rig = build()
+    rig.start()
+    rig.round()
+    before = len(rig.quote.candle_requests(AAA, HOUR))
+    rig.clock.suspend(200)  # 새 봉이 끝나지 않을 만큼만 잔다(놓친 회차의 받기가 섞이지 않는다)
+    rig.settle()
+    wait_pending(rig)
+    assert len(rig.quote.candle_requests(AAA, HOUR)) - before == 1  # (가) 받기와 같은 봉 받기
+
+
 def test_a_standby_return_interrupts_the_running_round_and_stops_the_sessions(
     build: Callable[..., Rig],
 ) -> None:
@@ -490,6 +540,26 @@ def test_a_standby_return_in_an_error_pause_does_not_run_the_sequence(
 
 
 # --- 놓친 회차의 기록 ---------------------------------------------------------------------------
+
+
+def test_the_history_row_of_a_missed_round_says_so_and_a_normal_round_does_not(
+    build: Callable[..., Rig],
+) -> None:
+    from datetime import date
+
+    from coin_report_trader.core import HistoryTab, HistoryView
+
+    rig = build(clock=at_twenty(), seed=seed_last_due(THIS_HOUR - timedelta(hours=1)))
+    rig.start()
+    wait_pending(rig)
+    rig.round()  # 04:00의 (라): 계기가 `bar_close`인 회차
+    rig.sink.items.clear()
+    rig.worker.load_history(HistoryTab.ROUNDS, None, date(2026, 1, 5))
+    rig.settle()
+    view = rig.sink.of(HistoryView)[-1]
+    results = [row.cells[3] for row in view.rows]  # 새것이 앞이다
+    assert results == ["끝남", "놓친 회차로 돔"]
+    assert dict(view.rows[1].detail)["결과"] == "놓친 회차로 돔"
 
 
 def test_the_history_shows_a_missed_round_as_such_and_the_csv_has_the_trigger_column() -> None:

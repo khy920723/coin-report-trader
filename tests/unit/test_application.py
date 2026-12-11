@@ -3,6 +3,7 @@
 import logging
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -117,6 +118,18 @@ def test_run_gui_shows_the_window_and_logs_start_and_stop(env: Any) -> None:
     assert "종료: 코드 0" in log
     assert log.index("시작") < log.index("종료")
     assert str(env.data_home) not in log
+
+
+def test_run_gui_hands_services_tray_to_the_window(env: Any) -> None:
+    """`Services.tray`가 `UiContext.tray`로 가서 창이 그 트레이를 쓴다(M4 명세 4절 9번)."""
+    from fakes.tray import FakeTray
+
+    tray = FakeTray()
+    services = replace(_services(), tray=tray)
+    seen = _quit_after_look(env.app, lambda: {"shown": tray.shown})
+    assert run_gui([], services=services) == 0
+    assert _finish(seen)["shown"] == 1  # 창이 처음 보일 때 넘겨받은 트레이의 아이콘을 보인다
+    assert tray.tooltip is not None  # 상태 줄의 툴팁도 그 트레이로 간다
 
 
 def test_run_gui_uses_the_existing_application_and_cleans_up(env: Any) -> None:
