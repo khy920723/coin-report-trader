@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QStackedWidget,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -58,6 +59,7 @@ from coin_report_trader.core import (
     TodayView,
     TradeSettings,
     TradeStatusView,
+    TrayPort,
     UiActions,
     UiContext,
     UiUpdate,
@@ -66,11 +68,14 @@ from coin_report_trader.core import (
     coin_label,
 )
 from coin_report_trader.core.texts import (
+    CODE_KEY_EXPIRY,
+    CODE_STARTUP_FAILED,
     ERROR_BLOCKED,
     MARKETS_FAILED,
     MARKETS_LOADING,
     REPORT_UNREADABLE,
     SETTINGS_UNREADABLE,
+    STAGE_DUE_SAVE,
     STAGE_SETTINGS_SAVE,
     STAGE_WEBHOOK_DELETE,
     STAGE_WEBHOOK_SAVE,
@@ -82,7 +87,7 @@ from coin_report_trader.ui.account_screen import AccountScreen
 from coin_report_trader.ui.dialogs import ask_confirm, ask_live_confirm
 from coin_report_trader.ui.help import HelpWindow, guide_path
 from coin_report_trader.ui.history_screen import HistoryScreen, history_day_of
-from coin_report_trader.ui.icons import screen_icon
+from coin_report_trader.ui.icons import app_icon, screen_icon
 from coin_report_trader.ui.live_cards import UpbitKeyDialog
 from coin_report_trader.ui.report_screen import ReportScreen
 from coin_report_trader.ui.screens import build_screen, screen_object_name
@@ -95,6 +100,11 @@ from coin_report_trader.ui.texts import (
     ALERT_CLEAR_TITLE,
     ALERT_DELETE_BODY,
     ALERT_DELETE_TITLE,
+    BAND_MODE_LIVE,
+    BAND_MODE_PAPER,
+    BAND_PAUSE_BOTH,
+    BAND_PAUSE_ERROR,
+    BAND_PAUSE_USER,
     BELOW_STOP_TITLE,
     HISTORY_EXPORT_FILTER,
     HISTORY_EXPORT_TEXT,
@@ -109,6 +119,8 @@ from coin_report_trader.ui.texts import (
     LIVE_OFF_CONFIRM_OK,
     LIVE_OFF_CONFIRM_TITLE,
     LOADING_TEXT,
+    QUIT_BODY,
+    QUIT_TITLE,
     REPORT_BEFORE_FIRST_SETUP,
     REPORT_NONE,
     RETENTION_SHRINK_TITLE,
@@ -118,6 +130,7 @@ from coin_report_trader.ui.texts import (
     STATUS_BEFORE_FIRST_SETUP,
     STATUS_BEFORE_SETUP_MIDDLE,
     STATUS_PAUSED_MIDDLE,
+    TRAY_TOOLTIP_NAME,
     WEBHOOK_DELETE_TITLE,
     alert_clear_body,
     below_stop_body,
@@ -129,6 +142,7 @@ from coin_report_trader.ui.texts import (
     webhook_delete_body,
 )
 from coin_report_trader.ui.trade_band import TradeBand
+from coin_report_trader.ui.tray import TrayIcon
 
 WINDOW_NAME = "mainWindow"
 NAV_NAME = "screenNav"
@@ -275,6 +289,7 @@ class MainWindow(QMainWindow):
 
         self.setObjectName(WINDOW_NAME)
         self.setWindowTitle(WINDOW_TITLE)
+        self.setWindowIcon(app_icon())  # 창과 트레이가 같은 그림이다(M4 명세 3.2.1)
         self.setStyleSheet(theme.app_stylesheet())
 
         nav = QListWidget()
@@ -357,6 +372,11 @@ class MainWindow(QMainWindow):
         self._fit_to_screen()
         self._frame_fitted = False
 
+        self._tray: TrayPort | None = None
+        self._tray_shown = False
+        self._quitting = False
+        self._setup_tray(context.tray)
+
         self._saved_timer = QTimer(self)
         self._saved_timer.setSingleShot(True)
         self._saved_timer.timeout.connect(self._clear_saved_message)
@@ -427,6 +447,9 @@ class MainWindow(QMainWindow):
     def showEvent(self, event) -> None:
         """처음 보일 때 틀의 크기를 읽어 처음 크기를 다시 맞춘다(사용자가 바꾼 크기는 두고)."""
         super().showEvent(event)
+        if self._tray is not None and not self._tray_shown:
+            self._tray_shown = True  # 처음 설정을 마치기 전에도 창이 뜨면 아이콘이 생긴다
+            self._tray.show_icon()
         self._notify_account_visible()
         if self._frame_fitted:
             return
@@ -434,6 +457,71 @@ class MainWindow(QMainWindow):
         frame = self.frameGeometry().size() - self.geometry().size()
         if (frame.width() > 0 or frame.height() > 0) and self.size() == self._auto_size:
             self._fit_to_screen(frame)
+
+    # --- 트레이(SCR-07. M4 명세 3.2) ---
+
+    def _setup_tray(self, given: TrayPort | None) -> None:
+        """`UiContext.tray`가 있으면 그것을, 없으면 시스템 트레이가 있을 때만 `TrayIcon`을 쓴다.
+        트레이가 없으면 창을 닫을 때 프로그램이 끝난다(트레이 없이 숨으면 다시 열 길이 없다)."""
+        tray = given
+        if tray is None and QSystemTrayIcon.isSystemTrayAvailable():
+            tray = TrayIcon()
+        if tray is None or not tray.available():
+            return
+        self._tray = tray
+        tray.on_open(self.bring_to_front)
+        tray.on_quit(self._on_tray_quit)
+        # 창이 숨은 채 다른 창을 닫아도 앱이 끝나지 않게 한다(앱 전체의 값)
+        QApplication.setQuitOnLastWindowClosed(False)
+        # Windows가 끝날 때는 확인 창 없이 끝난다(닫기가 숨기로 막히지 않게만 한다)
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.commitDataRequest.connect(self._on_session_end)
+        self._refresh_tray_tooltip()
+
+    def _on_session_end(self, _manager: object = None) -> None:
+        self._quitting = True
+
+    def _refresh_tray_tooltip(self) -> None:
+        """"Coin Report Trader · {모드} · {멈춤 상태}". 멈춤이 없으면 멈춤 상태를 뺀다."""
+        if self._tray is None:
+            return
+        status = self._trade_status
+        user = status is not None and status.user_paused
+        error = status is not None and status.error_paused
+        live = status is not None and status.mode is Mode.LIVE
+        parts = [TRAY_TOOLTIP_NAME, BAND_MODE_LIVE if live else BAND_MODE_PAPER]
+        if user and error:
+            parts.append(BAND_PAUSE_BOTH)
+        elif user:
+            parts.append(BAND_PAUSE_USER)
+        elif error:
+            parts.append(BAND_PAUSE_ERROR)
+        self._tray.set_tooltip(" · ".join(parts))
+
+    def bring_to_front(self) -> None:
+        """창을 앞으로 낸다. 숨었거나 최소화되어 있으면 `showNormal()`부터 한다(M4 명세 3.2.3).
+        트레이의 "열기", 아이콘 두 번 누름, 한 번 더 켬이 모두 이 길이다."""
+        if not self.isVisible() or self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_tray_quit(self) -> None:
+        """메뉴의 "끝내기": 창이 숨어 있어도 SCR-06-8을 띄우고(창을 부모로 둔다), "확인"이면 끝낸다.
+        걸어 둔 주문을 취소하거나 보유를 팔지 않는다. "취소"면 아무 일도 없다."""
+        if self._ask_confirm(QUIT_TITLE, QUIT_BODY):
+            self._quitting = True
+            QApplication.quit()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """트레이가 있으면 닫기는 숨기다(풍선 알림 없이). 끝내는 길은 트레이의 "끝내기"와 Windows가
+        끝날 때(`commitDataRequest`)뿐이다. 트레이가 없으면 지금처럼 끝난다."""
+        if self._tray is not None and not self._quitting:
+            event.ignore()
+            self.hide()
+            return
+        super().closeEvent(event)
 
     def hideEvent(self, event) -> None:
         """트레이로 숨으면 계정 화면은 보이지 않는 것이다(M5 명세 3.15.4)."""
@@ -493,6 +581,7 @@ class MainWindow(QMainWindow):
             self._on_below_stop(update)
         elif isinstance(update, TradeStatusView):
             self._trade_status = update
+            self._refresh_tray_tooltip()
             self._update()
         elif isinstance(update, TodayView):
             self._today = update
@@ -531,6 +620,11 @@ class MainWindow(QMainWindow):
         시험이 모달 창에서 멈추지 않고 "확인"이나 "취소"를 고르는 길이다.
         """
         self._confirm = handler
+        # 단계 화면의 확인 창("모든 코인에 같게")도 같은 길을 거친다(M4 명세 3.2.2). 처리가 없으면
+        # 단계가 `ask_confirm`을 직접 부른다.
+        steps_handler = None if handler is None else lambda title, body, _ok: handler(title, body)
+        self._first_setup.set_confirm_handler(steps_handler)
+        self._settings.set_confirm_handler(steps_handler)
 
     def set_save_dialog_handler(self, handler: SaveDialogHandler | None) -> None:
         """파일 저장 창 대신 `handler(처음 이름)`을 부르게 한다. `None`이면 진짜 저장 창을 띄운다.
@@ -1305,6 +1399,12 @@ class MainWindow(QMainWindow):
         elif code == "A-12":  # 현황 화면의 오늘 요약(M3 명세 3.17.6)
             select_screen(self, ScreenId.STATUS)
             self._scroll_page_to(self._status, self._status.today_widget())
+        elif code == CODE_STARTUP_FAILED:  # A-21: 현황 화면 맨 위(M4 명세 3.9.6)
+            select_screen(self, ScreenId.STATUS)
+            self._scroll_page_to(self._status, None)
+        elif code == CODE_KEY_EXPIRY:  # A-32: 설정 화면의 업비트 키 묶음(M4 명세 3.9.6)
+            select_screen(self, ScreenId.SETTINGS)
+            self._scroll_page_to(self._settings, self._settings.key_widget())
         elif code == "A-23":  # 현황 화면 맨 위
             select_screen(self, ScreenId.STATUS)
             self._scroll_page_to(self._status, None)
@@ -1326,7 +1426,10 @@ class MainWindow(QMainWindow):
                 select_screen(self, ScreenId.REPORTS)
         elif code == "A-29":
             stage = alert.detail.stage if alert.detail is not None else None
-            if stage == STAGE_SETTINGS_SAVE:
+            if stage == STAGE_DUE_SAVE:  # 코인이 없다: 현황 화면 맨 위(M2 명세 3.12.6의 "그 밖")
+                select_screen(self, ScreenId.STATUS)
+                self._scroll_page_to(self._status, None)
+            elif stage == STAGE_SETTINGS_SAVE:
                 select_screen(self, setup)
             elif stage in (STAGE_WEBHOOK_SAVE, STAGE_WEBHOOK_DELETE):
                 select_screen(self, ScreenId.STATUS)  # 알림센터(탭은 바꾸지 않는다)
@@ -1517,6 +1620,10 @@ def create_main_window(context: UiContext) -> MainWindow:
       자리를 바꾸려면 `select_screen(window, screen_id)`나 `screenNav` 목록에서 고른다.
     - 경고 색: 글 라벨의 동적 속성 `tone`("normal" 또는 "warning")으로 알아본다
       (`coin_report_trader.ui.widgets.TONE_PROPERTY`). 글이 없는 라벨은 숨겨져 있다(`isHidden()`).
+    - 트레이(4단계. M4 명세 3.2): `UiContext.tray`가 있거나 시스템 트레이가 있으면 창을 닫을 때 숨고
+      계속 돈다. 메뉴의 객체 이름은 `trayOpen`("열기"), `trayQuit`("끝내기")이고 아이콘 두 번 누름은
+      "열기"와 같다. "끝내기"는 창을 부모로 둔 SCR-06-8(확인 창 길)을 거친다. 숨은 창은
+      `window.bring_to_front()`로 다시 연다. 트레이가 없으면 창을 닫을 때 끝난다.
     - 확인 창: `window.set_confirm_handler(handler)`로 `handler(제목, 본문) -> bool`을 걸면 창을
       띄우지 않고 그 값("확인"이면 참)으로 답한다. 걸지 않으면 진짜 확인 창이 뜬다. 창의 모양은
       `coin_report_trader.ui.dialogs.build_confirm_box`가 띄우지 않고 만들어 주며, 버튼은

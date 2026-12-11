@@ -4,6 +4,8 @@
 "다음"을 누를 수 있는지는 단계가 말한다(`reason`). 값은 단계 사이에 메모리에 있다.
 """
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -27,6 +29,8 @@ class SetupStep(QWidget):
         """`card`는 (입력 묶음 제목, 객체 이름의 가운데). 있으면 단계 안이 제목과 제목 옆 'ⓘ'가
         달린 카드 하나이고(PPT 5-1 판 5), 이름은 `firstSetup{가운데}Title`, `...Info`다."""
         super().__init__()
+        self.confirm_handler: Callable[[str, str, str], bool] | None = None
+        """확인 창을 대신 맡을 처리(창의 확인 처리. M4 명세 3.2.2). 없으면 진짜 확인 창을 띄운다."""
         self.number = number
         self.pfx = prefix
         """칸 이름의 앞머리. 처음 설정은 `firstSetup`, 설정 화면은 `settings`다."""

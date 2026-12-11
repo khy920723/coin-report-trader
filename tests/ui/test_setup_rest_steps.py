@@ -593,7 +593,7 @@ def test_s9_start_needs_the_read_checkbox(flow: SetupFlow) -> None:
     read.click()
     assert not flow.next.isEnabled()
     tip = child(flow, InfoIcon, "firstSetupNoticesInfo").toolTip()
-    assert tip.count("• ") == 7
+    assert tip.count("• ") == 8
     assert child(flow, QLabel, "firstSetupNoticesTitle").text() == "꼭 읽을 글"
 
 

@@ -1,5 +1,6 @@
 """설정 화면(설계서 6, M1 명세 4절 15번)."""
 
+from collections.abc import Callable
 from datetime import date
 
 from PySide6.QtCore import QTimer, Signal
@@ -371,8 +372,13 @@ class SettingsScreen(QWidget):
         return self._live_fields.first_error_widget()
 
     def key_widget(self) -> QWidget:
-        """업비트 키 묶음(계정 화면의 "업비트 키 넣으러 가기"가 가는 곳)."""
+        """업비트 키 묶음(계정 화면의 "업비트 키 넣으러 가기"와 알림 A-32가 가는 곳)."""
         return self._key_card
+
+    def set_confirm_handler(self, handler: Callable[[str, str, str], bool] | None) -> None:
+        """단계의 확인 창을 창의 확인 처리로 돌린다(M4 명세 3.2.2)."""
+        for step in self.steps:
+            step.confirm_handler = handler
 
     def coins_widget(self) -> QWidget:
         """코인 고르기(알림 A-16이 가는 곳)."""

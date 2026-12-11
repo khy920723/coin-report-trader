@@ -41,6 +41,7 @@ from coin_report_trader.ui.texts import (
     NOTICE_DISCORD_NO_ADDRESS,
     NOTICE_DISCORD_OFFLINE,
     NOTICE_PERSONAL,
+    NOTICE_SLEEP,
     NOTICE_STOP_OFF,
     NOTICES_TITLE,
     TO_SETTINGS_TEXT,
@@ -106,6 +107,7 @@ class SetupScreen(QWidget):
             info_text(
                 ADVICE_NOTICE,
                 NOTICE_STOP_OFF,
+                NOTICE_SLEEP,
                 NOTICE_AUTO_ORDER,
                 NOTICE_DISCORD_OFFLINE,
                 NOTICE_DISCORD_NO_ADDRESS,
@@ -131,6 +133,10 @@ class SetupScreen(QWidget):
         self.flow.coin_step.retry_requested.connect(self.retry_requested)
 
     # --- 창이 부르는 것 ---
+
+    def set_confirm_handler(self, handler: Callable[[str, str, str], bool] | None) -> None:
+        """단계의 확인 창을 창의 확인 처리로 돌린다(M4 명세 3.2.2)."""
+        self.flow.set_confirm_handler(handler)
 
     def load_saved(self, view: SettingsView) -> None:
         """저장된 값을 채운다(예전 기록이면 저장된 값이 처음 값이다. 3.4.4)."""

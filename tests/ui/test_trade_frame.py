@@ -476,7 +476,13 @@ def test_the_status_title_has_the_info_icon_and_the_error_pause_line(window):
     _done(window)
     status = _status(window)
     icon = _find(status, InfoIcon, "statusIntroInfo")
-    assert icon.toolTip() == "PC가 꺼져 있으면 손절이 없습니다."
+    assert icon.toolTip() == "\n".join(
+        (
+            "• PC가 꺼져 있으면 손절이 없습니다.",
+            "• 이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
+            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다.",
+        )
+    )
     assert icon.accessibleName() == "현황 설명"
     line = _find(status, QLabel, "statusErrorPause")
     assert line.isHidden()

@@ -48,7 +48,7 @@ from coin_report_trader.core.texts import (
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.alert_center import AlertCenter
 from coin_report_trader.ui.cards import Card, CardGrid, title_row
-from coin_report_trader.ui.info_icon import InfoIcon
+from coin_report_trader.ui.info_icon import InfoIcon, info_text
 from coin_report_trader.ui.screens import TITLE_NAME, screen_object_name, title_label
 from coin_report_trader.ui.state import Message
 from coin_report_trader.ui.texts import (
@@ -56,6 +56,7 @@ from coin_report_trader.ui.texts import (
     LAST_CANDLE_INCOMPLETE,
     LOADING_TEXT,
     NO_CANDLES_YET,
+    NOTICE_SLEEP,
     NOTICE_STOP_OFF,
     REPORT_VIEW_TEXT,
     RETRY_TEXT,
@@ -574,7 +575,11 @@ class StatusScreen(QWidget):
         title_line.setSpacing(theme.ICON_GAP)
         title_line.addWidget(title_label(SCREEN_TITLES[ScreenId.STATUS], TITLE_NAME))
         title_line.addWidget(
-            InfoIcon(SCREEN_TITLES[ScreenId.STATUS], NOTICE_STOP_OFF, "statusIntroInfo")
+            InfoIcon(
+                SCREEN_TITLES[ScreenId.STATUS],
+                info_text(NOTICE_STOP_OFF, NOTICE_SLEEP),
+                "statusIntroInfo",
+            )
         )
         title_line.addStretch(1)
         layout.addLayout(title_line)

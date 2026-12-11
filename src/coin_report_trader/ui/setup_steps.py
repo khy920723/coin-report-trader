@@ -366,13 +366,19 @@ class PerCoinStep(SetupStep):
     def apply_locks(self) -> None:
         """실거래 중의 잠금(설정 화면. M5 명세 3.7.4)을 새로 만든 칸 묶음에 다시 건다."""
 
+    def _ask_confirm(self, title: str, body: str, ok_text: str) -> bool:
+        """창의 확인 처리가 있으면 그것을 거치고, 없으면 확인 창을 띄운다(M4 명세 3.2.2)."""
+        if self.confirm_handler is not None:
+            return self.confirm_handler(title, body, ok_text)
+        return ask_confirm(self, title, body, ok_text)
+
     def _on_check_clicked(self, checked: bool) -> None:
         if checked:
             self.values.per_coin[self.number] = True
             self.load()
             return
-        if self.values.differs(self.number) and not ask_confirm(
-            self, SETUP_SAME_FOR_ALL_TITLE, SETUP_SAME_FOR_ALL_BODY, "확인"
+        if self.values.differs(self.number) and not self._ask_confirm(
+            SETUP_SAME_FOR_ALL_TITLE, SETUP_SAME_FOR_ALL_BODY, "확인"
         ):
             self.check.blockSignals(True)
             self.check.setChecked(True)

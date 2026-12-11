@@ -15,8 +15,8 @@ from datetime import UTC, datetime
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
-from coin_report_trader.core import ErrorPauseCause, Mode, TradeStatusView
-from coin_report_trader.core.texts import kst_when_text
+from coin_report_trader.core import ErrorPauseCause, Mode, StartupStep, TradeStatusView
+from coin_report_trader.core.texts import kst_when_text, startup_step_text
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.texts import (
     BAND_MODE_LIVE,
@@ -157,8 +157,14 @@ class TradeBand(QFrame):
         self._resume_note.setVisible(blocked is not None)
         self._stop_off.setVisible(status is not None and status.stop_loss_off)
         step = status.starting_step if status is not None else None
-        self._starting.setText(step or "")
-        self._starting.setVisible(bool(step))
+        # `StartupStep`이면 단계의 글, 그냥 글(3단계의 꼴)이면 그대로 보인다(`StartupStep`이
+        # `StrEnum`이므로 먼저 본다). 다시 시도하는 동안은 `error` 색, 아니면 기본 글 색이다
+        # (M4 명세 3.9.3).
+        text = startup_step_text(step) if isinstance(step, StartupStep) else (step or "")
+        retry = status is not None and status.starting_retry
+        self._starting.setText(text)
+        self._starting.setStyleSheet(_tag_style(theme.ERROR if retry else theme.TEXT, bold=False))
+        self._starting.setVisible(bool(text))
         self._alerts.setText(band_alerts_text(unseen))
         self._alerts.setVisible(unseen > 0)
         # 처음 설정 전에는 두 단추 모두 누를 수 없다. 사용자 멈춤 동안 "멈춤"은 달라지지 않으므로
