@@ -205,10 +205,15 @@ def test_b44_raising_the_count_reaches_back_for_the_missing_bars(rigs) -> None:
     # 거슬러 받는다(`missing` 380 = 200 + 180).
     later = [(r.to, r.count) for r in rig.quote.candle_requests(AAA, HOUR)[before:]]
     assert later == [(None, 1), (candles[400].start, 200), (candles[200].start, 180)]
-    assert rig.fetched_at(AAA) == fetched
+    # 켤 때의 네트워크 확인이 요청 간격으로 시계를 움직여, 그 뒤의 받기가 쓴 때는 처음 값 뒤다
+    # (지워지지 않는다. M4 명세 3.4)
+    kept = rig.fetched_at(AAA)
+    assert kept is not None
+    assert fetched <= kept <= fetched + timedelta(seconds=5)
     views = rig.sink.coin(AAA)
     assert views
-    assert all(v.fetched_at == fetched for v in views)  # 저장 뒤에 화면에 간 값도 처음 값이다
+    within = timedelta(seconds=5)
+    assert all(fetched <= v.fetched_at <= fetched + within for v in views)  # 화면에 간 값도 같다
     stored = rig.stored(AAA, HOUR)
     assert stored == candles[20:]
     last = views[-1]
