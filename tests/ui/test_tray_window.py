@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fakes.tray import FakeTray
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QCloseEvent
+from PySide6.QtGui import QAction, QCloseEvent, QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -281,6 +281,28 @@ def test_without_a_tray_object_the_window_follows_the_system(qapp):
     assert (window._tray is not None) is expected
     assert QApplication.quitOnLastWindowClosed() is (not expected)
     window._quitting = True
+    window.close()
+    window.deleteLater()
+
+
+COMMIT_DATA = "2commitDataRequest(QSessionManager&)"
+
+
+def test_a_window_with_a_tray_connects_to_the_session_end_signal(qapp):
+    app = QGuiApplication.instance()
+    before = app.receivers(COMMIT_DATA)
+    window = _make(qapp, FakeTray())
+    assert app.receivers(COMMIT_DATA) == before + 1  # `commitDataRequest`에 처리를 이었다
+    window._quitting = True
+    window.close()
+    window.deleteLater()
+
+
+def test_a_window_without_a_tray_does_not_connect_to_the_session_end_signal(qapp):
+    app = QGuiApplication.instance()
+    before = app.receivers(COMMIT_DATA)
+    window = _make(qapp, FakeTray(available=False))
+    assert app.receivers(COMMIT_DATA) == before
     window.close()
     window.deleteLater()
 
