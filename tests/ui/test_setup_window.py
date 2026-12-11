@@ -53,7 +53,6 @@ from coin_report_trader.ui import (
     current_screen,
     screen_widget,
     select_screen,
-    setup_steps,
     theme,
 )
 from coin_report_trader.ui.texts import HOLDING_REMOVE_TITLE, METHOD_TIPS, holding_remove_body
@@ -231,10 +230,10 @@ def test_settings_per_coin_values_differ_per_coin_and_are_saved(window, actions:
 
 
 def test_settings_turning_per_coin_off_with_different_values_asks(
-    window, actions: Actions, monkeypatch
+    window, actions: Actions
 ) -> None:
     asked: list[tuple] = []
-    monkeypatch.setattr(setup_steps, "ask_confirm", lambda *a: asked.append(a) or True)
+    window.set_confirm_handler(lambda title, body: asked.append((title, body)) or True)
     screen = settings(window)
     box = find(screen, QCheckBox, "settingsPerCoin3")
     box.click()
@@ -242,7 +241,7 @@ def test_settings_turning_per_coin_off_with_different_values_asks(
     find(screen, QLineEdit, f"settingsAddRatio_{B}").setText("21")
     box.click()
     assert len(asked) == 1
-    assert asked[0][1:3] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
+    assert asked[0] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
     find(screen, QPushButton, "settingsSave").click()
     trade = actions.saves[-1][1]["trade"]
     assert (trade.coin(A).add_ratio, trade.coin(B).add_ratio) == (22, 22)
