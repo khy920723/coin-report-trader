@@ -90,10 +90,13 @@ def test_e1_e2_closing_hides_the_window_the_rounds_go_on_and_the_tray_open_shows
     seen: dict[str, Any] = {}
 
     def to_history_then_close(app: App) -> bool:
-        if not app.idle():
+        QApplication.processEvents()
+        # 창이 처음 화면(현황)을 고른 뒤에 옮긴다(그 뒤에 온 값이 화면을 되돌리지 않게)
+        if not app.idle() or current_screen(app.window) is not ScreenId.STATUS:
             return False
         select_screen(app.window, ScreenId.HISTORY)  # E2: 숨기 전 화면이 기록 화면
         QApplication.processEvents()
+        assert current_screen(app.window) is ScreenId.HISTORY
         assert app.window.isVisible()
         app.window.close()  # E1: 창을 닫음
         return True
