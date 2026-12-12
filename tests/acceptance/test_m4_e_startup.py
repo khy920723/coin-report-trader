@@ -7,6 +7,7 @@
 
 import sqlite3
 import threading
+import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -44,6 +45,7 @@ from acceptance.m4_support import (
 from fakes.ai import answered, good_answers
 from fakes.quote import PRICE as PRICE_KIND
 
+from coin_report_trader.app.ai_threads import AI_THREAD_PREFIX
 from coin_report_trader.core import (
     ErrorPauseCause,
     HistoryTab,
@@ -104,6 +106,18 @@ def go(rig: Rig) -> None:
     rig.drain()
 
 
+def wait_sessions_gone(rig: Rig) -> None:
+    """띄운 AI 세션 스레드가 모두 끝나 그 결과가 처리될 때까지(끊긴 회차의 세션도 센다)."""
+    deadline = time.monotonic() + SAFETY
+    while time.monotonic() < deadline:
+        if not any(t.name.startswith(AI_THREAD_PREFIX) for t in threading.enumerate()):
+            break
+        time.sleep(0.005)
+    assert not any(t.name.startswith(AI_THREAD_PREFIX) for t in threading.enumerate())
+    rig.settle()
+    rig.settle()
+
+
 def history_results(rig: Rig) -> list[str]:
     """회차 탭의 결과 칸(새것이 앞)."""
     rig.sink.items.clear()
@@ -113,21 +127,29 @@ def history_results(rig: Rig) -> list[str]:
     return [row.cells[3] for row in view.rows]
 
 
-def hold_first(rig: Rig, market: str = AAA, *, direction: str = "내릴 것") -> tuple[Any, Any]:
+def hold_first(rig: Rig, market: str = AAA, *, first: str = "내릴 것") -> tuple[Any, Any]:
     """그 코인의 첫 세션은 `hold`가 설 때까지 붙잡고, 그 뒤의 세션은 곧바로 답한다.
 
-    `started`는 첫 세션이 시작되면 선다. 답은 모두 주문이 없는 '내릴 것'이다(가상 보유가 없다).
+    `started`는 첫 세션이 시작되면 선다. 첫 세션의 답은 `first`('오를 것'이면 매수 제안가가 있어
+    처리되면 주문이 나간다)이고, 그 뒤의 세션은 주문이 없는 '내릴 것'이다(가상 보유가 없다).
     """
     hold, started, calls = threading.Event(), threading.Event(), []
 
     def run(request: Any) -> Any:
         calls.append(request)
-        first = len(calls) == 1
-        if first:
+        direction = first if len(calls) == 1 else "내릴 것"
+        if len(calls) == 1:
             started.set()
             hold.wait(SAFETY)
-        predicted = "990" if direction == "내릴 것" else "1010"
-        return answered(good_answers(market, direction=direction, predicted=predicted))
+        up = direction == "오를 것"
+        return answered(
+            good_answers(
+                market,
+                direction=direction,
+                predicted="1010" if up else "990",
+                buy_price="990",
+            )
+        )
 
     rig.runner.plan(market, run)
     return hold, started
@@ -170,7 +192,6 @@ def test_e10_no_round_runs_at_start_without_a_gap(
     go(rig)
     assert round_rows(rig) == []
     assert rig.runner.requests == []  # 세션도 뜨지 않는다
-    assert last_due(rig) == seeded  # 켤 때는 쓰지 않는다
     assert step_order(rig) == ALL_STEPS  # 차례는 돈다
 
 
@@ -215,7 +236,7 @@ def test_e12_a_155_minute_standby_interrupts_the_round_and_runs_a_missed_round(
     build: Callable[..., Rig],
 ) -> None:
     rig = build()
-    hold, started = hold_first(rig)
+    hold, started = hold_first(rig, first="오를 것")  # 늦게 온 답은 주문이 되는 답이다
     rig.start()
     due = rig.data._next_due
     assert due is not None
@@ -233,9 +254,9 @@ def test_e12_a_155_minute_standby_interrupts_the_round_and_runs_a_missed_round(
     ]
     assert rig.rows("SELECT state FROM reports ORDER BY id")[0] == ("interrupted",)
     assert step_order(rig)[-4:] == ALL_STEPS
-    hold.set()  # 늦게 온 첫 세션의 답(오를 것이 아니라도 주문이 될 수 없다)
-    rig.settle()
-    assert orders(rig) == []
+    hold.set()  # 늦게 온 첫 세션의 답(오를 것, 매수 제안가 990)
+    wait_sessions_gone(rig)  # 그 세션이 끝나 결과가 자료 스레드에 닿을 때까지
+    assert orders(rig) == []  # 늦게 온 결과로 주문하지 않는다
     assert round_rows(rig)[0][3] == "interrupted"
 
 

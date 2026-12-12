@@ -172,6 +172,11 @@ def test_e15_a_start_that_raises_the_schema_and_is_a_new_version_makes_only_the_
     assert schema_copies(root) == [OLD_SCHEMA_COPY]  # 새 `before-schema-4-…db`는 없다
     assert old.read_bytes() == b"before"  # 이미 있던 사본은 그대로다
     assert stored_version(db) == NEW_VERSION
+    after = names(root)
+    assert start(qapp) == 0  # 다시 켬
+    assert names(root) == after  # 사본이 더 늘지 않는다
+    assert len(version_copies(root)) == 1
+    assert schema_copies(root) == [OLD_SCHEMA_COPY]
     copy = open_database(root / "backups" / version_copies(root)[0])
     try:
         assert schema_version(copy) == 3  # 올리기 전의 모습이다

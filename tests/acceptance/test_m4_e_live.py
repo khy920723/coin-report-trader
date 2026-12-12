@@ -244,7 +244,10 @@ def test_e20_a_failed_open_list_does_not_hold_the_stop_check_and_the_reconcile_r
     calls = again.upbit.requests[before:]
     marks = sink.marks
     assert StartupStep.STOP_CHECK in marks  # 대조가 실패해도 손절 점검으로 간다
-    assert ACCOUNTS in names(calls[marks[StartupStep.STOP_CHECK][0] - before :])
+    assert StartupStep.MISSED in marks
+    stop_check = marks[StartupStep.STOP_CHECK][0] - before
+    missed = marks[StartupStep.MISSED][0] - before
+    assert ACCOUNTS in names(calls[stop_check:missed])  # 3의 계정 읽기(4의 것이 아니다)
     assert again.status().starting_step is None  # 차례는 막히지 않고 끝났다
     assert again.upbit_calls(*OPEN_LIST)  # 대조는 목록을 읽으려 했다
     queries = len(again.upbit_calls(*ORDER))
