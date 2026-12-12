@@ -14,7 +14,7 @@
 import json
 import time
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -122,6 +122,7 @@ def test_h4_a_live_pause_cancels_only_the_program_orders_without_a_dialog(
     locked_before = rig.upbit.balances()["AAA"][1]
     assert locked_before == D(2)
 
+    due = rig.status().next_round_utc  # 멈추기 전에 정해진 다음 회차의 때
     asked = Confirm(False)
     live.window.set_confirm_handler(asked)
     live.click("pauseButton")
@@ -137,6 +138,8 @@ def test_h4_a_live_pause_cancels_only_the_program_orders_without_a_dialog(
     requests = len(rig.runner.requests)
     posts = len(rig.upbit_calls(*ORDERS))
     rounds = rig.query("SELECT count(*) FROM rounds WHERE mode = 'live'")
+    assert due is not None
+    assert due <= rig.clock.now() + timedelta(seconds=3600)  # 다음 회차의 때가 이 두 시간 안이다
     rig.advance(3600)  # 다음 봉의 때
     rig.advance(3600)
     assert len(rig.runner.requests) == requests  # 회차와 세션이 없다
@@ -210,23 +213,34 @@ def test_h5_a_coin_whose_quote_cannot_be_read_is_retried_every_minute(
 ) -> None:
     live = _two_holdings(build)
     rig = live.rig
+    asked = len(rig.quote.price_requests(market=BBB))
+    rig.advance(60)
+    routine = len(rig.quote.price_requests(market=BBB)) - asked  # 1분 점검 혼자의 요청 수
+    assert routine >= 1
     unreadable = QuoteError("네트워크 끊김")
-    rig.quote.script(*[unreadable] * 3, kind="price", market=BBB)
+    rig.quote.script(*[unreadable] * (1 + 2 * (routine + 1)), kind="price", market=BBB)
     live.window.set_confirm_handler(Confirm(True))
     live.click("sellAllButton")
     retrying = "전량 매도: 다시 시도하는 중"
     done = "전량 매도: 끝남"
+
+    def bbb_sold() -> int:
+        return len([b for b in bodies(rig) if b["ord_type"] == "market" and b["market"] == BBB])
+
     assert rig.coin_view(AAA).sell_all == done
     assert rig.coin_view(BBB).sell_all == retrying  # 호가를 읽지 못한 코인은 다시 시도하는 중
-    sold = [b["market"] for b in bodies(rig) if b["ord_type"] == "market"]
-    assert sold == [AAA]
-    for _ in range(5):  # 읽게 되면 끝난다(1분마다 다시 한다)
-        if rig.coin_view(BBB).sell_all == done:
-            break
+    assert [b["market"] for b in bodies(rig) if b["ord_type"] == "market"] == [AAA]
+    for attempt in (1, 2):  # 1분마다 다시 읽고(점검의 요청 말고 다시 시도의 요청이 하나씩 더 는다) 읽지 못하는 동안은 팔지 않는다
+        asked = len(rig.quote.price_requests(market=BBB))
         rig.advance(60)
+        assert len(rig.quote.price_requests(market=BBB)) == asked + routine + 1, attempt
+        assert rig.coin_view(BBB).sell_all == retrying, attempt
+        assert bbb_sold() == 0, attempt
+    asked = len(rig.quote.price_requests(market=BBB))
+    rig.advance(60)  # 읽게 되면 끝난다
+    assert len(rig.quote.price_requests(market=BBB)) == asked + routine + 1
     assert rig.coin_view(BBB).sell_all == done
-    sold = [b["market"] for b in bodies(rig) if b["ord_type"] == "market"]
-    assert sold == [AAA, BBB]  # 다시 시도해 한 번만 팔았다
+    assert bbb_sold() == 1  # 다시 시도해 한 번만 팔았다
     assert len({b["identifier"] for b in bodies(rig) if b["ord_type"] == "market"}) == 2
 
 

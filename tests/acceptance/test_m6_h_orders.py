@@ -142,7 +142,11 @@ def test_h1_the_live_stop_loss_cancels_the_program_order_and_sells_all_at_market
     assert ("손절", "체결") in reasons  # 기록의 주문 탭에 손절로 남는다
     rig.worker.load_history(HistoryTab.FILLS, None, date(2026, 1, 5))
     rig.settle()
-    (fill,) = rig.sink.of(HistoryView)[-1].rows  # 체결 탭에 한 줄뿐이다
+    fills_view = rig.sink.of(HistoryView)[-1]
+    # 체결 탭에는 손절 사유 칸이 없다(M3 명세 3.15.1의 머리글: 시각, 코인, 매수·매도, 체결 가격,
+    # 체결 수량, 수수료, 실현 손익). 손절 사유는 위의 주문 탭 '까닭' 칸이 보인다.
+    assert "까닭" not in fills_view.columns
+    (fill,) = fills_view.rows  # 체결 탭에 한 줄뿐이다
     assert fill.cells[1:3] == ("AAA", "매도")
     assert len(rig.query("SELECT id FROM fills WHERE mode = 'live'")) == 1
 
