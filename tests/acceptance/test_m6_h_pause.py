@@ -230,7 +230,8 @@ def test_h5_a_coin_whose_quote_cannot_be_read_is_retried_every_minute(
     assert rig.coin_view(AAA).sell_all == done
     assert rig.coin_view(BBB).sell_all == retrying  # 호가를 읽지 못한 코인은 다시 시도하는 중
     assert [b["market"] for b in bodies(rig) if b["ord_type"] == "market"] == [AAA]
-    # 1분마다 다시 읽고(점검의 요청 말고 다시 시도의 요청이 하나씩 더 는다) 읽지 못하는 동안은 팔지 않는다
+    # 1분마다 다시 읽고(점검의 요청 말고 다시 시도의 요청이 하나씩 더 는다),
+    # 읽지 못하는 동안은 팔지 않는다
     for attempt in (1, 2):
         asked = len(rig.quote.price_requests(market=BBB))
         rig.advance(60)
