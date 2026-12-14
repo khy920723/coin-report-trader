@@ -78,11 +78,29 @@ _RESULT_TEXT_MAX: Final = 1000
 _INTEGER: Final = re.compile(r"[0-9]+")
 _PRICE: Final = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 _SLOT_BY_TITLE: Final = {title: slot for slot, title in AI_SLOT_TITLES.items()}
-_PART_TITLES: Final = (
+PART_TITLES: Final = (
     AI_SLOT_TITLES[AiSlot.SEARCH],
     AI_SLOT_TITLES[AiSlot.CANDLE],
     AI_SLOT_TITLES[AiSlot.FINAL],
 )
+"""`견준 결과`의 `part`에 쓸 수 있는 값(그 부분의 제목)."""
+
+ROW_BLANKS: Final[Mapping[RowKind, tuple[str, ...]]] = {
+    RowKind.EVIDENCE: ("part", "ref_seq", "url", "verdict", "belief", "compared", "hits"),
+    RowKind.SOURCE: ("part", "ref_seq", "verdict", "belief", "compared", "hits"),
+    RowKind.COMPARED: ("url", "belief", "compared", "hits"),
+    RowKind.CHECKLIST: ("part", "ref_seq", "url", "verdict"),
+}
+"""줄 표에서 종류마다 비워 두어야 하는 칸. `_row_reason`의 검사와 `agents`의 지시 글이 같이 쓴다."""
+
+SEARCH_ROW_COUNTS: Final = {RowKind.EVIDENCE: (1, 5), RowKind.SOURCE: (1, 10)}
+CANDLE_ROW_COUNTS: Final = {RowKind.EVIDENCE: (1, 5)}
+FINAL_ROW_COUNTS: Final = {
+    RowKind.COMPARED: (0, 10_000),
+    RowKind.CHECKLIST: (1, 20),
+    RowKind.EVIDENCE: (1, 5),
+}
+"""부분마다 줄 표의 종류와 그 줄 수의 범위(가장 적게, 가장 많게)."""
 
 
 @dataclass(frozen=True)
@@ -245,7 +263,7 @@ def _early_failure(tables: Mapping[str, _Table | None], context: JudgeContext) -
             FIELD_SEARCH_ROWS,
             search_rows,
             context,
-            {RowKind.EVIDENCE: (1, 5), RowKind.SOURCE: (1, 10)},
+            SEARCH_ROW_COUNTS,
         ),
         _check_judgment(
             FIELD_CANDLE_JUDGMENT,
@@ -253,9 +271,7 @@ def _early_failure(tables: Mapping[str, _Table | None], context: JudgeContext) -
             context,
             {"judgment": tuple(j.value for j in CandleJudgment)},
         ),
-        _check_rows(
-            FIELD_CANDLE_ROWS, tables[FIELD_CANDLE_ROWS], context, {RowKind.EVIDENCE: (1, 5)}
-        ),
+        _check_rows(FIELD_CANDLE_ROWS, tables[FIELD_CANDLE_ROWS], context, CANDLE_ROW_COUNTS),
     ):
         if reason is not None:
             return _format(reason)
@@ -271,7 +287,7 @@ def _check_final(tables: Mapping[str, _Table | None], context: JudgeContext) -> 
             FIELD_FINAL_ROWS,
             tables[FIELD_FINAL_ROWS],
             context,
-            {RowKind.COMPARED: (0, 10_000), RowKind.CHECKLIST: (1, 20), RowKind.EVIDENCE: (1, 5)},
+            FINAL_ROW_COUNTS,
         )
     if reason is None:
         reason = _compared_reason(tables[FIELD_FINAL_ROWS], context)
@@ -415,24 +431,22 @@ def _row_reason(name: str, kind: RowKind, row: Mapping[str, str]) -> str | None:
     if kind is RowKind.EVIDENCE:
         if len(text) > _EVIDENCE_MAX:
             return f"{name}의 text가 너무 깁니다."
-        return _blank(
-            name, row, ("part", "ref_seq", "url", "verdict", "belief", "compared", "hits")
-        )
+        return _blank(name, row, ROW_BLANKS[kind])
     if kind is RowKind.SOURCE:
         if len(text) > _SOURCE_MAX:
             return f"{name}의 text가 너무 깁니다."
         url = row["url"]
         if not url.startswith(("http://", "https://")) or len(url) > _URL_MAX:
             return f"{name}의 url이 정한 꼴이 아닙니다."
-        return _blank(name, row, ("part", "ref_seq", "verdict", "belief", "compared", "hits"))
+        return _blank(name, row, ROW_BLANKS[kind])
     if kind is RowKind.COMPARED:
-        if row["part"] not in _PART_TITLES:
+        if row["part"] not in PART_TITLES:
             return f"{name}의 part가 정한 값이 아닙니다."
         if _INTEGER.fullmatch(row["ref_seq"]) is None:
             return f"{name}의 ref_seq가 정수가 아닙니다."
         if row["verdict"] not in tuple(v.value for v in Verdict):
             return f"{name}의 verdict가 정한 값이 아닙니다."
-        return _blank(name, row, ("url", "belief", "compared", "hits"))
+        return _blank(name, row, ROW_BLANKS[kind])
     # 검증 목록
     if len(text) > _CHECKLIST_MAX:
         return f"{name}의 text가 너무 깁니다."
@@ -442,7 +456,7 @@ def _row_reason(name: str, kind: RowKind, row: Mapping[str, str]) -> str | None:
         return f"{name}의 compared나 hits가 정수가 아닙니다."
     if int(row["hits"]) > int(row["compared"]):
         return f"{name}의 hits가 compared보다 큽니다."
-    return _blank(name, row, ("part", "ref_seq", "url", "verdict"))
+    return _blank(name, row, ROW_BLANKS[kind])
 
 
 def _compared_reason(table: _Table | None, context: JudgeContext) -> str | None:
