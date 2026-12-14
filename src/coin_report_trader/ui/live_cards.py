@@ -75,7 +75,6 @@ from coin_report_trader.ui.texts import (
 )
 from coin_report_trader.ui.trade_band import danger_button_style
 from coin_report_trader.ui.widgets import (
-    LOCK_PROPERTY,
     make_label,
     set_role,
     set_tone,
@@ -195,6 +194,7 @@ class ModeCard(Card):
 
     live_on_requested = Signal()
     live_off_requested = Signal()
+    rounds_n_chosen = Signal(int)
 
     def __init__(self) -> None:
         super().__init__("settingsMode")
@@ -235,9 +235,7 @@ class ModeCard(Card):
             tip = ROUNDS_N_TIPS[value]
             self._n.setItemData(self._n.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
         self._n.currentIndexChanged.connect(self._tip)
-        # N을 저장하는 동작이 `UiActions`에 없어 고를 수 없다(PR 본문의 알림). 지금 값만 보인다.
-        self._n.setProperty(LOCK_PROPERTY, True)
-        self._n.setEnabled(False)
+        self._n.activated.connect(self._n_activated)  # 사용자가 고른 때만(채우기는 부르지 않는다)
         self.body.addWidget(self._n)
         self._message = make_label("", "settingsModeMessage")
         self._message.hide()
@@ -248,6 +246,11 @@ class ModeCard(Card):
         self._status: LiveStatusView | None = None
         self._paused = False
         self.render(Mode.PAPER, None, paused=False, active=False, message=None)
+
+    def _n_activated(self, index: int) -> None:
+        value = self._n.itemData(index)
+        if isinstance(value, int):
+            self.rounds_n_chosen.emit(value)
 
     def _tip(self, _index: int = 0) -> None:
         value = self._n.currentData()
@@ -293,12 +296,13 @@ class ModeCard(Card):
     def reapply(self) -> None:
         """`set_dim`이 칸을 다시 켠 뒤 단추의 쓸 수 있음을 다시 맞춘다."""
         self._apply_enabled()
-        self._n.setEnabled(False)
 
     def _apply_enabled(self) -> None:
         status = self._status
         self._on.setEnabled(self._active and status is not None and not status.blocks)
         self._off.setEnabled(self._active and self._paused)
+        # N은 모의매매에서만 바꾼다(M5 명세 3.11). 실거래 중에는 흐리다.
+        self._n.setEnabled(self._active and not self._live)
 
 
 class UpbitKeyDialog(QDialog):

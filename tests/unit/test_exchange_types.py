@@ -346,6 +346,7 @@ NEW_ACTIONS = (
     "prepare_live_on",
     "turn_live_on",
     "turn_live_off",
+    "save_live_rounds_n",
     "account_visible",
     "refresh_account",
 )

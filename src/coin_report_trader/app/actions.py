@@ -125,6 +125,9 @@ class AppActions:
     def turn_live_off(self) -> None:
         self._data.turn_live_off()
 
+    def save_live_rounds_n(self, n: int) -> None:
+        self._data.save_live_rounds_n(n)
+
     def account_visible(self, visible: bool) -> None:
         self._data.account_visible(visible)
 

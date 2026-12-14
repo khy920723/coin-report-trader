@@ -91,6 +91,41 @@ def test_a_method_change_counts_the_rounds_from_zero(build: Callable[..., LiveRi
     assert status(rig).counts == ((AAA, 0, 30),)
 
 
+def stored_n(rig: LiveRig) -> str | None:
+    rows = rig.query("SELECT value FROM settings WHERE key = 'live_rounds_n'")
+    return str(rows[0][0]) if rows else None
+
+
+def test_saving_n_writes_the_setting_and_the_status_and_block_text_use_it(
+    build: Callable[..., LiveRig],
+) -> None:
+    rig = started(build, rounds=29)
+    act(rig, lambda: rig.worker.save_live_rounds_n(10))
+    assert stored_n(rig) == '10'
+    # 설정이 바뀌면 모두 0부터 다시 센다: 모자란 회차의 글이 새 N(10)을 쓴다
+    assert status(rig).counts == ((AAA, 0, 10),)
+    assert "KRW-AAA의 모의 회차가 모자랍니다(0/10)" in status(rig).blocks
+
+
+def test_saving_the_same_n_changes_nothing(build: Callable[..., LiveRig]) -> None:
+    rig = started(build)
+    act(rig, lambda: rig.worker.save_live_rounds_n(30))
+    assert status(rig).counts == ((AAA, 30, 30),)
+
+
+def test_a_bad_n_is_not_saved(build: Callable[..., LiveRig]) -> None:
+    rig = started(build)
+    act(rig, lambda: rig.worker.save_live_rounds_n(7))
+    assert stored_n(rig) in (None, '30')
+    assert status(rig).counts == ((AAA, 30, 30),)
+
+
+def test_n_cannot_be_saved_in_live(build: Callable[..., LiveRig]) -> None:
+    rig = go_live(build)
+    act(rig, lambda: rig.worker.save_live_rounds_n(10))
+    assert stored_n(rig) in (None, '30')
+
+
 @pytest.mark.parametrize(
     "live",
     [None, LiveSettings(budget=Decimal(100_000))],

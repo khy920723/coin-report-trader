@@ -397,6 +397,7 @@ class MainWindow(QMainWindow):
         self._settings.key_delete_requested.connect(self._on_key_delete)
         self._settings.live_on_requested.connect(self._on_live_on)
         self._settings.live_off_requested.connect(self._on_live_off)
+        self._settings.rounds_n_requested.connect(self._on_rounds_n)
         self._reports.mode_chosen.connect(self._on_report_mode)
         self._account_screen.refresh_requested.connect(self._on_account_refresh)
         self._account_screen.go_key_requested.connect(self._go_account_key)
@@ -999,6 +1000,12 @@ class MainWindow(QMainWindow):
             return
         self._live_turning = True
         self._actions.turn_live_on()
+
+    def _on_rounds_n(self, n: int) -> None:
+        """설정 화면에서 고른 N을 저장하게 한다(모의매매에서만 칸이 켜진다)."""
+        if self._actions is None or self._phase is not Phase.READY:
+            return
+        self._actions.save_live_rounds_n(n)
 
     def _on_live_off(self) -> None:
         """ "모의매매로 바꾸기": SCR-06-10 뒤에 `turn_live_off`를 부른다."""
