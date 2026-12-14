@@ -734,8 +734,13 @@ def order_seed(
     return seed
 
 
-def fill_seed(market: str, pnl: str) -> Callable[[Any], None]:
-    """그날(한국 09:00 경계) 프로그램이 판 체결 하나를 심는다."""
+def fill_seed(
+    market: str,
+    pnl: str,
+    when: datetime = datetime(2026, 1, 5, 1, tzinfo=UTC),
+    uid: str = "seed-fill",
+) -> Callable[[Any], None]:
+    """그날(한국 09:00 경계) 프로그램이 판 체결 하나를 심는다(`when`은 체결한 때)."""
 
     def seed(conn: Any) -> None:
         plan = OrderPlan(
@@ -743,14 +748,14 @@ def fill_seed(market: str, pnl: str) -> Callable[[Any], None]:
             Decimal(1), Decimal(1),
         )  # fmt: skip
         order = trade_store.insert_order(
-            conn, plan, mode=Mode.PAPER, uid="seed-fill", round_id=None, created_at=SEED_AT,
+            conn, plan, mode=Mode.PAPER, uid=uid, round_id=None, created_at=SEED_AT,
             judged_until=SEED_AT,
         )  # fmt: skip
         account = trade_store.read_paper_account(conn, Mode.PAPER)
         assert account is not None
         fill = FillRecord(
             0, order.order_id, Mode.PAPER, market, OrderSide.SELL, Decimal(1), Decimal(1),
-            Decimal(0), Decimal(pnl), datetime(2026, 1, 5, 1, tzinfo=UTC),
+            Decimal(0), Decimal(pnl), when,
         )  # fmt: skip
         trade_store.record_fill(conn, fill, account)
 
@@ -983,6 +988,77 @@ def test_the_daily_loss_limit_includes_exactly_the_limit_and_cancels_only_buys(
     states = [(side, state) for side, _, state in order_states(rig) if state != "filled"]
     assert states == [("buy", "canceled" if reached else "open"), ("sell", "open")]
     assert rig.codes().count("A-12") == (1 if reached else 0)
+
+
+def restarted(rig: Rig) -> Rig:
+    """앱을 껐다 켠 것과 같다: 같은 DB, 시계, 시세로 자료 스레드를 새로 만든다(되풀이는 처음)."""
+    rig.worker.stop()
+    rig.worker.join(SAFETY)
+    root = rig.db.parent
+    worker = DataWorker(
+        database_file=rig.db,
+        logs_dir=root / "logs",
+        clock=rig.clock,
+        quote=rig.quote,
+        sink=rig.sink,
+        ai=rig.runner,
+        sessions_root=root / "ai-sessions",
+    )
+    return replace(rig, worker=worker)
+
+
+def test_a12_is_once_a_day_even_after_the_app_is_restarted_and_comes_again_the_next_day(
+    build: Callable[..., Rig],
+) -> None:
+    rig = build(seed=seeds(holding_seed(AAA, "100", "100"), fill_seed(AAA, "-3100")))
+    rig.start()
+    assert rig.codes().count("A-12") == 1
+    running = [rig]
+    try:
+        for _ in range(3):  # 앱을 세 번 껐다 켜도 같은 날 A-12는 하나다
+            rig = restarted(rig)
+            running.append(rig)
+            rig.start()
+            rig.advance(60)
+            assert rig.codes().count("A-12") == 1
+        # 한국 09:00(00:00 UTC)이 지난 다음 날: 그날의 손실이 다시 한도에 닿으면 A-12가 다시 나온다
+        conn = open_database(rig.db)
+        try:
+            fill_seed(AAA, "-3100", datetime(2026, 1, 6, 0, 30, tzinfo=UTC), "seed-day2")(conn)
+        finally:
+            conn.close()
+        rig.advance((datetime(2026, 1, 6, 1, tzinfo=UTC) - rig.clock.now()).total_seconds())
+        assert rig.codes().count("A-12") == 2
+        rig = restarted(rig)
+        running.append(rig)
+        rig.start()
+        assert rig.codes().count("A-12") == 2  # 그 날도 다시 켠다고 더 생기지 않는다
+    finally:
+        for item in running[1:]:
+            item.worker.stop()
+            item.worker.join(SAFETY)
+
+
+def test_a13_is_once_a_day_per_coin_even_after_the_app_is_restarted(
+    build: Callable[..., Rig],
+) -> None:
+    rig = build()
+    rig.quote.set_markets([Market(AAA, "이름 KRW-AAA", True), Market(BBB, "이름 KRW-BBB", False)])
+    rig.start()
+    rig.answer(direction="오를 것", buy_price="99")
+    rig.round()
+    assert rig.codes().count("A-13") == 1
+    again = restarted(rig)
+    try:
+        again.start()
+        again.answer(direction="오를 것", buy_price="99", result_text="지난 결과", compared=PARTS)
+        again.round()
+        assert again.query("SELECT COUNT(*) FROM reports") == [(2,)]  # 두 번째 회차도 돌았다
+        assert again.codes().count("A-13") == 1
+        assert again.orders() == []  # 알림만 한 번이고 새로 사지는 않는다
+    finally:
+        again.worker.stop()
+        again.worker.join(SAFETY)
 
 
 # 7. 1분 점검의 판정 길(3.7.2, 3.8.4, 3.9)
