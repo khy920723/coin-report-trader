@@ -236,9 +236,9 @@ def test_c17_the_real_runner_gives_the_spec_command_agents_env_tools_and_tokens(
     assert "WebFetch" not in joined
     agents = json.loads(run["files"]["agents.json"])
     assert {name: spec["tools"] for name, spec in agents.items()} == {
-        "search_judge": "Read,WebSearch",
-        "candle_judge": "Read",
-        "final_predictor": "Read",
+        "search_judge": ["Read", "WebSearch"],
+        "candle_judge": ["Read"],
+        "final_predictor": ["Read"],
     }
     assert {name: (spec["model"], spec["effort"]) for name, spec in agents.items()} == {
         "search_judge": ("haiku", "low"),

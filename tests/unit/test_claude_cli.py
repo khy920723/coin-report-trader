@@ -358,9 +358,9 @@ def test_agents_json_has_three_agents_with_the_tools_and_the_choices_of_their_sl
     written = json.loads(record["files"]["agents.json"])
     assert list(written) == ["search_judge", "candle_judge", "final_predictor"]
     assert {name: spec["tools"] for name, spec in written.items()} == {
-        "search_judge": "Read,WebSearch",
-        "candle_judge": "Read",
-        "final_predictor": "Read",
+        "search_judge": ["Read", "WebSearch"],
+        "candle_judge": ["Read"],
+        "final_predictor": ["Read"],
     }
     assert {name: (spec["model"], spec["effort"]) for name, spec in written.items()} == {
         "search_judge": ("haiku", "low"),
@@ -368,6 +368,8 @@ def test_agents_json_has_three_agents_with_the_tools_and_the_choices_of_their_sl
         "final_predictor": ("opus", "high"),
     }
     for spec in written.values():
+        assert isinstance(spec["tools"], list)  # Claude Code 2.1.346은 글을 받지 않는다
+        assert all(isinstance(tool, str) for tool in spec["tools"])
         assert set(spec) == {"description", "prompt", "tools", "model", "effort", "omitClaudeMd"}
         assert spec["omitClaudeMd"] is True
 
@@ -734,7 +736,7 @@ def test_the_agent_prompts_carry_the_headers_and_the_no_opinion_line() -> None:
         assert rows in spec["prompt"]  # 줄 표의 머리줄
         assert agents.NO_OPINION_LINE in spec["prompt"]
         assert "장기 보유나 단기 매매에 대한 의견" in spec["prompt"]
-    assert "WebSearch" not in written["candle_judge"]["tools"]
+    assert "WebSearch" not in written["candle_judge"]["tools"]  # 배열의 원소
     assert "search_input.csv" in written["search_judge"]["prompt"]
     assert "candle_stats.csv" in written["candle_judge"]["prompt"]
     assert "final_now.csv" in written["final_predictor"]["prompt"]
