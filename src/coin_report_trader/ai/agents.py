@@ -11,10 +11,15 @@ from typing import Any, Final
 
 from coin_report_trader.ai.answers import (
     CANDLE_JUDGMENT_COLUMNS,
+    CANDLE_ROW_COUNTS,
     FINAL_JUDGMENT_COLUMNS,
+    FINAL_ROW_COUNTS,
+    PART_TITLES,
+    ROW_BLANKS,
     SEARCH_JUDGMENT_COLUMNS,
+    SEARCH_ROW_COUNTS,
 )
-from coin_report_trader.ai.csv_files import ROWS_COLUMNS
+from coin_report_trader.ai.csv_files import ROWS_COLUMNS, Row, write_csv
 from coin_report_trader.ai.inputs import (
     FILE_CANDLE_STATS,
     FILE_FINAL_LAST_JUDGMENT,
@@ -23,7 +28,15 @@ from coin_report_trader.ai.inputs import (
     FILE_FINAL_TRADES,
     FILE_SEARCH_INPUT,
 )
-from coin_report_trader.core import AI_PARTS, AiChoice, AiSlot, Effort
+from coin_report_trader.core import (
+    AI_PARTS,
+    AiChoice,
+    AiSlot,
+    Belief,
+    Effort,
+    RowKind,
+    Verdict,
+)
 
 AGENTS_FILE: Final = "agents.json"
 """세션 폴더에 쓰는 서브 에이전트 정의 파일(`--agents`에 준다)."""
@@ -93,6 +106,72 @@ def coin_session_prompt() -> str:
     return "\n".join(lines)
 
 
+_EXAMPLE_MARKET: Final = "KRW-XXX"
+_EXAMPLES: Final[Mapping[RowKind, Row]] = {
+    RowKind.EVIDENCE: Row(_EXAMPLE_MARKET, RowKind.EVIDENCE, 1, "근거 한 줄"),
+    RowKind.SOURCE: Row(
+        _EXAMPLE_MARKET, RowKind.SOURCE, 1, "출처 제목", url="https://example.com/news"
+    ),
+    RowKind.COMPARED: Row(
+        _EXAMPLE_MARKET,
+        RowKind.COMPARED,
+        1,
+        "견준 결과 한 줄",
+        part=PART_TITLES[0],
+        ref_seq=1,
+        verdict=Verdict.HIT.value,
+    ),
+    RowKind.CHECKLIST: Row(
+        _EXAMPLE_MARKET,
+        RowKind.CHECKLIST,
+        1,
+        "검증 항목",
+        belief=Belief.MEDIUM.value,
+        compared=4,
+        hits=2,
+    ),
+}
+"""종류마다 검사를 통과하는 예시 줄(시험이 `_check_rows`에 넣어 본다)."""
+
+
+def example_row_cells(kind: RowKind) -> list[str]:
+    """그 종류의 예시 줄의 칸."""
+    return _EXAMPLES[kind].cells()
+
+
+def _kind_rule(kind: RowKind, counts: Mapping[RowKind, tuple[int, int]]) -> str:
+    low, high = counts[kind]
+    amount = f"{low}~{high}줄" if low or kind is not RowKind.COMPARED else "지난 판단의 근거 줄마다"
+    blanks = ", ".join(ROW_BLANKS[kind])
+    filled = {
+        RowKind.EVIDENCE: "",
+        RowKind.SOURCE: " url은 http나 https로 시작해야 한다.",
+        RowKind.COMPARED: (
+            f" part는 {' 또는 '.join(PART_TITLES)} 가운데 하나, ref_seq는 지난 판단의 그 근거"
+            f" 줄의 번호, verdict는 {', '.join(v.value for v in Verdict)} 가운데 하나다."
+        ),
+        RowKind.CHECKLIST: (
+            f" belief는 {', '.join(b.value for b in Belief)} 가운데 하나, compared와 hits는"
+            " 정수(hits는 compared 이하)다."
+        ),
+    }[kind]
+    example = write_csv(ROWS_COLUMNS, [example_row_cells(kind)]).splitlines()[-1]
+    return (
+        f"- kind가 {kind.value}인 줄({amount}): seq는 1부터 빠짐없이 쓴다.{filled}"
+        f" 비워야 하는 칸(값 없이 쉼표만 둔다): {blanks}. 예: {example}"
+    )
+
+
+def _rows_rules(counts: Mapping[RowKind, tuple[int, int]]) -> str:
+    """줄 표의 칸 규칙: market은 입력 파일의 값 그대로, kind는 정한 값, 종류마다 비울 칸."""
+    kinds = ", ".join(kind.value for kind in counts)
+    head = (
+        f"줄 표의 kind에는 {kinds}만 쓴다. market에는 입력 파일의 market 값을 그대로 쓴다."
+        " 종류마다 칸 규칙이 다르다(예시의 market은 자리 표시다):"
+    )
+    return "\n".join([head, *(_kind_rule(kind, counts) for kind in counts)])
+
+
 def _prompt(slot: AiSlot) -> str:
     if slot is AiSlot.SEARCH:
         body = [
@@ -106,6 +185,7 @@ def _prompt(slot: AiSlot) -> str:
             + _header(ROWS_COLUMNS)
             + " (근거 1~5줄 300자 이하, 출처 1~10줄 제목 200자 이하와 http나 https로 시작하는"
             " 500자 이하의 주소. 번호는 종류마다 1부터 빠짐없이).",
+            _rows_rules(SEARCH_ROW_COUNTS),
         ]
     elif slot is AiSlot.CANDLE:
         body = [
@@ -115,6 +195,7 @@ def _prompt(slot: AiSlot) -> str:
             + _header(CANDLE_JUDGMENT_COLUMNS)
             + " (judgment는 오름이나 내림, 한 줄).",
             "줄 표(candle_rows)의 머리줄: " + _header(ROWS_COLUMNS) + " (근거 1~5줄 300자 이하).",
+            _rows_rules(CANDLE_ROW_COUNTS),
         ]
     else:
         body = [
@@ -126,6 +207,7 @@ def _prompt(slot: AiSlot) -> str:
             + _header(ROWS_COLUMNS)
             + " (견준 결과는 지난 판단의 근거 줄마다 한 줄, 검증 목록 1~20줄 항목 100자 이하,"
             " 근거 1~5줄 300자 이하).",
+            _rows_rules(FINAL_ROW_COUNTS),
             "판단 표(final_judgment)의 머리줄: "
             + _header(FINAL_JUDGMENT_COLUMNS)
             + " (result_text 1,000자 이하, direction은 오를 것이나 내릴 것, predicted_reason은"
