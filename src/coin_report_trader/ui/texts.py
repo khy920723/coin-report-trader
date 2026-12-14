@@ -374,7 +374,22 @@ BUDGET_INFO: Final = (
     "코인 예산은 예산 × 투자 비율입니다.",
     "고른 코인의 투자 비율을 합하면 100%여야 합니다. 예산이 고른 코인 전체의 매수 상한입니다.",
 )
+METHOD_TREND_TEXT: Final = (
+    "오를 때 사고 내릴 때 팔기. 보유 중에는 '오를 것'이고 현재가가 평균 매수가보다 "
+    "높을 때만 더 삽니다."
+)
+METHOD_MEAN_REVERSION_TEXT: Final = (
+    "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 삽니다."
+)
+METHOD_TIPS: Final = {
+    "mean_reversion": METHOD_MEAN_REVERSION_TEXT,
+    "trend": METHOD_TREND_TEXT,
+}
+"""매매 방식 라디오의 툴팁. 같은 글이 '매수 비율' 'ⓘ'(`RATIO_INFO`)의 맨 앞 두 줄에도 있다."""
+
 RATIO_INFO: Final = (
+    f"추세추종: {METHOD_TREND_TEXT}",
+    f"평균회귀: {METHOD_MEAN_REVERSION_TEXT}",
     "허용 범위: 판단의 주문 가격(추세추종은 제안가, 평균회귀는 예측 가격)에서 이 % 안의 가격이면 "
     "사고팝니다. 살 때는 주문 가격보다 이 %만큼 높은 가격까지, 팔 때는 이 %만큼 낮은 가격까지 "
     "겁니다.",
@@ -383,15 +398,6 @@ RATIO_INFO: Final = (
     "모의매매 수수료율: 살 때와 팔 때 각각 0.05%",
 )
 LIMITS_INFO: Final = "모의매매를 시작하기 위한 예시 값이고 투자 판단이 아닙니다."
-METHOD_TIPS: Final = {
-    "mean_reversion": (
-        "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 삽니다."
-    ),
-    "trend": (
-        "오를 때 사고 내릴 때 팔기. 보유 중에는 '오를 것'이고 현재가가 평균 매수가보다 "
-        "높을 때만 더 삽니다."
-    ),
-}
 
 # 칸 이름(별표는 꼭 넣는 칸, `{코인}`은 코인 기호)
 BUDGET_LABEL: Final = "예산(원)"
