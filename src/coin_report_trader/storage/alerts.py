@@ -92,6 +92,31 @@ def list_alerts(conn: sqlite3.Connection) -> tuple[AlertView, ...]:
     return tuple(_to_view(row) for row in rows)
 
 
+def alert_exists_between(
+    conn: sqlite3.Connection,
+    *,
+    mode: Mode,
+    code: str,
+    coin: str | None,
+    start: datetime,
+    end: datetime,
+) -> bool:
+    """`start` 이상 `end` 미만에 그 모드의 그 코드(`coin`이 `None`이면 코인 없는 것, 아니면 그
+    코인)의 알림이 표에 있는지. "하루에 한 번"이 다시 켠 뒤에도 지켜지게 하려고 `app`이 본다."""
+    sql = (
+        "SELECT 1 FROM alerts WHERE mode = ? AND code = ?"
+        " AND created_utc >= ? AND created_utc < ?"
+    )
+    params: list[object] = [Mode(mode).value, code, format_utc(start), format_utc(end)]
+    if coin is None:
+        sql += " AND coin IS NULL"
+    else:
+        sql += " AND coin = ?"
+        params.append(coin)
+    with translate_errors("알림 읽기"):
+        return conn.execute(f"{sql} LIMIT 1", params).fetchone() is not None
+
+
 def count_unseen(conn: sqlite3.Connection) -> Mapping[AlertCategory, int]:
     """분류마다 아직 보지 않은 알림의 수(`AlertsView.unseen`). 모든 분류가 키로 있다."""
     with translate_errors("안 본 알림 세기"):

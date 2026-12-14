@@ -85,6 +85,7 @@ from coin_report_trader.core.texts import (
     order_summary_text,
     trade_balance_line,
 )
+from coin_report_trader.storage import alerts as alert_store
 from coin_report_trader.storage import reports as report_store
 from coin_report_trader.storage import trading as trade_store
 from coin_report_trader.storage.backups import DAY_START_HOUR, backup_day
@@ -765,10 +766,27 @@ class TradeMixin:
         for order in trade_store.list_open_orders(self._conn, self._mode):
             if order.side is OrderSide.BUY:
                 self._cancel_order(order)
-        self._emit_alert(
-            alert_rules.daily_loss(), self._rules.want_a12(start.date()), module=_MODULE
-        )
+        self._emit_alert(alert_rules.daily_loss(), self._want_a12(start, end), module=_MODULE)
         return True
+
+    def _want_a12(self, start: datetime, end: datetime) -> bool:
+        """A-12는 그날 한 번: 이 실행이 이미 냈거나 표에 그날 그 모드의 A-12가 있으면(다시 켜기 전에
+        낸 것) 만들지 않는다."""
+        wanted = self._rules.want_a12(start.date())
+        stored = alert_store.alert_exists_between(
+            self._conn, mode=self._mode, code=alert_rules.CODE_DAILY_LOSS, coin=None,
+            start=start, end=end,
+        )  # fmt: skip
+        return wanted and not stored
+
+    def _want_a13(self, market: str, start: datetime, end: datetime) -> bool:
+        """A-13은 코인마다 그날 한 번(다시 켠 뒤에도. `_want_a12`와 같다)."""
+        wanted = self._rules.want_a13(market, start.date())
+        stored = alert_store.alert_exists_between(
+            self._conn, mode=self._mode, code=alert_rules.CODE_CAUTION, coin=market,
+            start=start, end=end,
+        )  # fmt: skip
+        return wanted and not stored
 
     # --- 주문 하나의 동작 ------------------------------------------------------------------------
 
@@ -1309,12 +1327,12 @@ class TradeMixin:
     def _limit_alert(self, market: str, reason: NoOrderReason) -> None:
         """한도에 걸린 까닭의 알림(3.8.2의 표)."""
         now = self._clock.now()
-        day = _day_bounds(now)[0].date()
+        start, end = _day_bounds(now)
         if reason is NoOrderReason.DAILY_LOSS_LIMIT:
-            self._emit_alert(alert_rules.daily_loss(), self._rules.want_a12(day), module=_MODULE)
+            self._emit_alert(alert_rules.daily_loss(), self._want_a12(start, end), module=_MODULE)
         elif reason is NoOrderReason.CAUTION:
             spec = alert_rules.caution(market)
-            self._emit_alert(spec, self._rules.want_a13(market, day), module=_MODULE)
+            self._emit_alert(spec, self._want_a13(market, start, end), module=_MODULE)
         elif reason is NoOrderReason.SETTINGS_CHECK:
             spec = alert_rules.min_order_changed()
             self._emit_alert(spec, self._rules.want_a15(), module=_MODULE)
