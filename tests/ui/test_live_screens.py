@@ -118,6 +118,9 @@ class Actions:
     def turn_live_off(self) -> None:
         self.calls.append(("turn_live_off",))
 
+    def save_live_rounds_n(self, n) -> None:
+        self.calls.append(("save_live_rounds_n", n))
+
     def account_visible(self, visible) -> None: ...
 
     def refresh_account(self) -> None: ...
@@ -663,9 +666,25 @@ def test_the_n_choice_lists_the_four_values_with_their_tips(window):
     assert combo.currentData() == 30  # 처음 값
 
 
-def test_the_n_choice_is_not_usable_until_the_backend_can_save_it(window):
+def test_the_n_choice_is_usable_in_paper_and_saves_the_chosen_value(window, actions):
     _done(window)
-    window.apply(_live_status())
+    window.apply(_live_status(counts=(("KRW-AAA", 3, 30),)))
+    combo = _find(_settings(window), QComboBox, "settingsLiveRoundsN")
+    assert combo.isEnabled()
+    combo.setCurrentIndex(combo.findData(10))
+    combo.activated.emit(combo.currentIndex())
+    assert actions.calls[-1] == ("save_live_rounds_n", 10)
+
+
+def test_filling_the_n_choice_from_a_status_does_not_save(window, actions):
+    _done(window)
+    window.apply(_live_status(counts=(("KRW-AAA", 3, 100),)))
+    assert "save_live_rounds_n" not in actions.names()
+
+
+def test_the_n_choice_is_dim_in_live(window):
+    _done(window)
+    window.apply(_live_status(Mode.LIVE, counts=(("KRW-AAA", 3, 30),)))
     assert not _find(_settings(window), QComboBox, "settingsLiveRoundsN").isEnabled()
 
 

@@ -67,6 +67,7 @@ from coin_report_trader.storage.settings import (
     read_live_rounds_n,
     read_trade_mode,
     write_key_created,
+    write_live_rounds_n,
     write_trade_mode,
 )
 from coin_report_trader.trading.live import (
@@ -149,12 +150,14 @@ class LiveTask:
     """키 지우기와 실거래 켜기·끄기의 동작 이름."""
 
     kind: str
+    value: int | None = None
 
 
 LIVE_DELETE_KEY: Final = "delete_key"
 LIVE_PREPARE: Final = "prepare"
 LIVE_TURN_ON: Final = "turn_on"
 LIVE_TURN_OFF: Final = "turn_off"
+LIVE_SET_N: Final = "set_n"
 
 
 def live_ratio_key(market: str) -> str:
@@ -233,6 +236,9 @@ class LiveMixin:
     def turn_live_off(self) -> None:
         self._put(LiveTask(LIVE_TURN_OFF))
 
+    def save_live_rounds_n(self, n: int) -> None:
+        self._put(LiveTask(LIVE_SET_N, n))
+
     # --- 자료 스레드: 동작의 차례 -----------------------------------------------------------
 
     def _run_live_task(self, task: KeyTask | LiveTask) -> None:
@@ -246,6 +252,22 @@ class LiveMixin:
             self._do_turn_live_on()
         elif task.kind == LIVE_TURN_OFF:
             self._do_turn_live_off()
+        elif task.kind == LIVE_SET_N and task.value is not None:
+            self._do_save_rounds_n(task.value)
+
+    def _do_save_rounds_n(self, n: int) -> None:
+        """설정 화면에서 고른 N을 `live_rounds_n`에 쓴다(M5 명세 3.9). 모의매매에서만 바꾸고,
+        바뀌면 '설정 바뀜'(`n_changed`)을 남겨 모든 코인의 모의 회차를 0부터 다시 센다."""
+        if self._conn is None or not self._trade_active() or self._mode is not Mode.PAPER:
+            self._post_live_status()
+            return
+        try:
+            if read_live_rounds_n(self._conn) != n:
+                write_live_rounds_n(self._conn, n)
+                self._setting_event(trade_store.SETTING_N_CHANGED, None, str(n), self._clock.now())
+        except (StorageError, ValueError) as exc:
+            log.warning("모의 회차 수 N을 저장하지 못했습니다: %s", exc)
+        self._post_live_status()
 
     # --- 보관소와 키(3.8) -----------------------------------------------------------------------
 

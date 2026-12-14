@@ -129,6 +129,7 @@ class SettingsScreen(QWidget):
     key_delete_requested = Signal()
     live_on_requested = Signal()
     live_off_requested = Signal()
+    rounds_n_requested = Signal(int)
 
     def __init__(self, actions: UiActions | None = None) -> None:
         super().__init__()
@@ -221,6 +222,7 @@ class SettingsScreen(QWidget):
         self._key_card.delete_requested.connect(self.key_delete_requested)
         self._mode_card.live_on_requested.connect(self.live_on_requested)
         self._mode_card.live_off_requested.connect(self.live_off_requested)
+        self._mode_card.rounds_n_chosen.connect(self.rounds_n_requested)
         self._autostart.changed.connect(self._update_save)
         self.timer = QTimer(self)
         self.timer.setInterval(QUOTE_REFRESH_SECONDS * 1000)

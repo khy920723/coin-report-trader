@@ -445,6 +445,8 @@ class _Actions:
 
     def turn_live_off(self) -> None: ...
 
+    def save_live_rounds_n(self, n: int) -> None: ...
+
     def account_visible(self, visible: bool) -> None: ...
 
     def refresh_account(self) -> None: ...
@@ -544,6 +546,7 @@ def test_ui_actions_has_the_actions_of_the_spec() -> None:
         "prepare_live_on",
         "turn_live_on",
         "turn_live_off",
+        "save_live_rounds_n",
         "account_visible",
         "refresh_account",
     }
