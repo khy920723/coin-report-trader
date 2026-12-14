@@ -198,6 +198,25 @@ def judge(result: SessionResult, context: JudgeContext) -> Judged:
 # --- 읽기 -------------------------------------------------------------------------------------
 
 
+def _trim_blank_tail(cells: tuple[str, ...]) -> tuple[str, ...]:
+    end = len(cells)
+    while end and not cells[end - 1]:
+        end -= 1
+    return cells[:end]
+
+
+def _fit_cells(raw: tuple[str, ...], count: int) -> tuple[str, ...]:
+    """줄의 칸 수를 머리줄에 맞춘다(M2 명세 3.8 읽기 규칙): 넘치는 칸이 모두 빈 칸이면 잘라 내고,
+    모자라면 끝을 빈 칸으로 채운다. 값이 든 칸이 넘치거나 줄이 비면 그대로 둔다(맞지 않는 줄)."""
+    if not raw:
+        return raw
+    if len(raw) > count and not any(raw[count:]):
+        return raw[:count]
+    if len(raw) < count:
+        return (*raw, *("",) * (count - len(raw)))
+    return raw
+
+
 def _load(answers: Mapping[str, str], name: str, columns: Sequence[str]) -> _Table | None:
     """그 필드의 표를 읽는다. 필드가 없으면 `None`이다. 읽지 못하는 글은 머리줄이 맞지 않은 표다."""
     text = answers.get(name)
@@ -207,12 +226,14 @@ def _load(answers: Mapping[str, str], name: str, columns: Sequence[str]) -> _Tab
         header, raw_rows = read_csv(text)
     except CsvError:
         return _Table(False, (), 0, (), False)
+    header = _trim_blank_tail(tuple(cell.strip('"').strip() for cell in header))
     if header != tuple(columns):
         return _Table(False, (), 0, (), False)
     rows: list[dict[str, str]] = []
     broken_kinds: list[str] = []
     multiline = False
     for raw in raw_rows:
+        raw = _fit_cells(raw, len(columns))
         if len(raw) != len(columns):
             broken_kinds.append(raw[1] if len(raw) > 1 else "")
             continue

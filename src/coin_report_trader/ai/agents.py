@@ -97,8 +97,8 @@ def coin_session_prompt() -> str:
         "다른 일(파일 읽기, 검색)은 스스로 하지 않는다.",
         "Agent 도구로 서브 에이전트를 부를 때 model과 effort를 넘기지 않는다.",
         f"{search}와 {candle}의 답을 받으면 {final}를 부르는 글에 두 답의 CSV 글을 그대로 붙인다.",
-        f"{search}의 search_status가 실패이거나 출처가 없거나, {search}나 {candle}의 답이"
-        f" 정한 머리줄과 줄 수, 값을 지키지 않으면 {final}를 부르지 않는다.",
+        f"{search}의 search_status가 실패이거나 출처가 없으면 {final}를 부르지 않는다.",
+        "답의 형식(칸 수, 머리줄, 줄 수, 값)은 판정하지 않는다. 앱이 검사한다.",
         "마지막에 세 부분의 답을 정한 필드(search_judgment, search_rows, candle_judgment,"
         " candle_rows, final_rows, final_judgment)에 고치지 않고 그대로 담는다.",
         _guards(),
@@ -213,7 +213,9 @@ def _prompt(slot: AiSlot) -> str:
             + " (result_text 1,000자 이하, direction은 오를 것이나 내릴 것, predicted_reason은"
             " 한 줄 200자 이하, 오를 것이면 buy_price, 내릴 것이면 sell_price가 꼭 있어야 한다).",
         ]
-    return "\n".join([*body, "줄바꿈이 든 글은 쓰지 않는다.", NO_OPINION_LINE, _guards()])
+    cells = len(ROWS_COLUMNS)
+    same = f"빈 칸도 쉼표로 자리를 지켜 줄 표의 모든 줄의 칸 수를 머리줄과 같게({cells}칸) 쓴다."
+    return "\n".join([*body, same, "줄바꿈이 든 글은 쓰지 않는다.", NO_OPINION_LINE, _guards()])
 
 
 _DESCRIPTIONS: Final[Mapping[AiSlot, str]] = {
