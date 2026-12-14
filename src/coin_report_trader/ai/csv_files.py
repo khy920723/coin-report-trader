@@ -115,8 +115,10 @@ def write_csv(columns: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
 def clean_answer_text(text: str) -> list[str]:
     """답의 글을 줄로 나눠 앞의 BOM, 앞뒤의 빈 줄, 앞뒤의 ```` ``` ```` 줄을 뗀다."""
     lines = text.removeprefix(_BOM).splitlines()
-    while lines and not lines[0].strip():
+    while lines and not lines[0].strip().removeprefix(_BOM):
         lines.pop(0)
+    if lines:
+        lines[0] = lines[0].lstrip().removeprefix(_BOM)
     while lines and not lines[-1].strip():
         lines.pop()
     if lines and lines[0].startswith(_FENCE):
