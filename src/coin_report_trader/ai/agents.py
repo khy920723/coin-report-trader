@@ -34,10 +34,10 @@ AGENT_NAMES: Final[Mapping[AiSlot, str]] = {
     AiSlot.FINAL: "final_predictor",
 }
 SLOT_BY_AGENT: Final[Mapping[str, AiSlot]] = {name: slot for slot, name in AGENT_NAMES.items()}
-AGENT_TOOLS: Final[Mapping[AiSlot, str]] = {
-    AiSlot.SEARCH: "Read,WebSearch",
-    AiSlot.CANDLE: "Read",
-    AiSlot.FINAL: "Read",
+AGENT_TOOLS: Final[Mapping[AiSlot, tuple[str, ...]]] = {
+    AiSlot.SEARCH: ("Read", "WebSearch"),
+    AiSlot.CANDLE: ("Read",),
+    AiSlot.FINAL: ("Read",),
 }
 
 GUARD_LINES: Final = (
@@ -152,7 +152,7 @@ def agents_json(choices: Sequence[AiChoice]) -> str:
         agents[AGENT_NAMES[slot]] = {
             "description": _DESCRIPTIONS[slot],
             "prompt": _prompt(slot),
-            "tools": AGENT_TOOLS[slot],
+            "tools": list(AGENT_TOOLS[slot]),
             "model": choice.model,
             "effort": Effort(choice.effort).value,
             "omitClaudeMd": True,
