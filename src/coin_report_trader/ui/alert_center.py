@@ -334,6 +334,7 @@ class AlertCenter(QWidget):
 
     def _render_list(self) -> None:
         for row in self._rows:
+            row.hide()  # 보이는 채로 부모를 떼면 따로 뜬 창이 된다
             row.setParent(None)
             row.deleteLater()
         self._rows = []
@@ -391,15 +392,15 @@ class AlertCenter(QWidget):
         detail = detail_text(alert) if alert.category in DETAIL_CATEGORIES else None
         label = make_label(detail or "", f"alertDetail_{alert.id}")
         set_role(label, theme.ROLE_SUB)
+        outer.addWidget(label)  # 부모를 먼저 받은 뒤에 보인다(부모 없이 보이면 따로 뜬 창이 된다)
         label.setVisible(detail is not None and alert.id in self._expanded)
-        outer.addWidget(label)
         if detail is not None:
             # 오류·기타 알림: 줄은 펼치고 접으며, 펼친 글의 "가 보기"가 그 곳으로 간다.
             go = QPushButton(GO_TEXT)
             go.setObjectName(f"alertGo_{alert.id}")
-            go.setVisible(alert.id in self._expanded)
             go.clicked.connect(lambda _checked=False, a=alert: self.go_requested.emit(a))
             outer.addWidget(go, 0, Qt.AlignmentFlag.AlignLeft)
+            go.setVisible(alert.id in self._expanded)
             line.clicked.connect(lambda i=alert.id, w=label, g=go: self._toggle(i, w, g))
         else:
             line.clicked.connect(lambda a=alert: self.go_requested.emit(a))
