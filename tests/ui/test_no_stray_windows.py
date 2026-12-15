@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMenu,
-    QPushButton,
+        QPushButton,
     QWidget,
 )
 
@@ -64,6 +64,23 @@ def finder(qapp: QApplication):
     qapp.removeEventFilter(found)
 
 
+@pytest.fixture
+def window(qapp: QApplication):
+    """메인 창을 만들고, 시험이 끝나면 지워서 다른 시험의 창 세기를 어지럽히지 않는다."""
+    made = create_main_window(UiContext("0.0.1", "X", None))
+    made.show()
+    yield made
+    made.close()
+    made.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.fixture
+def already_open(qapp: QApplication) -> set[int]:
+    """시험 앞서 다른 시험이 남긴 보이는 창은 세지 않는다."""
+    return {id(w) for w in QApplication.topLevelWidgets() if w.isVisible()}
+
+
 def _alert(alert_id: int, category: AlertCategory, **changes) -> AlertView:
     values = {
         "id": alert_id,
@@ -101,17 +118,15 @@ def _rows(window: QWidget) -> list[QWidget]:
     return [w for w in window.findChildren(QWidget) if w.objectName().startswith("alertRow_")]
 
 
-def _only_main_window_is_visible(window: QWidget) -> list[str]:
+def _new_visible_windows(window: QWidget, already_open: set[int]) -> list[str]:
     return [
         f"{type(w).__name__}:{w.objectName()}"
         for w in QApplication.topLevelWidgets()
-        if w.isVisible() and w is not window and not isinstance(w, QMenu)
+        if w.isVisible() and w is not window and id(w) not in already_open
     ]
 
 
-def test_refreshing_a_long_alert_list_opens_no_window(qapp, finder):
-    window = create_main_window(UiContext("0.0.1", "X", None))
-    window.show()
+def test_refreshing_a_long_alert_list_opens_no_window(qapp, finder, window, already_open):
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     qapp.processEvents()
     select_screen(window, ScreenId.STATUS)
@@ -136,13 +151,10 @@ def test_refreshing_a_long_alert_list_opens_no_window(qapp, finder):
     assert len(_rows(window)) == 5
 
     assert finder.found == []
-    assert _only_main_window_is_visible(window) == []
-    window.close()
+    assert _new_visible_windows(window, already_open) == []
 
 
-def test_switching_screens_after_updates_opens_no_window(qapp, finder):
-    window = create_main_window(UiContext("0.0.1", "X", None))
-    window.show()
+def test_switching_screens_after_updates_opens_no_window(qapp, finder, window, already_open):
     window.apply(SettingsView(("KRW-AAA", "KRW-BBB"), 30, True))
     window.apply(_view(12))
     _open_tab(window, AlertCategory.ERROR)
@@ -153,6 +165,5 @@ def test_switching_screens_after_updates_opens_no_window(qapp, finder):
     qapp.processEvents()
 
     assert finder.found == []
-    assert _only_main_window_is_visible(window) == []
-    window.close()
+    assert _new_visible_windows(window, already_open) == []
 
