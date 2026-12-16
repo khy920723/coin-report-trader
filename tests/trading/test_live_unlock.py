@@ -4,6 +4,7 @@
 """
 
 import ast
+import inspect
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -41,7 +42,6 @@ from coin_report_trader.trading.live import (
 )
 from coin_report_trader.trading.paper.exchange import PaperExchange
 from coin_report_trader.trading.quote import QuoteClient
-from coin_report_trader.trading.risk import PauseState
 from coin_report_trader.trading.upbit import UpbitClient, UpbitKeys
 
 A = "KRW-AAA"
@@ -262,11 +262,9 @@ def blocks(**changes):
     values = {
         "allowed": True,
         "key_present": True,
-        "pause": PauseState(user=True),
         "coins": (A, B),
         "counts": {A: 30, B: 31},
         "rounds_n": 30,
-        "sell_all_done": True,
         "settings_ok": True,
     }
     values.update(changes)
@@ -305,6 +303,38 @@ def test_blocks_come_in_condition_order_and_short_coins_give_one_reason() -> Non
         LiveBlock.NOT_ENOUGH_ROUNDS,
         LiveBlock.NO_SETTINGS,
     )
+
+
+@pytest.mark.parametrize("name", ["pause", "sell_all_done"])
+def test_pause_and_sell_all_record_are_no_longer_conditions(name: str) -> None:
+    # 멈춤 상태와 전량 매도 기록은 켜는 조건이 아니다(메뉴 나누기 명세 3.2): 매개변수가 없다.
+    with pytest.raises(TypeError, match=name):
+        blocks(**{name: True})
+    assert name not in inspect.signature(live_blocks).parameters
+
+
+def test_blocks_are_the_five_conditions_in_order_without_pause_conditions() -> None:
+    everything = blocks(
+        allowed=False,
+        key_present=False,
+        coins=(),
+        counts={},
+        settings_ok=False,
+    )
+    assert everything == (
+        LiveBlock.NOT_ALLOWED,
+        LiveBlock.NO_KEY,
+        LiveBlock.NO_COINS,
+        LiveBlock.NO_SETTINGS,
+    )
+    assert [block.name for block in LiveBlock] == [
+        "NOT_ALLOWED",
+        "NO_KEY",
+        "NO_COINS",
+        "NOT_ENOUGH_ROUNDS",
+        "NO_SETTINGS",
+        "BUDGET_TOO_BIG",
+    ]
 
 
 def test_n_must_be_positive() -> None:

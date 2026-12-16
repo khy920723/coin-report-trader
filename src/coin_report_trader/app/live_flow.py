@@ -541,11 +541,9 @@ class LiveMixin:
         blocks = live_blocks(
             allowed=_allowed(),
             key_present=self._key_present,
-            pause=self._pause,
             coins=coins,
             counts=counts,
             rounds_n=rounds_n,
-            sell_all_done=sold,
             settings_ok=ok,
         )
         texts: list[str] = []
