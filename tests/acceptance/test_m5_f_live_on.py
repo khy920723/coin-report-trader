@@ -157,9 +157,7 @@ def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveWi
     live = build(rounds=29, sold=False, paused=False)
     assert not live.button("settingsLiveOn").isEnabled()
     reasons = blocks(live)
-    assert sorted(reasons) == sorted(
-        [BLOCK_NOT_PAUSED, "KRW-AAA의 모의 회차가 모자랍니다(29/30)", BLOCK_SELL_ALL]
-    )
+    assert reasons == ["KRW-AAA의 모의 회차가 모자랍니다(29/30)"]
     assert live.label("settingsLiveCounts") == "AAA 29/30회"
     assert live.label("settingsLiveSellAll") == "모의매매에서 '멈추고 전량 매도': 하지 않음"
     assert live.rig.upbit.requests == []
@@ -170,10 +168,8 @@ def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveWi
     ("kwargs", "reason"),
     [
         ({"rounds": 29}, "KRW-AAA의 모의 회차가 모자랍니다(29/30)"),
-        ({"sold": False}, BLOCK_SELL_ALL),
-        ({"paused": False}, BLOCK_NOT_PAUSED),
     ],
-    ids=["rounds", "sold-all", "not-paused"],
+    ids=["rounds"],
 )
 def test_f2_one_missing_condition_blocks_with_only_its_reason(
     build: Callable[..., LiveWindow], kwargs: dict[str, Any], reason: str
@@ -192,9 +188,9 @@ def test_f2_the_thirtieth_round_and_the_pause_unblock_the_button(
     assert live.button("settingsLiveOn").isEnabled()
     assert live.label("settingsLiveCounts") == "AAA 30/30회"
     assert live.label("settingsLiveSellAll") == "모의매매에서 '멈추고 전량 매도': 했음"
-    live.click("resumeUserButton")  # 멈춤을 풀면 다시 막힌다
-    assert blocks(live) == [BLOCK_NOT_PAUSED]
-    assert not live.button("settingsLiveOn").isEnabled()
+    live.click("resumeUserButton")  # 멈춤은 켜는 조건이 아니다(메뉴 나누기 명세 3.2)
+    assert blocks(live) == []
+    assert live.button("settingsLiveOn").isEnabled()
 
 
 @pytest.mark.scenario("F21")

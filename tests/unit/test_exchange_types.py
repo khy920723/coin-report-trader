@@ -117,18 +117,15 @@ def test_the_constants_follow_the_spec() -> None:
     assert (UPBIT_KEY_VALID_DAYS, KEY_EXPIRY_WARN_DAYS, LIVE_CONFIRM_SECONDS) == (365, 30, 10)
 
 
-def test_the_live_block_values_are_the_eight_texts_of_the_spec() -> None:
+def test_the_live_block_values_are_the_six_texts_of_the_spec() -> None:
     assert [b.name for b in LiveBlock] == [
-        "NOT_ALLOWED", "NO_KEY", "NOT_PAUSED", "NO_COINS", "NOT_ENOUGH_ROUNDS", "NO_SELL_ALL",
-        "NO_SETTINGS", "BUDGET_TOO_BIG",
+        "NOT_ALLOWED", "NO_KEY", "NO_COINS", "NOT_ENOUGH_ROUNDS", "NO_SETTINGS", "BUDGET_TOO_BIG",
     ]  # fmt: skip
     assert [b.value for b in LiveBlock] == [
         "이 판에서는 실거래를 켤 수 없습니다",
         "업비트 키가 없습니다",
-        "멈춤 상태가 아닙니다",
         "고른 코인이 없습니다",
         "{코인}의 모의 회차가 모자랍니다({센 수}/{N})",
-        "모의매매에서 '멈추고 전량 매도'를 한 번 해야 합니다",
         "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다",
         "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 {금액}원, 합 {금액}원)",
     ]
@@ -311,7 +308,7 @@ def test_the_account_views_follow_the_spec() -> None:
 
 def test_the_live_and_key_views_follow_the_spec() -> None:
     assert names(LiveStatusView) == [
-        "mode", "allowed", "blocks", "counts", "sell_all_done", "as_of",
+        "mode", "allowed", "blocks", "counts", "sell_all_done", "as_of", "menu_locked",
     ]  # fmt: skip
     assert names(UpbitKeyView) == ["present", "created", "expires", "can_edit", "message"]
     key = UpbitKeyView(True, date(2026, 1, 1), date(2027, 1, 1), True, None)
@@ -494,3 +491,8 @@ def test_an_order_snapshot_and_a_place_result_can_be_built() -> None:
     result = PlaceResult(snapshot, None, False)
     assert result.snapshot is snapshot
     assert OrderReason.JUDGMENT.value == "judgment"
+
+
+def test_live_status_view_menu_locked_is_off_by_default() -> None:
+    view = LiveStatusView(Mode.PAPER, True, (), (), False)
+    assert view.menu_locked is False

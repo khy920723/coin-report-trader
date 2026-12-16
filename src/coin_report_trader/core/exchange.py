@@ -97,10 +97,8 @@ class LiveBlock(StrEnum):
 
     NOT_ALLOWED = "이 판에서는 실거래를 켤 수 없습니다"
     NO_KEY = "업비트 키가 없습니다"
-    NOT_PAUSED = "멈춤 상태가 아닙니다"
     NO_COINS = "고른 코인이 없습니다"
     NOT_ENOUGH_ROUNDS = "{코인}의 모의 회차가 모자랍니다({센 수}/{N})"
-    NO_SELL_ALL = "모의매매에서 '멈추고 전량 매도'를 한 번 해야 합니다"
     NO_SETTINGS = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다"
     BUDGET_TOO_BIG = (
         "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 {금액}원, 합 {금액}원)"

@@ -22,7 +22,6 @@ from coin_report_trader.core.exchange import (
     LiveSettings,
 )
 from coin_report_trader.core.trade import (
-    ErrorPauseCause,
     PauseStopLoss,
     TradeMethod,
     TradeSettings,
@@ -283,15 +282,9 @@ def test_nothing_blocks_when_every_condition_is_met() -> None:
     [
         ({"allowed": False}, LiveBlock.NOT_ALLOWED),
         ({"key_present": False}, LiveBlock.NO_KEY),
-        ({"pause": PauseState()}, LiveBlock.NOT_PAUSED),
-        (
-            {"pause": PauseState(user=True, error=True, error_cause=ErrorPauseCause.SAVE)},
-            LiveBlock.NOT_PAUSED,
-        ),
         ({"coins": ()}, LiveBlock.NO_COINS),
         ({"counts": {A: 30, B: 29}}, LiveBlock.NOT_ENOUGH_ROUNDS),
         ({"counts": {A: 30}}, LiveBlock.NOT_ENOUGH_ROUNDS),
-        ({"sell_all_done": False}, LiveBlock.NO_SELL_ALL),
         ({"settings_ok": False}, LiveBlock.NO_SETTINGS),
     ],
 )
@@ -303,17 +296,13 @@ def test_blocks_come_in_condition_order_and_short_coins_give_one_reason() -> Non
     everything = blocks(
         allowed=False,
         key_present=False,
-        pause=PauseState(),
         counts={A: 1, B: 2},
-        sell_all_done=False,
         settings_ok=False,
     )
     assert everything == (
         LiveBlock.NOT_ALLOWED,
         LiveBlock.NO_KEY,
-        LiveBlock.NOT_PAUSED,
         LiveBlock.NOT_ENOUGH_ROUNDS,
-        LiveBlock.NO_SELL_ALL,
         LiveBlock.NO_SETTINGS,
     )
 

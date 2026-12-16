@@ -513,6 +513,9 @@ class LiveStatusView:
     """(코인, 센 수, N)."""
     sell_all_done: bool
     as_of: datetime | None = None
+    menu_locked: bool = False
+    """매매(실거래) 메뉴의 잠금 모습(메뉴 나누기 명세 3.2): `blocks`에 `NO_COINS`나
+    `NOT_ENOUGH_ROUNDS`가 있고 모드가 모의매매일 때 참이다. 값은 `app`이 채운다."""
 
 
 @dataclass(frozen=True)
