@@ -68,11 +68,7 @@ def test_f1_no_key_blocks_with_its_reason(build: Callable[..., LiveRig]) -> None
 
 def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveRig]) -> None:
     rig = started(build, rounds=29, sold=False, paused=False)
-    assert status(rig).blocks == (
-        "멈춤 상태가 아닙니다",
-        "KRW-AAA의 모의 회차가 모자랍니다(29/30)",
-        "모의매매에서 '멈추고 전량 매도'를 한 번 해야 합니다",
-    )
+    assert status(rig).blocks == ("KRW-AAA의 모의 회차가 모자랍니다(29/30)",)
     assert status(rig).counts == ((AAA, 29, 30),)
     assert status(rig).sell_all_done is False
 
@@ -141,11 +137,11 @@ def test_f21_missing_live_settings_block_and_paper_runs_on(
     assert rig.status().mode is Mode.PAPER
 
 
-def test_the_status_changes_when_the_pause_changes(build: Callable[..., LiveRig]) -> None:
+def test_the_pause_does_not_change_the_blocks(build: Callable[..., LiveRig]) -> None:
     rig = started(build)
     assert status(rig).blocks == ()
     act(rig, rig.worker.resume_user)
-    assert status(rig).blocks == ("멈춤 상태가 아닙니다",)
+    assert status(rig).blocks == ()  # 멈춤 상태는 켜는 조건이 아니다(메뉴 나누기 명세 3.2)
 
 
 # --- 실거래 켜기(3.7.2), F3, F4, F22, F23 ---------------------------------------------------------

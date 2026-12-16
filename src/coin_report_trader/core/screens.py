@@ -8,6 +8,8 @@ from types import MappingProxyType
 class ScreenId(StrEnum):
     FIRST_SETUP = "first_setup"
     STATUS = "status"
+    PAPER = "paper"
+    LIVE = "live"
     ACCOUNT = "account"
     REPORTS = "reports"
     HISTORY = "history"
@@ -18,6 +20,8 @@ SCREEN_TITLES: Mapping[ScreenId, str] = MappingProxyType(
     {
         ScreenId.FIRST_SETUP: "처음 설정",
         ScreenId.STATUS: "현황",
+        ScreenId.PAPER: "모의매매",
+        ScreenId.LIVE: "매매(실거래)",
         ScreenId.ACCOUNT: "계정",
         ScreenId.REPORTS: "보고서",
         ScreenId.HISTORY: "기록",

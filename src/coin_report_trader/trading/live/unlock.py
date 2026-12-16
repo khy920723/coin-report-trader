@@ -131,10 +131,10 @@ def live_blocks(
     """조건 1~7의 막힌 까닭을 조건의 차례로 준다. 비면 켤 수 있다.
 
     - `allowed`: 실거래 허용 값(조건 1). `key_present`: 보관소에 두 값이 다 있음(조건 2).
-    - `pause`: 사용자 멈춤이고 오류 멈춤이 아니어야 한다(조건 3).
+    - `pause`, `sell_all_done`: 켜는 조건이 아니다(메뉴 나누기 명세 3.2). 매개변수는 거래 쪽이
+      고칠 때까지 받기만 하고 보지 않는다.
     - `coins`: 고른 코인(조건 4). `counts`: 코인마다 센 모의 회차(`count_paper_rounds`),
       `rounds_n`: N(조건 5. 모자란 코인이 여럿이어도 까닭은 하나다. 화면의 글은 `counts`로 채운다).
-    - `sell_all_done`: 모의매매의 '멈추고 전량 매도' 기록이 있음(조건 6).
     - `settings_ok`: `live_settings_ok`의 결과(조건 7).
     """
     if rounds_n <= 0:
@@ -144,14 +144,10 @@ def live_blocks(
         blocks.append(LiveBlock.NOT_ALLOWED)
     if not key_present:
         blocks.append(LiveBlock.NO_KEY)
-    if not pause.user or pause.error:
-        blocks.append(LiveBlock.NOT_PAUSED)
     if not coins:
         blocks.append(LiveBlock.NO_COINS)
     elif any(counts.get(coin, 0) < rounds_n for coin in coins):
         blocks.append(LiveBlock.NOT_ENOUGH_ROUNDS)
-    if not sell_all_done:
-        blocks.append(LiveBlock.NO_SELL_ALL)
     if not settings_ok:
         blocks.append(LiveBlock.NO_SETTINGS)
     return tuple(blocks)

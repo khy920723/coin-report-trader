@@ -59,6 +59,8 @@ def _wallet(p: QPainter) -> None:
 _SHAPES = {
     ScreenId.FIRST_SETUP: _flag,
     ScreenId.STATUS: _chart,
+    ScreenId.PAPER: _chart,  # 임시: 화면 번호(메뉴 나누기 7번)가 제 그림을 정한다
+    ScreenId.LIVE: _wallet,
     ScreenId.ACCOUNT: _wallet,
     ScreenId.REPORTS: _document,
     ScreenId.HISTORY: _clock,

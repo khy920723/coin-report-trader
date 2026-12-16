@@ -768,8 +768,8 @@ def test_a_blocked_answer_shows_no_confirm_and_a_later_view_is_ignored(window, a
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
     _button(window, "settingsLiveOn").click()
-    window.apply(_live_status(blocks=(LiveBlock.NO_SELL_ALL.value,)))
-    assert "'멈추고 전량 매도'를 한 번 해야 합니다" in _text(window, "settingsLiveBlocks")
+    window.apply(_live_status(blocks=(LiveBlock.NO_KEY.value,)))
+    assert LiveBlock.NO_KEY.value in _text(window, "settingsLiveBlocks")
     window.apply(_confirm_view())
     assert confirm.asked == []
 

@@ -212,37 +212,41 @@ def _cell(window, row: int, column: int) -> str:
 
 def test_the_account_comes_right_after_the_status_in_the_screen_list(window):
     order = list(ScreenId)
-    assert order[order.index(ScreenId.STATUS) + 1] is ScreenId.ACCOUNT
+    assert order[order.index(ScreenId.LIVE) + 1] is ScreenId.ACCOUNT
     assert SCREEN_TITLES[ScreenId.ACCOUNT] == "계정"
     nav = _find(window, QListWidget, "screenNav")
     assert [nav.item(i).text() for i in range(nav.count())] == [
         "처음 설정",
         "현황",
+        "모의매매",
+        "매매(실거래)",
         "계정",
         "보고서",
         "기록",
         "설정",
     ]
-    assert not nav.item(2).icon().isNull()
+    assert not nav.item(4).icon().isNull()
     assert not screen_icon(ScreenId.ACCOUNT).isNull()
     assert _account(window).objectName() == "screen_account"
     assert _text(window, "screenTitle") == "계정"
 
 
-def test_ctrl_3_opens_the_account_and_the_others_move_by_one(window):
+def test_ctrl_5_opens_the_account_and_the_others_move_by_two(window):
     shortcuts = {
         shortcut.key().toString(): shortcut
         for shortcut in window.findChildren(QShortcut)
         if shortcut.key().toString().startswith("Ctrl+")
     }
-    assert sorted(shortcuts) == [f"Ctrl+{n}" for n in range(1, 7)]
+    assert sorted(shortcuts) == [f"Ctrl+{n}" for n in range(1, 9)]
     expected = {
         1: ScreenId.FIRST_SETUP,
         2: ScreenId.STATUS,
-        3: ScreenId.ACCOUNT,
-        4: ScreenId.REPORTS,
-        5: ScreenId.HISTORY,
-        6: ScreenId.SETTINGS,
+        3: ScreenId.PAPER,
+        4: ScreenId.LIVE,
+        5: ScreenId.ACCOUNT,
+        6: ScreenId.REPORTS,
+        7: ScreenId.HISTORY,
+        8: ScreenId.SETTINGS,
     }
     for number, screen_id in expected.items():
         elsewhere = ScreenId.STATUS if screen_id is ScreenId.SETTINGS else ScreenId.SETTINGS
