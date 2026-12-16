@@ -27,6 +27,7 @@ from coin_report_trader.core import (
     SAVE_TARGET_SETTINGS,
     ErrorPauseCause,
     Mode,
+    PauseKind,
     ReportState,
     SaveResult,
     SecretStore,
@@ -56,6 +57,7 @@ from coin_report_trader.core.texts import (
     ERROR_VAULT,
     STAGE_KEY_SAVE,
     STAGE_LIVE_ON,
+    STAGE_PAUSE_SAVE,
     STAGE_STARTUP,
     text_save_failed,
 )
@@ -79,6 +81,7 @@ from coin_report_trader.trading.live import (
     live_budget_fits,
     live_settings_ok,
     paper_round_counts,
+    pause_paper_for_live,
     select_exchange,
     with_default_live_budget,
 )
@@ -187,6 +190,7 @@ class LiveMixin:
     _trade_coins: Callable[[], tuple[str, ...]]
     _trade_active: Callable[[], bool]
     _cancel_order: Callable[..., bool]
+    _discard_running_round: Callable[[], None]
     _post_pause_views: Callable[[], None]
     _post_trade_views: Callable[[], None]
     _post_trade_status: Callable[[], None]
@@ -563,6 +567,9 @@ class LiveMixin:
             return
         texts, counts, rounds_n, sold = self._live_block_texts(fill_budget=True)
         coins = self._trade_coins()
+        # 매매(실거래) 메뉴의 잠금 모습(메뉴 나누기 명세 3.2): 코인이 없거나 모의 회차가 모자란
+        # 모의매매일 때만 참이다
+        short = not coins or any(counts.get(coin, 0) < rounds_n for coin in coins)
         self._post(
             LiveStatusView(
                 mode=self._mode,
@@ -571,6 +578,7 @@ class LiveMixin:
                 counts=tuple((coin, counts.get(coin, 0), rounds_n) for coin in coins),
                 sell_all_done=sold,
                 as_of=self._clock.now(),
+                menu_locked=self._mode is Mode.PAPER and short,
             )
         )
 
@@ -710,6 +718,8 @@ class LiveMixin:
             return
         client = self._key_client()
         assert client is not None
+        if not self._pause_paper_on_live():
+            return
         try:
             write_trade_mode(self._conn, Mode.LIVE)
             self._write_start_snapshots(account)
@@ -740,6 +750,43 @@ class LiveMixin:
         self._live_reconcile()
         self._post_trade_views()
         del live
+
+    def _pause_paper_on_live(self) -> bool:
+        """켜기를 확인한 뒤 모의매매를 멈춘다(메뉴 나누기 명세 3.3의 4): 사용자 멈춤을 걸고 모의
+        주문을 취소한다(가상 보유는 그대로). 이미 사용자 멈춤이면 그대로이고, 오류 멈춤도 그대로다.
+        멈춤을 표에 쓰지 못하면 켜지 않는다(A-29 "실거래 켜기". 취소한 모의 주문은 되돌리지 않는다).
+        """
+        before = self._pause
+        if not before.user:
+            self._discard_running_round()  # 도는 회차를 버린다('멈춤'과 같다. 3.5.3)
+        result = pause_paper_for_live(
+            before, trade_store.list_open_orders(self._conn, Mode.PAPER), self._cancel_order
+        )
+        if not result.newly_paused:
+            return True
+        self._pause = result.pause
+        try:
+            self._pause_rows["user"] = trade_store.insert_pause(
+                self._conn,
+                mode=self._mode,
+                kind=PauseKind.USER,
+                cause=None,
+                detail=None,
+                sell_all=False,
+                started_at=self._clock.now(),
+            )
+        except StorageError as exc:
+            self._pause = before
+            self._live_write_failed(exc)
+            self._post(
+                SaveResult(
+                    SAVE_TARGET_LIVE_ON, False, text_save_failed(STAGE_LIVE_ON, ERROR_STORAGE)
+                )
+            )
+            self._post_live_status()
+            return False
+        self._rules.a29_succeeded(STAGE_PAUSE_SAVE, None)
+        return True
 
     def _live_write_failed(self, exc: StorageError) -> None:
         """모드나 실제 계정을 쓰지 못함: A-29("실거래 켜기")와 오류 멈춤(매매 DB 쓰기. 3.9)."""
