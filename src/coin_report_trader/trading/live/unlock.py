@@ -2,8 +2,8 @@
 
 계산만 한다. 저장된 기록(보고서, 설정 바뀜, 멈춤 기록, 키, 계정)은 `app`이 모아 넘긴다(15번).
 
-- `live_blocks`: 조건 1~7의 막힌 까닭(`LiveBlock`). 비면 켤 수 있다(조건 8은 계정을 읽은 뒤
-  `live_budget_fits`로 본다).
+- `live_blocks`: 조건 1~5와 7의 막힌 까닭(`LiveBlock`. 멈춤 상태와 전량 매도 기록은 더는 조건이
+  아니다. 메뉴 나누기 명세 3.2). 비면 켤 수 있다(조건 8은 계정을 읽은 뒤 `live_budget_fits`로 본다).
 - `count_paper_rounds`: 조건 5의 모의 회차를 세는 셈. 세는 회차는 그 코인의 모의매매 보고서 가운데
   `OK`이고 지금 매매 방식이며, 그 코인의 마지막 '0부터 다시 셈'보다 뒤인 것이다. '0부터 다시 셈'은
   코인을 새로 고름(`coin_added`), 매매 방식을 바꿈(`method_changed`), 봉 개수를 바꿈
@@ -25,7 +25,6 @@ from coin_report_trader.core.alerts import Mode
 from coin_report_trader.core.exchange import ExchangeAccount, LiveBlock, LiveSettings
 from coin_report_trader.core.trade import TradeMethod, TradeSettings
 from coin_report_trader.trading.orders.settings_check import check_trade_settings
-from coin_report_trader.trading.risk.pause import PauseState
 
 RESET_KINDS: Final = frozenset(
     {"coin_added", "method_changed", "candle_count_changed", "n_changed"}
@@ -121,18 +120,17 @@ def live_blocks(
     *,
     allowed: bool,
     key_present: bool,
-    pause: PauseState,
     coins: tuple[str, ...],
     counts: Mapping[str, int],
     rounds_n: int,
-    sell_all_done: bool,
     settings_ok: bool,
 ) -> tuple[LiveBlock, ...]:
-    """조건 1~7의 막힌 까닭을 조건의 차례로 준다. 비면 켤 수 있다.
+    """조건의 막힌 까닭을 조건의 차례(허용 값, 키, 코인, N회, 실거래 설정)로 준다. 비면 켤 수 있다.
+
+    멈춤 상태와 전량 매도 기록은 켜는 조건이 아니다(메뉴 나누기 명세 3.2). 켜기 때 모의매매는
+    `pause_paper_for_live`가 멈춘다.
 
     - `allowed`: 실거래 허용 값(조건 1). `key_present`: 보관소에 두 값이 다 있음(조건 2).
-    - `pause`, `sell_all_done`: 켜는 조건이 아니다(메뉴 나누기 명세 3.2). 매개변수는 거래 쪽이
-      고칠 때까지 받기만 하고 보지 않는다.
     - `coins`: 고른 코인(조건 4). `counts`: 코인마다 센 모의 회차(`count_paper_rounds`),
       `rounds_n`: N(조건 5. 모자란 코인이 여럿이어도 까닭은 하나다. 화면의 글은 `counts`로 채운다).
     - `settings_ok`: `live_settings_ok`의 결과(조건 7).
