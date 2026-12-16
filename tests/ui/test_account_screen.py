@@ -362,14 +362,11 @@ def test_without_a_key_the_go_key_button_opens_the_key_group(window, actions):
     assert not _find(screen, QPushButton, "accountRefresh").isEnabled()
     actions.calls.clear()
     go.click()
-    assert current_screen(window) is ScreenId.SETTINGS
-    key = _find(screen_widget(window, ScreenId.SETTINGS), QWidget, "settingsUpbitKey")
-    scroll = _find(window, QScrollArea, "screenScroll_settings")
+    assert current_screen(window) is ScreenId.LIVE
+    key = _find(screen_widget(window, ScreenId.LIVE), QWidget, "liveUpbitKey")
+    scroll = _find(window, QScrollArea, "screenScroll_live")
     assert scroll.isAncestorOf(key)
     QApplication.processEvents()
-    bar = scroll.verticalScrollBar()
-    assert bar.maximum() > 0  # 설정 화면은 한 화면보다 길다
-    assert bar.value() > 0  # 업비트 키 묶음이 보이게 넘어갔다
     top = key.mapTo(scroll.viewport(), key.rect().topLeft()).y()
     assert 0 <= top < scroll.viewport().height()
     # 가기만 한다: 계정을 읽으라고 부르지 않는다.

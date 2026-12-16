@@ -1,14 +1,14 @@
-"""설정의 '업비트 키'와 '모드' 묶음, 키 넣기 창(M5 명세 3.8, 3.11).
+"""매매(실거래) 화면의 업비트 키와 모드 묶음, 키 넣기 창(M5 명세 3.8, 3.11. 메뉴 나누기 3.4).
 
-- 키 묶음 `settingsUpbitKey`: 제목 옆 'ⓘ' `settingsUpbitKeyInfo`, 상태 `settingsUpbitKeyState`
-  ("넣음" / "넣지 않음"), 만든 날 `settingsUpbitKeyCreated`, 만료일 `settingsUpbitKeyExpires`
-  (30일 이하이면 `caution`, 지났으면 `error`), 단추 "키 넣기" `settingsUpbitKeySet`, "키 지우기"
-  `settingsUpbitKeyDelete`(위험한 동작의 단추 꼴), 그 아래 글 `settingsUpbitKeyMessage`, 흐릴 때
-  곁의 글 `settingsUpbitKeyLockNote`. 키의 값은 어디에도 들지 않는다.
-- 모드 묶음 `settingsMode`: 제목 옆 'ⓘ' `settingsModeInfo`, 글 `settingsModeState`, 단추
-  `settingsLiveOn` / `settingsLiveOff`(지금 모드에 맞는 하나만 보인다), 막힌 까닭
-  `settingsLiveBlocks`(한 줄씩), 센 수 `settingsLiveCounts`, 전량 매도 기록
-  `settingsLiveSellAll`, N `settingsLiveRoundsN`, 결과 글 `settingsModeMessage`.
+- 키 묶음 `liveUpbitKey`: 제목 옆 'ⓘ' `liveUpbitKeyInfo`, 상태 `liveUpbitKeyState`
+  ("넣음" / "넣지 않음"), 만든 날 `liveUpbitKeyCreated`, 만료일 `liveUpbitKeyExpires`
+  (30일 이하이면 `caution`, 지났으면 `error`), 단추 "키 넣기" `liveUpbitKeySet`, "키 지우기"
+  `liveUpbitKeyDelete`(위험한 동작의 단추 꼴), 그 아래 글 `liveUpbitKeyMessage`, 흐릴 때
+  곁의 글 `liveUpbitKeyLockNote`. 키의 값은 어디에도 들지 않는다.
+- 모드 묶음 `liveMode`: 제목 옆 'ⓘ' `liveModeInfo`, 글 `liveModeState`, 단추
+  `liveOn` / `liveOff`(지금 모드에 맞는 하나만 보인다), 막힌 까닭 `liveBlocks`(한 줄씩),
+  실거래를 켠 뒤 멈춤이 남았을 때의 글 `liveResumeNote`, 결과 글 `liveModeMessage`. 코인마다 센 수와
+  N 고르기, 전량 매도 기록은 모의매매 화면에 있다(`paper_cards.py`).
 - 키 넣기 창 `upbitKeyDialog`(창을 부모로 둔 모달): 칸 `upbitKeyAccess`, `upbitKeySecret`(가림
   표시), `upbitKeyCreated`(`QDateEdit`), 칸 아래 글 `<칸 이름>Error`, 단추 "저장" `upbitKeySave`,
   "취소" `upbitKeyCancel`(기본). 닫히면 칸의 글을 지운다.
@@ -20,7 +20,6 @@ from datetime import date
 
 from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QDateEdit,
     QDialog,
     QHBoxLayout,
@@ -31,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from coin_report_trader.core import LiveStatusView, Mode, UpbitKeyView, coin_label
+from coin_report_trader.core import LiveStatusView, Mode, UpbitKeyView
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import Card, title_row
 from coin_report_trader.ui.history_screen import date_edit_style
@@ -58,20 +57,15 @@ from coin_report_trader.ui.texts import (
     KEY_TITLE,
     LIVE_OFF_TEXT,
     LIVE_ON_TEXT,
+    LIVE_RESUME_NOTE,
     MODE_INFO,
     MODE_LIVE_TEXT,
     MODE_PAPER_TEXT,
     MODE_TITLE,
     NO_VALUE,
-    ROUNDS_N_DEFAULT,
-    ROUNDS_N_LABEL,
-    ROUNDS_N_TIPS,
-    ROUNDS_N_VALUES,
     SAVE_TEXT,
     key_created_text,
     key_expires_text,
-    live_count_line,
-    sell_all_record_text,
 )
 from coin_report_trader.ui.trade_band import danger_button_style
 from coin_report_trader.ui.widgets import (
@@ -81,7 +75,7 @@ from coin_report_trader.ui.widgets import (
     show_message,
 )
 
-KEY_PREFIX = "settingsUpbitKey"
+KEY_PREFIX = "liveUpbitKey"
 DIALOG_NAME = "upbitKeyDialog"
 
 
@@ -93,7 +87,7 @@ def key_shape_ok(text: str) -> bool:
 
 
 class UpbitKeyCard(Card):
-    """설정의 '업비트 키' 묶음."""
+    """매매(실거래) 화면의 '업비트 키' 묶음."""
 
     set_requested = Signal()
     delete_requested = Signal()
@@ -189,25 +183,24 @@ class UpbitKeyCard(Card):
         self._expires.setStyleSheet(f"color: {color};" if color else "")
 
 
-class ModeCard(Card):
-    """설정의 '모드' 묶음."""
+class LiveModeCard(Card):
+    """매매(실거래) 화면의 '모드' 묶음."""
 
     live_on_requested = Signal()
     live_off_requested = Signal()
-    rounds_n_chosen = Signal(int)
 
     def __init__(self) -> None:
-        super().__init__("settingsMode")
-        info = InfoIcon(MODE_TITLE, info_text(*MODE_INFO), "settingsModeInfo")
-        self.body.addLayout(title_row(MODE_TITLE, "settingsModeTitle", info))
-        self._state = make_label(MODE_PAPER_TEXT, "settingsModeState")
+        super().__init__("liveMode")
+        info = InfoIcon(MODE_TITLE, info_text(*MODE_INFO), "liveModeInfo")
+        self.body.addLayout(title_row(MODE_TITLE, "liveModeTitle", info))
+        self._state = make_label(MODE_PAPER_TEXT, "liveModeState")
         set_role(self._state, theme.ROLE_GROUP)
         self.body.addWidget(self._state)
         self._on = QPushButton(LIVE_ON_TEXT)
-        self._on.setObjectName("settingsLiveOn")
+        self._on.setObjectName("liveOn")
         self._on.clicked.connect(self.live_on_requested)
         self._off = QPushButton(LIVE_OFF_TEXT)
-        self._off.setObjectName("settingsLiveOff")
+        self._off.setObjectName("liveOff")
         self._off.clicked.connect(self.live_off_requested)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
@@ -215,29 +208,15 @@ class ModeCard(Card):
         row.addWidget(self._off)
         row.addStretch(1)
         self.body.addLayout(row)
-        self._blocks = make_label("", "settingsLiveBlocks")
+        self._blocks = make_label("", "liveBlocks")
         self._blocks.setStyleSheet(f"color: {theme.ERROR};")
         self._blocks.hide()
         self.body.addWidget(self._blocks)
-        self._counts = make_label("", "settingsLiveCounts")
-        self._counts.hide()
-        self.body.addWidget(self._counts)
-        self._sell_all = make_label("", "settingsLiveSellAll")
-        self._sell_all.hide()
-        self.body.addWidget(self._sell_all)
-        n_label = make_label(ROUNDS_N_LABEL, "settingsLiveRoundsNLabel")
-        set_role(n_label, theme.ROLE_SUB)
-        self.body.addWidget(n_label)
-        self._n = QComboBox()
-        self._n.setObjectName("settingsLiveRoundsN")
-        for value in ROUNDS_N_VALUES:
-            self._n.addItem(f"{value}회", value)
-            tip = ROUNDS_N_TIPS[value]
-            self._n.setItemData(self._n.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
-        self._n.currentIndexChanged.connect(self._tip)
-        self._n.activated.connect(self._n_activated)  # 사용자가 고른 때만(채우기는 부르지 않는다)
-        self.body.addWidget(self._n)
-        self._message = make_label("", "settingsModeMessage")
+        self._resume_note = make_label(LIVE_RESUME_NOTE, "liveResumeNote")
+        set_role(self._resume_note, theme.ROLE_SUB)
+        self._resume_note.hide()
+        self.body.addWidget(self._resume_note)
+        self._message = make_label("", "liveModeMessage")
         self._message.hide()
         self.body.addWidget(self._message)
         self.body.addStretch(1)
@@ -245,16 +224,8 @@ class ModeCard(Card):
         self._active = False
         self._status: LiveStatusView | None = None
         self._paused = False
+        self._user_paused = False
         self.render(Mode.PAPER, None, paused=False, active=False, message=None)
-
-    def _n_activated(self, index: int) -> None:
-        value = self._n.itemData(index)
-        if isinstance(value, int):
-            self.rounds_n_chosen.emit(value)
-
-    def _tip(self, _index: int = 0) -> None:
-        value = self._n.currentData()
-        self._n.setToolTip(ROUNDS_N_TIPS.get(value, ""))
 
     def render(
         self,
@@ -264,12 +235,15 @@ class ModeCard(Card):
         paused: bool,
         active: bool,
         message: Message | None,
+        user_paused: bool = False,
     ) -> None:
-        """`mode`는 지금 모드, `status`는 막힌 까닭과 센 수, `paused`는 멈춤 상태(사용자 멈춤이나
-        오류 멈춤)인지다. "실거래 켜기"는 막힌 까닭이 없을 때만, "모의매매로 바꾸기"는 멈춤
-        상태에서만 누를 수 있다."""
+        """`mode`는 지금 모드, `status`는 막힌 까닭, `paused`는 멈춤 상태(사용자 멈춤이나 오류
+        멈춤)인지, `user_paused`는 그 가운데 사용자 멈춤인지다. "실거래 켜기"는 막힌 까닭이 없을
+        때만(켜는 조건은 멈춤 상태가 아니다), "모의매매로 바꾸기"는 멈춤 상태에서만 누를 수
+        있다. 실거래 중이고 사용자 멈춤이면 '멈춤 풀기' 뒤에 회차가 돈다는 글이 보인다."""
         live = mode is Mode.LIVE
         self._live, self._active, self._status, self._paused = live, active, status, paused
+        self._user_paused = user_paused
         self._state.setText(MODE_LIVE_TEXT if live else MODE_PAPER_TEXT)
         self._on.setVisible(not live)
         self._off.setVisible(live)
@@ -277,18 +251,7 @@ class ModeCard(Card):
         blocks = status.blocks if status is not None else ()
         self._blocks.setText("\n".join(blocks))
         self._blocks.setVisible(bool(blocks))
-        counts = status.counts if status is not None else ()
-        lines = (live_count_line(coin_label(m), counted, needed) for m, counted, needed in counts)
-        self._counts.setText("\n".join(lines))
-        self._counts.setVisible(bool(counts))
-        self._sell_all.setText(sell_all_record_text(status.sell_all_done) if status else "")
-        self._sell_all.setVisible(status is not None)
-        needed_n = counts[0][2] if counts else ROUNDS_N_DEFAULT
-        index = self._n.findData(needed_n)
-        self._n.blockSignals(True)
-        self._n.setCurrentIndex(index if index >= 0 else self._n.findData(ROUNDS_N_DEFAULT))
-        self._n.blockSignals(False)
-        self._tip()
+        self._resume_note.setVisible(live and user_paused)
         show_message(self._message, message)
         if message is not None and message.tone is Tone.NORMAL:
             set_tone(self._message, Tone.NORMAL)
@@ -301,8 +264,6 @@ class ModeCard(Card):
         status = self._status
         self._on.setEnabled(self._active and status is not None and not status.blocks)
         self._off.setEnabled(self._active and self._paused)
-        # N은 모의매매에서만 바꾼다(M5 명세 3.11). 실거래 중에는 흐리다.
-        self._n.setEnabled(self._active and not self._live)
 
 
 class UpbitKeyDialog(QDialog):
@@ -410,4 +371,11 @@ class UpbitKeyDialog(QDialog):
         super().done(result)
 
 
-__all__ = ["DIALOG_NAME", "NO_VALUE", "ModeCard", "UpbitKeyCard", "UpbitKeyDialog", "key_shape_ok"]
+__all__ = [
+    "DIALOG_NAME",
+    "NO_VALUE",
+    "LiveModeCard",
+    "UpbitKeyCard",
+    "UpbitKeyDialog",
+    "key_shape_ok",
+]

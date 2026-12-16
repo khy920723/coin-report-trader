@@ -56,11 +56,18 @@ def _wallet(p: QPainter) -> None:
     p.drawEllipse(QRectF(10.5, 7.5, 2, 2))
 
 
+def _swap(p: QPainter) -> None:
+    p.drawLine(QPointF(2, 5.5), QPointF(13, 5.5))
+    p.drawPolyline([QPointF(10, 2.5), QPointF(13, 5.5), QPointF(10, 8.5)])
+    p.drawLine(QPointF(14, 10.5), QPointF(3, 10.5))
+    p.drawPolyline([QPointF(6, 7.5), QPointF(3, 10.5), QPointF(6, 13.5)])
+
+
 _SHAPES = {
     ScreenId.FIRST_SETUP: _flag,
     ScreenId.STATUS: _chart,
-    ScreenId.PAPER: _chart,  # 임시: 화면 번호(메뉴 나누기 7번)가 제 그림을 정한다
-    ScreenId.LIVE: _wallet,
+    ScreenId.PAPER: _document,
+    ScreenId.LIVE: _swap,
     ScreenId.ACCOUNT: _wallet,
     ScreenId.REPORTS: _document,
     ScreenId.HISTORY: _clock,
