@@ -13,6 +13,8 @@ import gc
 import logging
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from coin_report_trader import __version__
@@ -23,7 +25,7 @@ from coin_report_trader.config.paths import (
     display_path,
     resolve_app_paths,
 )
-from coin_report_trader.core import APP_ID, Clock, StorageError, UiContext
+from coin_report_trader.core import APP_ID, Clock, StorageError, UiContext, redact
 from coin_report_trader.storage.backups import BACKUPS_FOLDER, copy_before_start
 from coin_report_trader.storage.database import (
     SCHEMA_VERSION,
@@ -72,7 +74,9 @@ def run_gui(
 def _run_gui(argv: Sequence[str] | None, services: Services | None, app_version: str) -> int:
     instance = _claim_instance(argv)
     if instance is not None and instance.later:
-        return 0  # 먼저 켠 쪽에 알렸다. 로그, DB, 창을 만들지 않는다.
+        if instance.note:
+            _log_ended_start(instance.note)  # 먼저 켠 쪽에 붙지 못한 때만 까닭을 남긴다
+        return 0  # 먼저 켠 쪽에 알렸다. DB와 창을 만들지 않는다.
     try:
         return _run(argv, services, instance, app_version)
     finally:
@@ -106,15 +110,55 @@ def _ensure_application(argv: Sequence[str] | None) -> None:
         QApplication([program, *(argv or ())])
 
 
+def _log_ended_start(note: str) -> None:
+    """창을 만들지 않고 끝나는 켜기의 까닭을 `app.log`에 한 줄 남긴다(남기지 못하면 건너뛴다)."""
+    try:
+        paths = resolve_app_paths()
+        paths.ensure()
+        handler = configure_logging(paths.log_file)
+    except Exception:
+        return
+    try:
+        log.warning("시작: 버전 %s. %s", __version__, note)
+    finally:
+        remove_log_handler(handler)
+
+
+def _note_early_failure(exc: BaseException) -> None:
+    """로그를 마련하기 전에 난 오류를 자료 폴더의 `startup-failure.log`에 한 줄 남긴다.
+
+    창이 없는 exe는 표준 오류가 없어, 이 줄이 없으면 아무 흔적 없이 끝난다. 자료 폴더의 경로를
+    모르면 임시 폴더에 쓴다. 쓰지 못하면 건너뛴다.
+    """
+    try:
+        import tempfile
+
+        try:
+            folder = resolve_app_paths().root
+            folder.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            folder = Path(tempfile.gettempdir())
+        stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        text = redact(f"{stamp} 시작 준비 실패: {describe_error(exc)}")
+        with (folder / "startup-failure.log").open("a", encoding="utf-8", newline="\n") as out:
+            out.write(text + "\n")
+    except Exception:
+        return
+
+
 def _run(
     argv: Sequence[str] | None,
     services: Services | None,
     instance: "Started | None",
     app_version: str,
 ) -> int:
-    paths = resolve_app_paths()
-    paths.ensure()
-    handler = configure_logging(paths.log_file)
+    try:
+        paths = resolve_app_paths()
+        paths.ensure()
+        handler = configure_logging(paths.log_file)
+    except Exception as exc:
+        _note_early_failure(exc)
+        raise
     clock = resolve_clock(services)
     code = 1
     try:
