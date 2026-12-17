@@ -6,12 +6,16 @@
 - 잠금(`QLockFile`)은 그 실행이 끝날 때까지 쥔다. 잠금을 쥔 쪽만 서버(`QLocalServer`)를 연다.
   잠금을 잡지 못하면 그 이름의 서버에 붙어 `show` 한 줄을 보내고 끝낸다.
 - 이 길은 `root`와 잠금 파일 말고는 만들거나 쓰지 않는다(로그, DB, `startup-errors.jsonl`을
-  건드리지 않는다).
+  건드리지 않는다). 다만 먼저 켠 쪽에 붙지 못해 끝나는 때는 `note`를 돌려주어 호출한 쪽이 로그에
+  까닭을 남긴다.
+- 잠금 파일에 적힌 프로세스 번호가 이 프로세스의 번호와 같은데 이 프로세스가 쥔 잠금이 아니면,
+  PC를 다시 켠 뒤 번호가 겹친 옛 잠금이다. 그 파일을 지우고 다시 잡는다.
 - 시험은 `start`의 `name`과 `lock_file` 인자로 서로 막지 않게 한다. exe의 명령줄 옵션이나 환경
   변수는 두지 않는다. Windows가 아닌 곳에서는 앞으로 낼 권한을 넘기지 않는다.
 """
 
 import hashlib
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -41,6 +45,10 @@ def server_name(root: Path) -> str:
     return NAME_PREFIX + digest[:16]
 
 
+_HELD: set[str] = set()
+"""이 프로세스가 `start`로 쥔 잠금 파일(절대 경로 글)."""
+
+
 def lock_path(root: Path) -> Path:
     return root / LOCK_FILE_NAME
 
@@ -68,6 +76,7 @@ class Started:
             server.deleteLater()
         lock, self._lock = self._lock, None
         if lock is not None:
+            _HELD.discard(_held_key(Path(lock.fileName())))
             lock.unlock()
 
     def bring_to_front(self) -> None:
@@ -108,9 +117,38 @@ def start(root: Path, *, name: str | None = None, lock_file: Path | None = None)
     lock_file.parent.mkdir(parents=True, exist_ok=True)  # 못 만들면 `OSError`(호출한 쪽이 다룬다)
     lock = QLockFile(str(lock_file))
     if lock.tryLock(0):
+        _HELD.add(_held_key(lock_file))
         return _serve(lock, name)
-    notify(name)
-    return Started(later=True)
+    if _is_own_stale_lock(lock, lock_file):
+        # PC를 다시 켜면 옛 잠금의 프로세스 번호를 새 프로세스가 그대로 받을 수 있다. 그러면 Qt는
+        # 그 잠금을 살아 있는 프로세스의 것으로 본다. 이 프로세스는 아직 잠금을 쥔 적이 없다.
+        lock.removeStaleLockFile()
+        retaken = QLockFile(str(lock_file))
+        if retaken.tryLock(0):
+            started = _serve(retaken, name)
+            taken = "옛 잠금의 프로세스 번호가 이 프로세스와 같아 잠금을 이어받았습니다"
+            started.note = taken if started.note is None else f"{taken}. {started.note}"
+            _HELD.add(_held_key(lock_file))
+            return started
+        lock = retaken
+    if notify(name):
+        return Started(later=True)
+    return Started(
+        later=True,
+        note="먼저 켜진 쪽에 붙지 못해 창 없이 끝냅니다(다른 프로세스가 잠금을 쥐고 있음)",
+    )
+
+
+def _held_key(lock_file: Path) -> str:
+    return str(lock_file.absolute())
+
+
+def _is_own_stale_lock(lock: QLockFile, lock_file: Path) -> bool:
+    """잠금 파일의 프로세스 번호가 이 프로세스의 번호이고 이 프로세스가 쥔 잠금이 아니다."""
+    if _held_key(lock_file) in _HELD:
+        return False
+    pid = lock.getLockInfo()[0]  # (프로세스 번호, 컴퓨터 이름, 프로그램 이름). 읽지 못하면 0이다
+    return pid == os.getpid()
 
 
 def _serve(lock: QLockFile, name: str) -> Started:

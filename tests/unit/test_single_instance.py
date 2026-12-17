@@ -239,26 +239,78 @@ def test_closing_frees_the_lock_and_the_name_and_may_be_repeated(
     assert (again.later, again.note) == (False, None)
 
 
-def test_a_lock_that_nobody_serves_ends_the_new_start_after_the_wait(
+HOLDER = textwrap.dedent(
+    """
+    import sys, time
+    from PySide6.QtCore import QLockFile
+    lock = QLockFile(sys.argv[1])
+    assert lock.tryLock(0)
+    print("locked", flush=True)
+    time.sleep(60)
+    """
+)
+
+
+def hold_in_other_process(lock_file: Path) -> subprocess.Popen[str]:
+    child = subprocess.Popen(
+        [sys.executable, "-c", HOLDER, str(lock_file)], stdout=subprocess.PIPE, text=True
+    )
+    assert child.stdout is not None
+    assert child.stdout.readline().strip() == "locked"
+    return child
+
+
+def test_a_lock_that_nobody_serves_ends_the_new_start_after_the_wait_and_says_why(
     started: list[single_instance.Started],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from PySide6.QtCore import QLockFile
-
     monkeypatch.setattr(single_instance, "CONNECT_WAIT_SECONDS", 0.3)
     root = tmp_path / "data-root"
     root.mkdir()
-    holder = QLockFile(str(root / "instance.lock"))
-    assert holder.tryLock(0)
+    holder = hold_in_other_process(root / "instance.lock")
     try:
         before = time.monotonic()
         second = begin(started, root)
         assert second.later is True  # 잠금을 쥔 쪽이 있으므로 창을 만들지 않고 끝낸다
+        assert second.note is not None  # 조용히 끝나지 않고 까닭을 돌려준다
         assert time.monotonic() - before >= 0.3
         assert sorted(path.name for path in root.iterdir()) == ["instance.lock"]
     finally:
-        holder.unlock()
+        holder.kill()
+        holder.wait(10)
+
+
+def write_lock(lock_file: Path, pid: int) -> None:
+    """이 프로세스가 앞서 쥐었다가 정리하지 못한 잠금 파일(Qt가 쓴 글 그대로)."""
+    from PySide6.QtCore import QLockFile
+
+    made = QLockFile(str(lock_file))
+    assert made.tryLock(0)
+    lines = lock_file.read_text(encoding="utf-8").splitlines()
+    made.unlock()
+    assert lines[0] == str(pid)
+    lock_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_a_stale_lock_with_this_process_number_is_taken_over_not_mistaken_for_a_live_one(
+    started: list[single_instance.Started], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PC를 다시 켠 뒤 새 프로세스가 옛 잠금과 같은 프로세스 번호를 받은 길."""
+    monkeypatch.setattr(single_instance, "CONNECT_WAIT_SECONDS", 0.3)
+    root = tmp_path / "data-root"
+    root.mkdir()
+    write_lock(root / "instance.lock", os.getpid())
+    monkeypatch.chdir(tmp_path)  # 작업 폴더가 어디든 같다
+    taken = begin(started, root, name=single_instance.server_name(root))
+    assert taken.later is False
+    assert taken.note is not None
+    assert "이어받" in taken.note
+    # 서버를 열었으므로 한 번 더 켜기가 이 프로세스에 붙는다
+    window = FakeWindow()
+    taken.set_window(window)
+    assert finish(spawn(CHILD_START, str(root), single_instance.server_name(root))) == "later"
+    assert pump(lambda: "activateWindow" in window.calls)
 
 
 def test_a_lock_left_by_a_dead_process_is_taken_over(
@@ -534,3 +586,48 @@ def test_the_self_test_does_not_take_part_in_the_step(
 ) -> None:
     source = Path(application.__file__).with_name("self_test.py").read_text(encoding="utf-8")
     assert "single_instance" not in source  # 잠금도 서버도 건드리지 않는다(3.11)
+
+
+def test_run_gui_leaves_the_reason_in_the_log_when_it_ends_without_reaching_the_running_one(
+    env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(single_instance, "CONNECT_WAIT_SECONDS", 0.3)
+    env.mkdir(parents=True)
+    holder = hold_in_other_process(env / "instance.lock")
+    try:
+        assert run_gui([], services=services()) == 0
+    finally:
+        holder.kill()
+        holder.wait(10)
+    log = (env / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "붙지 못해 창 없이 끝냅니다" in log  # 조용히 끝나지 않는다
+    assert not list(env.rglob("*.db"))  # DB는 만들지 않는다
+
+
+def test_run_gui_opens_the_data_when_the_old_lock_has_this_process_number(
+    env: Path, started: list[single_instance.Started], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PC를 다시 켠 뒤 옛 잠금의 프로세스 번호를 새 프로세스가 받은 길(작업 폴더도 다르다)."""
+    monkeypatch.setattr(single_instance, "CONNECT_WAIT_SECONDS", 0.3)
+    env.mkdir(parents=True)
+    write_lock(env / "instance.lock", os.getpid())
+    monkeypatch.chdir(env.parent)
+    QTimer.singleShot(0, QApplication.quit)
+    assert run_gui([], services=services()) == 0
+    log = (env / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "시작: 버전" in log  # 자료를 열고 로그를 시작했다
+    assert "이어받았습니다" in log
+    assert (env / "data").exists()
+
+
+def test_a_failure_before_the_log_exists_is_written_to_a_plain_file(
+    env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: object) -> object:
+        raise OSError("시험")
+
+    monkeypatch.setattr(application, "configure_logging", refuse)
+    with pytest.raises(OSError, match="시험"):
+        run_gui([], services=services())
+    text = (env / "startup-failure.log").read_text(encoding="utf-8")
+    assert "시작 준비 실패" in text
