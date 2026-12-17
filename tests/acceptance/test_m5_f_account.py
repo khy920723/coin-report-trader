@@ -210,17 +210,17 @@ def test_f26_without_a_key_it_says_so_and_the_button_goes_to_the_key_group(
     assert live.rig.upbit.requests == []
     assert live.rig.quote.prices_requests() == []
     assert len(live.rig.quote.requests) == quotes
-    # 누르면 설정의 업비트 키 묶음으로 간다
+    # 누르면 매매(실거래) 화면의 업비트 키 묶음으로 간다
     live.click("accountGoKey")
-    assert current_screen(live.window) is ScreenId.SETTINGS
-    key = live.find(QWidget, "settingsUpbitKey")
-    scroll = live.find(QScrollArea, "screenScroll_settings")
+    assert current_screen(live.window) is ScreenId.LIVE
+    key = live.find(QWidget, "liveUpbitKey")
+    scroll = live.find(QScrollArea, "screenScroll_live")
     assert scroll.isAncestorOf(key)
     QApplication.processEvents()
-    assert scroll.verticalScrollBar().value() > 0  # 키 묶음이 보이게 넘어갔다
+    # 키 묶음이 화면 위쪽에 있어 안 넘겨도 보인다(설정 화면에서는 아래라 넘겨야 했다)
     top = key.mapTo(scroll.viewport(), key.rect().topLeft()).y()
     assert 0 <= top < scroll.viewport().height()
-    assert live.label("settingsUpbitKeyState") == "넣지 않음"
+    assert live.label("liveUpbitKeyState") == "넣지 않음"
     # 가기만 했다: 계정 화면의 요청은 여전히 없다(설정 화면이 코인 목록을 받는 것은 따로다)
     assert live.rig.upbit.requests == []
     assert live.rig.quote.prices_requests() == []

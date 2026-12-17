@@ -140,20 +140,22 @@ def test_g15_closing_before_the_end_keeps_the_key_and_the_first_setup_starts_ove
 
 
 @pytest.mark.scenario("G15")
-def test_g15_the_settings_screen_shows_the_key_as_put_in_after_the_restart(
+def test_g15_the_live_screen_shows_the_key_as_put_in_after_the_restart(
     live_first: Callable[..., LiveOpened],
 ) -> None:
     opened = live_first()
     to_key_step(opened)
     enter_key(opened)
+    go_to(opened.first, 9)
+    start_paper(opened)  # 처음 설정을 마쳐야 매매(실거래) 화면이 키 묶음을 보인다(화면 설계서 19.3)
     rig = opened.rig
     opened.close()
     again = live_first(restart_live(rig))
-    select_screen(again.window, ScreenId.SETTINGS)
+    select_screen(again.window, ScreenId.LIVE)
     again.settle()
-    assert again.label("settingsUpbitKeyState") == "넣음"
-    assert again.label("settingsUpbitKeyCreated") == f"만든 날: {CREATED_TEXT}"
-    assert again.label("settingsUpbitKeyExpires") == f"만료일: {EXPIRES_TEXT}"
+    assert again.label("liveUpbitKeyState") == "넣음"
+    assert again.label("liveUpbitKeyCreated") == f"만든 날: {CREATED_TEXT}"
+    assert again.label("liveUpbitKeyExpires") == f"만료일: {EXPIRES_TEXT}"
 
 
 @pytest.mark.scenario("G15")
@@ -170,7 +172,7 @@ def test_g15_the_key_value_is_nowhere_but_the_vault(
     again = live_first(restart_live(rig))
     pick_coins(again, AAA)
     go_to(again.first, 9)
-    select_screen(again.window, ScreenId.SETTINGS)
+    select_screen(again.window, ScreenId.LIVE)
     again.settle()
     assert leaked(again, caplog.text) == []
     # 훑는 길이 값을 실제로 찾아내는지(글이 로그에 있으면 찾는다)
@@ -188,6 +190,12 @@ def skip_key_and_start(opened: LiveOpened) -> None:
     flow = opened.flow
     assert flow.skip.isEnabled()
     flow.skip.click()  # 키를 넣지 않고 "건너뛰기"
+    start_paper(opened)
+
+
+def start_paper(opened: LiveOpened) -> None:
+    """S9에서 "읽었습니다"를 고르고 "모의매매 시작"을 누른다."""
+    flow = opened.flow
     assert flow.current_number() == 9
     read = opened.first.findChild(QCheckBox, "firstSetupRead")
     assert read is not None
@@ -230,22 +238,22 @@ def test_g16_it_starts_without_a_key_and_the_mode_is_paper(
 
 
 @pytest.mark.scenario("G16")
-def test_g16_the_settings_screen_says_live_cannot_be_turned_on_for_lack_of_a_key(
+def test_g16_the_live_screen_says_live_cannot_be_turned_on_for_lack_of_a_key(
     live_first: Callable[..., LiveOpened],
 ) -> None:
     opened = live_first()
     skip_key_and_start(opened)
-    select_screen(opened.window, ScreenId.SETTINGS)
+    select_screen(opened.window, ScreenId.LIVE)
     opened.settle()
-    assert opened.label("settingsUpbitKeyState") == "넣지 않음"
-    assert opened.label("settingsModeState") == "지금 모드: 모의매매"
-    shown = opened.label("settingsLiveBlocks")
+    assert opened.label("liveUpbitKeyState") == "넣지 않음"
+    assert opened.label("liveModeState") == "지금 모드: 모의매매"
+    shown = opened.label("liveBlocks")
     assert shown is not None
     reasons = shown.splitlines()
     assert NO_KEY_REASON in reasons  # 명세 6절의 글 그대로
     assert LiveBlock.NO_KEY.value in reasons
-    assert not opened.button("settingsLiveOn").isEnabled()  # 실거래를 켤 수 없다
-    opened.button("settingsLiveOn").click()  # 흐린 단추를 눌러도 아무 일도 없다
+    assert not opened.button("liveOn").isEnabled()  # 실거래를 켤 수 없다
+    opened.button("liveOn").click()  # 흐린 단추를 눌러도 아무 일도 없다
     opened.settle()
     assert opened.rig.mode() == "paper"
     assert opened.rig.upbit.requests == []

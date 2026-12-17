@@ -14,7 +14,7 @@ import pytest
 from acceptance.m5_f_support import LiveConfirmProbe, LiveWindow, live_window_builder
 from fakes.live_rig import AAA
 
-from coin_report_trader.core import LiveConfirmView, LiveSettings, TradeStatusView
+from coin_report_trader.core import LiveConfirmView, LiveSettings, ScreenId, TradeStatusView
 
 D = Decimal
 KRW = 200_000
@@ -27,11 +27,11 @@ def with_budget(amount: int) -> LiveSettings:
 
 @pytest.fixture
 def build(tmp_path: Path, qapp: Any) -> Iterator[Callable[..., LiveWindow]]:
-    yield from live_window_builder(tmp_path, qapp)
+    yield from live_window_builder(tmp_path, qapp, screen=ScreenId.LIVE)
 
 
 def blocks(live: LiveWindow) -> list[str]:
-    text = live.label("settingsLiveBlocks")
+    text = live.label("liveBlocks")
     return text.splitlines() if text else []
 
 
@@ -45,9 +45,9 @@ def test_g17_an_empty_budget_shows_the_read_krw_as_the_budget_in_scr_06_9(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build(live=EMPTY_BUDGET, krw=D(KRW))
-    assert live.line("settingsLiveBudget").text() == ""  # 실거래 예산이 비어 있다
+    assert live.line("liveSettingsBudget").text() == ""  # 실거래 예산이 비어 있다
     assert live_rows(live).get("live_budget") is None
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     (shown,) = probe.shown
     assert shown.lines[0] == "실거래 예산 200,000원"  # 읽은 원화가 예산으로 보인다
     assert shown.view.budget == D(200_000)
@@ -84,10 +84,10 @@ def test_g17_the_user_can_lower_the_budget_to_150000(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build(live=EMPTY_BUDGET, krw=D(KRW))
-    live.line("settingsLiveBudget").setText("150,000")  # 읽은 200,000원보다 줄인다
-    live.click("settingsSave")
+    live.line("liveSettingsBudget").setText("150,000")  # 읽은 200,000원보다 줄인다
+    live.click("liveSave")
     assert live_rows(live)["live_budget"] == "150000"
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     (shown,) = probe.shown
     assert shown.lines[0] == "실거래 예산 150,000원"
     assert shown.view.budget == D(150_000)
@@ -118,14 +118,14 @@ def test_g17_a_budget_above_the_krw_and_the_holdings_is_not_turned_on_and_the_re
 ) -> None:
     probe = LiveConfirmProbe(answer=True).install(monkeypatch)
     live = build(live=with_budget(budget), krw=D(KRW), holdings=holdings)
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert probe.shown == []  # SCR-06-9 없이
     assert live.rig.mode() == "paper"
     assert blocks(live)[-1] == (
         "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다"
         f"(예산 {budget:,}원, 합 {total:,}원)"
     )
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert live.rig.upbit_calls("POST", "/v1/orders") == []  # 주문도 없다
 
 
@@ -146,7 +146,7 @@ def test_g17_a_budget_equal_to_the_sum_still_shows_scr_06_9(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build(live=with_budget(budget), krw=D(KRW), holdings=holdings)
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     (shown,) = probe.shown
     assert shown.lines[0] == f"실거래 예산 {budget:,}원"
     assert shown.view.total == D(total)
