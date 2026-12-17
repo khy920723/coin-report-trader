@@ -9,6 +9,7 @@
 
 import re
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -57,8 +58,10 @@ def no_registry_writes(winreg_guard: Any) -> Iterator[None]:
 def services() -> Services:
     """바깥은 모두 가짜다. 보관소에는 만든 키가 있다."""
     clock = FakeClock()
+    quote = FakeQuoteSource(clock=clock)
+    quote.set_prices(dict.fromkeys((AAA, BBB), Decimal(1000)))  # 만든 현재가(없으면 일이 실패한다)
     return Services(
-        quote=FakeQuoteSource(clock=clock),
+        quote=quote,
         webhook=FakeDiscord(),
         vault=FakeVault(KEYS),
         clock=clock,
