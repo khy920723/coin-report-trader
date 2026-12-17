@@ -104,9 +104,19 @@ def start(app: Any, monkeypatch: pytest.MonkeyPatch, seen: list[dict[str, Any]])
         window = holder[0] if holder else None
         ready = False
         if window is not None:
+            # 설정, 센 수와 N, 키의 상태가 모두 자료 스레드에서 와서 화면에 들어간 때
             budget = window.findChild(QLineEdit, "liveSettingsBudget")
-            ready = budget is not None and budget.text() != ""
-        if ready or ticks["n"] > 400:
+            combo = window.findChild(QComboBox, "paperRoundsN")
+            state = window.findChild(QLabel, "liveUpbitKeyState")
+            ready = (
+                budget is not None
+                and budget.text() != ""
+                and combo is not None
+                and combo.currentData() == int(LIVE_VALUES["live_rounds_n"])
+                and state is not None
+                and state.text() == "넣음"
+            )
+        if ready or ticks["n"] > 1200:
             if window is not None:
                 seen.append(seen_on_screens(window))
             app.quit()
