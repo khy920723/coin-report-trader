@@ -1,7 +1,6 @@
 """설정 화면(설계서 6, M1 명세 4절 15번)."""
 
 from collections.abc import Callable
-from datetime import date
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
@@ -10,19 +9,15 @@ from coin_report_trader.core import (
     QUOTE_REFRESH_SECONDS,
     SCREEN_TITLES,
     CoinQuoteListView,
-    LiveStatusView,
     Market,
     Mode,
     ScreenId,
     SettingsView,
-    UpbitKeyView,
 )
 from coin_report_trader.core.ports import UiActions
 from coin_report_trader.core.texts import SETTINGS_SAVED
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.info_icon import InfoIcon, info_text
-from coin_report_trader.ui.live_cards import ModeCard, UpbitKeyCard
-from coin_report_trader.ui.live_fields import LiveFields
 from coin_report_trader.ui.screens import TITLE_NAME, screen_object_name, title_label
 from coin_report_trader.ui.setup_coin_step import CoinStep
 from coin_report_trader.ui.setup_rest_steps import ModelStep, OtherStep
@@ -117,19 +112,15 @@ class SettingsScreen(QWidget):
     "저장"을 누르면 `save_requested(coins, retention_days, candle_unit, autostart, trade, live)`가
     난다. `trade`는 코인마다 값(`coin_settings`)을 담은 `TradeSettings`이고(봉 개수와 모델·노력도
     그 안에 든다), `autostart`는 이 실행에서 쓸 수 있을 때만 확인란의 값이고 아니면 `None`,
-    `live`는 실거래 설정 칸을 읽은 `LiveSettings`이고 칸이 모두 비었거나 실거래 중이라 칸이 흐리면
-    `None`이다. 어느 칸이 받지 않는 값이면 "저장"이 흐리다. "다시 시도"를 누르면 `retry_requested`가
+    `live`는 늘 `None`이다(메뉴 나누기 뒤에 실거래 설정은 매매(실거래) 화면이 자기 "저장"으로
+    저장한다. 이 화면의 저장은 실거래 설정을 함께 저장하지 않는다). 어느 칸이 받지 않는 값이면
+    "저장"이 흐리다. "다시 시도"를 누르면 `retry_requested`가
     난다. 이 화면은 동작을 직접 부르지 않고(시세 읽기만 `actions`로 청한다), 보관 기간을 줄이는
     확인 창도 직접 띄우지 않는다(창이 한다).
     """
 
     save_requested = Signal(object, int, object, object, object, object)
     retry_requested = Signal()
-    key_set_requested = Signal()
-    key_delete_requested = Signal()
-    live_on_requested = Signal()
-    live_off_requested = Signal()
-    rounds_n_requested = Signal(int)
 
     def __init__(self, actions: UiActions | None = None) -> None:
         super().__init__()
@@ -139,9 +130,7 @@ class SettingsScreen(QWidget):
         self._done = False
         self._active = False
         self._saved: SettingsView | None = None
-        self._mode = Mode.PAPER
-        self._paused = False
-        self._live_state: tuple | None = None
+        self._live = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*(theme.SCREEN_PADDING,) * 4)
@@ -191,12 +180,6 @@ class SettingsScreen(QWidget):
         for step in self.steps:
             form_layout.addWidget(step)
             step.changed.connect(self._update_save)
-        # 5단계의 세 묶음: 업비트 키, 실거래 설정, 모드(M5 명세 3.11).
-        self._live_fields = LiveFields()
-        self._key_card = UpbitKeyCard()
-        self._mode_card = ModeCard()
-        for card in (self._key_card, self._live_fields.card(), self._mode_card):
-            form_layout.addWidget(card)
         layout.addWidget(self._form)
 
         self._save = QPushButton(SAVE_TEXT)
@@ -217,12 +200,6 @@ class SettingsScreen(QWidget):
         self.coin_step.retry_requested.connect(self.retry_requested)
         self.coin_step.refresh_requested.connect(self.refresh_quotes)
         self.values.changed.connect(self._update_save)
-        self._live_fields.changed.connect(self._update_save)
-        self._key_card.set_requested.connect(self.key_set_requested)
-        self._key_card.delete_requested.connect(self.key_delete_requested)
-        self._mode_card.live_on_requested.connect(self.live_on_requested)
-        self._mode_card.live_off_requested.connect(self.live_off_requested)
-        self._mode_card.rounds_n_chosen.connect(self.rounds_n_requested)
         self._autostart.changed.connect(self._update_save)
         self.timer = QTimer(self)
         self.timer.setInterval(QUOTE_REFRESH_SECONDS * 1000)
@@ -247,8 +224,6 @@ class SettingsScreen(QWidget):
         self.values.load_saved(view)
         for step in self.steps:
             step.on_enter()
-        self._live_fields.set_coins(view.coins)
-        self._live_fields.set_values(view.live)
         self._autostart.set_value(view.autostart)
 
     def set_autostart_state(self, supported: bool, error: str | None) -> None:
@@ -274,8 +249,6 @@ class SettingsScreen(QWidget):
         elif not active:
             # 처음 설정 전, 불러오는 중, 설정을 읽지 못함: 칸이 비어 있고 흐리다(6.7).
             self.coin_step.set_picks(())
-            self._live_fields.set_coins(())
-            self._live_fields.set_values(None)
             self._autostart.set_value(False)
         self._active = active
         set_dim(self._form, not active)  # 흐린 때도 'ⓘ'는 듣는다
@@ -327,42 +300,19 @@ class SettingsScreen(QWidget):
         self.values.set_coins(self.coin_step.picks())
         for step in self.steps[1:]:
             step.on_enter()
-        self._live_fields.set_coins(self.coin_step.picks())
         self._update_save()
 
-    def set_live_state(
-        self,
-        *,
-        mode: Mode,
-        live_status: LiveStatusView | None,
-        key: UpbitKeyView | None,
-        paused: bool,
-        today: date,
-        key_message: Message | None,
-        mode_message: Message | None,
-    ) -> None:
-        """5단계의 모습을 반영한다(M5 명세 3.7.4, 3.11). 실거래 중에는 새 코인, 매매 방식, 봉 개수,
-        실거래 설정이 흐리고 곁에 글이 보인다. 키 단추는 멈춤 상태(그리고 실거래가 아닐 때)에서만
-        켜진다."""
-        self._live_state = (mode, live_status, key, paused, today, key_message, mode_message)
+    def set_live_state(self, *, mode: Mode) -> None:
+        """실거래 중에는 새 코인, 매매 방식, 봉 개수가 흐리고 곁에 글이 보인다(M5 명세 3.7.4,
+        3.11)."""
+        self._live = mode is Mode.LIVE
         self._apply_live_state()
 
     def _apply_live_state(self) -> None:
         """`set_live_state`의 값을 칸에 반영한다. 칸을 흐리게 하는 `set_dim` 뒤에도 다시 부른다."""
-        if self._live_state is None:
-            return
-        mode, live_status, key, paused, today, key_message, mode_message = self._live_state
-        live = mode is Mode.LIVE
-        self._mode, self._paused = mode, paused
-        usable = self._active
-        self.coin_step.set_adding_locked(live)
-        self.buy_step.set_method_locked(live)
-        self.candle_step.set_locked(live)
-        self._live_fields.set_locked(live, usable=usable)
-        self._key_card.render(key, active=usable, live=live, today=today, message=key_message)
-        self._mode_card.render(
-            mode, live_status, paused=paused, active=usable, message=mode_message
-        )
+        self.coin_step.set_adding_locked(self._live)
+        self.buy_step.set_method_locked(self._live)
+        self.candle_step.set_locked(self._live)
 
     def first_error_widget(self) -> QWidget | None:
         """걸린 칸 가운데 맨 위의 것(알림 A-15가 가는 곳). 없으면 `None`."""
@@ -371,11 +321,7 @@ class SettingsScreen(QWidget):
                 return step
         if not self._save_errors.isHidden():  # 저장 뒤 검사에 걸린 글(칸 이름으로 나뉘지 않는다)
             return self._save_errors
-        return self._live_fields.first_error_widget()
-
-    def key_widget(self) -> QWidget:
-        """업비트 키 묶음(계정 화면의 "업비트 키 넣으러 가기"와 알림 A-32가 가는 곳)."""
-        return self._key_card
+        return None
 
     def set_confirm_handler(self, handler: Callable[[str, str, str], bool] | None) -> None:
         """단계의 확인 창을 창의 확인 처리로 돌린다(M4 명세 3.2.2)."""
@@ -389,10 +335,10 @@ class SettingsScreen(QWidget):
     def show_errors(self, errors) -> None:
         """저장 뒤 검사에 걸린 글(`SaveResult.field_errors`)을 보인다. 비면 걷는다."""
         rest = self.values.set_server_errors(errors)  # 칸으로 나뉘는 글은 그 칸 아래에 보인다
-        lines = [text for text in rest.values() if text]
+        # 실거래 설정의 글(`live_…`)은 매매(실거래) 화면의 칸 아래에 보인다.
+        lines = [text for key, text in rest.items() if text and not key.startswith("live_")]
         self._save_errors.setText("\n".join(lines))
         self._save_errors.setVisible(bool(lines))
-        self._live_fields.show_errors(errors)
 
     def _on_revert(self) -> None:
         """저장하지 않은 고침을 버리고 칸을 마지막으로 받은 값으로 되돌린다(동작은 안 부른다)."""
@@ -406,11 +352,6 @@ class SettingsScreen(QWidget):
         if result is None:
             return
         autostart = self._autostart.value() if self._autostart.supported() else None
-        live = None
-        if not self._live_fields.is_locked():  # 실거래 중에는 실거래 설정을 저장하지 않는다(3.7.4)
-            valid, live = self._live_fields.live()
-            if not valid:
-                return
         self.save_requested.emit(
-            result.coins, result.retention_days, result.candle_unit, autostart, result.trade, live
+            result.coins, result.retention_days, result.candle_unit, autostart, result.trade, None
         )

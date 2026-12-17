@@ -12,6 +12,8 @@ import pytest
 from acceptance.m5_f_support import LiveWindow, live_window_builder, tree_texts
 from PySide6.QtWidgets import QWidget
 
+from coin_report_trader.core import ScreenId
+
 CHECKLIST_ITEMS = (
     "손절 동작",
     "다시 켰을 때의 대조",
@@ -30,7 +32,7 @@ def build(tmp_path: Path, qapp: Any) -> Iterator[Callable[..., LiveWindow]]:
 
 
 @pytest.mark.scenario("H7")
-def test_h7_the_settings_screen_has_no_checklist_and_no_paper_days_but_shows_the_counts(
+def test_h7_the_menus_have_no_checklist_and_no_paper_days_but_shows_the_counts(
     build: Callable[..., LiveWindow],
 ) -> None:
     live = build()  # 코인마다 모의 회차 N회를 채웠고 전량 매도 기록이 있고 멈춤이다
@@ -43,10 +45,12 @@ def test_h7_the_settings_screen_has_no_checklist_and_no_paper_days_but_shows_the
     for item in CHECKLIST_ITEMS:
         assert not [text for text in texts if item in text], item  # 7개의 글이 없다
     assert "모의 운영" not in joined  # 모의 운영 기간(일) 칸과 "모의 운영 {n}일" 글이 없다
-    # 코인마다 센 수와 전량 매도 기록은 보인다
-    assert live.label("settingsLiveCounts") == "AAA 30/30회"
-    assert live.shown("settingsLiveRoundsN")  # 고른 N
-    assert live.label("settingsLiveSellAll") == "모의매매에서 '멈추고 전량 매도': 했음"
+    # 코인마다 센 수와 전량 매도 기록은 모의매매 화면에 보인다(메뉴 나누기 명세 3.4)
+    live.select(ScreenId.PAPER)
+    assert live.label("paperRoundsCounts") == "AAA 30/30회"
+    assert live.shown("paperRoundsN")  # 고른 N
+    assert live.label("paperSellAll") == "모의매매에서 '멈추고 전량 매도': 했음"
     # 점검 목록은 막힌 까닭에 들지 않는다: 조건이 다 참이면 막힌 까닭이 없고 '실거래 켜기'가 열린다
-    assert live.label("settingsLiveBlocks") is None
-    assert live.button("settingsLiveOn").isEnabled()
+    live.select(ScreenId.LIVE)
+    assert live.label("liveBlocks") is None
+    assert live.button("liveOn").isEnabled()

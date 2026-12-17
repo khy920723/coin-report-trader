@@ -1,10 +1,10 @@
-"""창 하나와 여섯 화면의 자리, 그리고 조립(`app`)과의 연결점(`MainWindow.apply`)."""
+"""창 하나와 여덟 화면의 자리, 그리고 조립(`app`)과의 연결점(`MainWindow.apply`)."""
 
 from collections.abc import Callable
 from datetime import date, datetime
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QBrush, QCloseEvent, QColor, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -89,6 +89,8 @@ from coin_report_trader.ui.help import HelpWindow, guide_path
 from coin_report_trader.ui.history_screen import HistoryScreen, history_day_of
 from coin_report_trader.ui.icons import app_icon, screen_icon
 from coin_report_trader.ui.live_cards import UpbitKeyDialog
+from coin_report_trader.ui.live_screen import LiveScreen
+from coin_report_trader.ui.paper_screen import PaperScreen
 from coin_report_trader.ui.report_screen import ReportScreen
 from coin_report_trader.ui.screens import build_screen, screen_object_name
 from coin_report_trader.ui.settings_screen import SettingsScreen
@@ -113,12 +115,14 @@ from coin_report_trader.ui.texts import (
     KEY_DELETE_CONFIRM_BODY,
     KEY_DELETE_CONFIRM_OK,
     KEY_DELETE_CONFIRM_TITLE,
+    LIVE_BEFORE_FIRST_SETUP,
     LIVE_CONFIRM_BODY,
     LIVE_CONFIRM_TITLE,
     LIVE_OFF_CONFIRM_BODY,
     LIVE_OFF_CONFIRM_OK,
     LIVE_OFF_CONFIRM_TITLE,
     LOADING_TEXT,
+    PAPER_BEFORE_FIRST_SETUP,
     QUIT_BODY,
     QUIT_TITLE,
     REPORT_BEFORE_FIRST_SETUP,
@@ -264,6 +268,10 @@ class MainWindow(QMainWindow):
         self._trade_views: dict[str, CoinTradeView] = {}
         self._trade_status: TradeStatusView | None = None
         self._today: TodayView | None = None
+        self._paper_today: TodayView | None = None
+        """마지막 모의매매의 오늘 요약. 실거래가 도는 동안 모의매매 화면이 흐리게 보인다."""
+        self._paper_trade_views: dict[str, CoinTradeView] = {}
+        """마지막 모의매매의 코인 칸 값(같은 까닭)."""
         self._round_now: RoundNowView | None = None
         self._performance: PerformanceView | None = None
         self._last_save: dict[str, object] | None = None
@@ -299,6 +307,8 @@ class MainWindow(QMainWindow):
         self._first_setup = SetupScreen(self._actions)
         self._settings = SettingsScreen(self._actions)
         self._status = StatusScreen()
+        self._paper = PaperScreen()
+        self._live = LiveScreen()
         self._reports = ReportScreen()
         self._history = HistoryScreen()
         self._account_screen = AccountScreen()
@@ -310,6 +320,10 @@ class MainWindow(QMainWindow):
                 stack.addWidget(_scroll_page(screen_id, self._settings))
             elif screen_id is ScreenId.STATUS:
                 stack.addWidget(_scroll_page(screen_id, self._status))
+            elif screen_id is ScreenId.PAPER:
+                stack.addWidget(_scroll_page(screen_id, self._paper))
+            elif screen_id is ScreenId.LIVE:
+                stack.addWidget(_scroll_page(screen_id, self._live))
             elif screen_id is ScreenId.REPORTS:
                 stack.addWidget(_scroll_page(screen_id, self._reports))
             elif screen_id is ScreenId.HISTORY:
@@ -328,7 +342,7 @@ class MainWindow(QMainWindow):
         self._stack = stack
 
         # 왼쪽 자리: 화면 이름 목록과 그 아래의 "도움말" 단추(M2 명세 3.16). 단추는 목록의 줄이
-        # 아니다(여섯 화면에 더하지 않는다).
+        # 아니다(여덟 화면에 더하지 않는다).
         help_button = QPushButton(HELP_BUTTON_TEXT)
         help_button.setObjectName(HELP_BUTTON_NAME)
         help_button.clicked.connect(self._open_help)
@@ -393,11 +407,12 @@ class MainWindow(QMainWindow):
         self._status.report_requested.connect(self._open_report)
         self._reports.coin_chosen.connect(self._on_report_coin)
         self._reports.round_chosen.connect(self._on_report_round)
-        self._settings.key_set_requested.connect(self._on_key_set)
-        self._settings.key_delete_requested.connect(self._on_key_delete)
-        self._settings.live_on_requested.connect(self._on_live_on)
-        self._settings.live_off_requested.connect(self._on_live_off)
-        self._settings.rounds_n_requested.connect(self._on_rounds_n)
+        self._live.key_set_requested.connect(self._on_key_set)
+        self._live.key_delete_requested.connect(self._on_key_delete)
+        self._live.live_on_requested.connect(self._on_live_on)
+        self._live.live_off_requested.connect(self._on_live_off)
+        self._live.save_requested.connect(self._on_live_save)
+        self._paper.rounds_n_requested.connect(self._on_rounds_n)
         self._reports.mode_chosen.connect(self._on_report_mode)
         self._account_screen.refresh_requested.connect(self._on_account_refresh)
         self._account_screen.go_key_requested.connect(self._go_account_key)
@@ -577,6 +592,8 @@ class MainWindow(QMainWindow):
             self._on_report_view(update)
         elif isinstance(update, CoinTradeView):
             self._trade_views[update.market] = update  # 코인 칸과 보유 코인을 뺄 때의 확인(3.11.4)
+            if self._mode() is Mode.PAPER:
+                self._paper_trade_views[update.market] = update
             self._update()
         elif isinstance(update, BelowStopView):
             self._on_below_stop(update)
@@ -586,6 +603,8 @@ class MainWindow(QMainWindow):
             self._update()
         elif isinstance(update, TodayView):
             self._today = update
+            if self._mode() is Mode.PAPER:
+                self._paper_today = update
             self._update()
         elif isinstance(update, RoundNowView):
             self._round_now = update
@@ -675,6 +694,7 @@ class MainWindow(QMainWindow):
         if key != old_key:
             self._first_setup.load_saved(view)
             self._settings.load_saved(view)
+            self._live.load_saved(view)
         self._settings.set_autostart_state(view.autostart_supported, view.autostart_error)
         # 고른 코인에 없는 코인의 마지막 `CoinView`는 버린다(다시 고르면 새 값이 올 때까지
         # "불러오는 중").
@@ -750,7 +770,12 @@ class MainWindow(QMainWindow):
         self._last_save = None
         self._accepted_below_stop = ()
         # 받지 않는 값의 글은 걸린 칸 아래에 보인다(비어 있으면 이전 글을 걷는다. 3.11.2).
-        screen = self._first_setup if origin is ScreenId.FIRST_SETUP else self._settings
+        if origin is ScreenId.FIRST_SETUP:
+            screen: SetupScreen | SettingsScreen | LiveScreen = self._first_setup
+        elif origin is ScreenId.LIVE:
+            screen = self._live
+        else:
+            screen = self._settings
         screen.show_errors(result.field_errors)
         if origin is ScreenId.FIRST_SETUP:
             self._first_setup.finish_start()  # 결과가 왔으니 오류면 다시 누를 수 있다
@@ -767,9 +792,10 @@ class MainWindow(QMainWindow):
 
     def _clear_saved_message(self) -> None:
         # 타이머를 켠 "저장했습니다." 글만 지운다. 1 자리가 그 사이 경고 글로 바뀌었으면 둔다.
-        shown = self._messages.get(ScreenId.SETTINGS)
-        if shown is not None and shown is self._saved_message:
-            del self._messages[ScreenId.SETTINGS]
+        for origin in (ScreenId.SETTINGS, ScreenId.LIVE):
+            shown = self._messages.get(origin)
+            if shown is not None and shown is self._saved_message:
+                del self._messages[origin]
         self._saved_message = None
         self._update()
 
@@ -813,6 +839,13 @@ class MainWindow(QMainWindow):
                 return
         self._submit(ScreenId.SETTINGS, coins, days, unit, autostart, trade, live)
 
+    def _on_live_save(self, live: LiveSettings) -> None:
+        """매매(실거래) 화면의 "저장": 실거래 설정만 저장한다. 코인과 보관 기간은 저장된 값
+        그대로이고 나머지는 `None`이라 저장된 값을 그대로 둔다(메뉴 나누기 명세 3.4)."""
+        if self._saved is None:
+            return
+        self._submit(ScreenId.LIVE, self._saved.coins, self._saved.retention_days, None, live=live)
+
     def _removed_held_coins(self, coins: tuple[str, ...]) -> list[str]:
         if self._saved is None:
             return []
@@ -844,7 +877,7 @@ class MainWindow(QMainWindow):
         ):
             return False
         self._messages.pop(origin, None)
-        if origin is ScreenId.SETTINGS:
+        if origin in (ScreenId.SETTINGS, ScreenId.LIVE):
             self._saved_timer.stop()
             self._saved_message = None
         self._pending_saves.append(origin)
@@ -1148,9 +1181,9 @@ class MainWindow(QMainWindow):
             self._actions.refresh_account()
 
     def _go_account_key(self) -> None:
-        """ "업비트 키 넣으러 가기": 설정 화면의 '업비트 키' 묶음으로 간다."""
-        select_screen(self, ScreenId.SETTINGS)
-        self._scroll_page_to(self._settings, self._settings.key_widget())
+        """ "업비트 키 넣으러 가기": 매매(실거래) 화면의 '업비트 키' 묶음으로 간다."""
+        select_screen(self, ScreenId.LIVE)
+        self._scroll_page_to(self._live, self._live.key_widget())
 
     # --- 보고서 화면(M2 명세 3.12.1) ---
 
@@ -1347,7 +1380,7 @@ class MainWindow(QMainWindow):
         self._help.open_help()
 
     def _open_screen(self, screen_id: ScreenId) -> None:
-        """Ctrl+1~6: 화면 이름 목록에서 그 줄을 누른 것과 같다."""
+        """Ctrl+1~8: 화면 이름 목록에서 그 줄을 누른 것과 같다."""
         select_screen(self, screen_id)
         if screen_id is ScreenId.STATUS:
             self._hold_seen = False
@@ -1409,13 +1442,16 @@ class MainWindow(QMainWindow):
         elif code == CODE_STARTUP_FAILED:  # A-21: 현황 화면 맨 위(M4 명세 3.9.6)
             select_screen(self, ScreenId.STATUS)
             self._scroll_page_to(self._status, None)
-        elif code == CODE_KEY_EXPIRY:  # A-32: 설정 화면의 업비트 키 묶음(M4 명세 3.9.6)
-            select_screen(self, ScreenId.SETTINGS)
-            self._scroll_page_to(self._settings, self._settings.key_widget())
+        elif code == CODE_KEY_EXPIRY:  # A-32: 매매(실거래) 화면의 업비트 키 묶음(메뉴 나누기 3.5)
+            select_screen(self, ScreenId.LIVE)
+            self._scroll_page_to(self._live, self._live.key_widget())
         elif code == "A-23":  # 현황 화면 맨 위
             select_screen(self, ScreenId.STATUS)
             self._scroll_page_to(self._status, None)
-        elif code == "A-15":  # 설정 화면의 걸린 칸
+        elif code == "A-15" and alert.mode is Mode.LIVE:  # 실거래 설정에 걸린 것(메뉴 나누기 3.5)
+            select_screen(self, ScreenId.LIVE)
+            self._scroll_page_to(self._live, self._live.first_error_widget())
+        elif code == "A-15":  # 설정 화면의 걸린 칸(모의매매와 공통 설정)
             select_screen(self, ScreenId.SETTINGS)
             self._scroll_page_to(self._settings, self._settings.first_error_widget())
         elif code == "A-16":  # 설정 화면의 코인과 예산
@@ -1469,6 +1505,16 @@ class MainWindow(QMainWindow):
 
     # --- 그리기 ---
 
+    def _dim_live_menu(self) -> None:
+        """"매매(실거래)" 줄은 고른 코인이 모두 N회를 채우기 전(`menu_locked`)에 흐린 글 색으로
+        보인다. 흐려도 고를 수 있다(메뉴 나누기 명세 3.5)."""
+        item = self._nav.item(list(ScreenId).index(ScreenId.LIVE))
+        locked = self._live_status is not None and self._live_status.menu_locked
+        if locked:
+            item.setForeground(QBrush(QColor(theme.TEXT_DISABLED)))
+        else:
+            item.setData(Qt.ItemDataRole.ForegroundRole, None)
+
     def _first_setup_done(self) -> bool:
         return self._saved is not None and self._saved.first_setup_done
 
@@ -1521,6 +1567,24 @@ class MainWindow(QMainWindow):
             return Message(SETTINGS_BEFORE_FIRST_SETUP)
         return self._messages.get(ScreenId.SETTINGS)
 
+    def _paper_message(self) -> Message | None:
+        if self._phase is Phase.WAITING:
+            return Message(LOADING_TEXT)
+        if self._phase is Phase.UNREADABLE:
+            return Message(SETTINGS_UNREADABLE, Tone.WARNING)
+        if not self._first_setup_done():
+            return Message(PAPER_BEFORE_FIRST_SETUP)
+        return None
+
+    def _live_message(self) -> Message | None:
+        if self._phase is Phase.WAITING:
+            return Message(LOADING_TEXT)
+        if self._phase is Phase.UNREADABLE:
+            return Message(SETTINGS_UNREADABLE, Tone.WARNING)
+        if not self._first_setup_done():
+            return Message(LIVE_BEFORE_FIRST_SETUP)
+        return None
+
     def _status_message(self) -> Message | None:
         if self._phase is Phase.WAITING:
             return Message(LOADING_TEXT)
@@ -1554,21 +1618,38 @@ class MainWindow(QMainWindow):
         self._render_account()
         self._render_reports()
         self._render_history()
-        paused = self._trade_status is not None and (
-            self._trade_status.user_paused or self._trade_status.error_paused
+        status = self._trade_status
+        paused = status is not None and (status.user_paused or status.error_paused)
+        user_paused = status is not None and status.user_paused
+        usable = self._phase is Phase.READY and done
+        live_mode = self._settings_mode()
+        self._settings.set_live_state(mode=live_mode)
+        self._settings.render(
+            phase=self._phase, done=done, picker=mode, message=self._settings_message()
         )
-        self._settings.set_live_state(
-            mode=self._settings_mode(),
+        self._live.set_live_state(
+            mode=live_mode,
             live_status=self._live_status,
             key=self._key_view,
             paused=paused,
+            user_paused=user_paused,
             today=self._today_kst(),
             key_message=self._key_message,
             mode_message=self._mode_message,
         )
-        self._settings.render(
-            phase=self._phase, done=done, picker=mode, message=self._settings_message()
+        self._live.render(active=usable, message=self._live_message(), lock=self._live_status)
+        self._live.set_save_message(self._messages.get(ScreenId.LIVE))
+        self._paper.render(
+            message=self._paper_message(),
+            usable=usable,
+            live_running=self._mode() is Mode.LIVE,
+            coins=self._saved.coins if self._saved is not None else (),
+            today=self._paper_today,
+            trade_views=self._paper_trade_views,
+            status=status,
+            live_status=self._live_status,
         )
+        self._dim_live_menu()
         self._status.render(
             message=self._status_message(),
             coins=self._saved.coins if self._saved is not None else (),
@@ -1621,10 +1702,11 @@ def create_main_window(context: UiContext) -> MainWindow:
     - 창: `objectName`이 `mainWindow`, 제목이 `WINDOW_TITLE`, 상태 줄은 `statusLine` 라벨.
     - 자리의 순서: `screen_order(window)`. `ScreenId` 순서의 튜플이다.
     - 자리 위젯: `screen_widget(window, screen_id)`. `objectName`은 `screen_<ScreenId 값>`이다.
-      여섯 자리 모두 제목 라벨 `screenTitle`(글은 `SCREEN_TITLES`)이 있다.
-      빈 화면 문구 라벨 `screenBody`는 어느 자리에도 없다(여섯 자리 모두 채워졌다).
+      여덟 자리 모두 제목 라벨 `screenTitle`(글은 `SCREEN_TITLES`)이 있다.
+      빈 화면 문구 라벨 `screenBody`는 어느 자리에도 없다(여덟 자리 모두 채워졌다).
     - 지금 보이는 자리: `current_screen(window)`. 켰을 때는 `ScreenId.FIRST_SETUP`이다.
       자리를 바꾸려면 `select_screen(window, screen_id)`나 `screenNav` 목록에서 고른다.
+      자리의 차례는 처음 설정, 현황, 모의매매, 매매(실거래), 계정, 보고서, 기록, 설정이다.
     - 경고 색: 글 라벨의 동적 속성 `tone`("normal" 또는 "warning")으로 알아본다
       (`coin_report_trader.ui.widgets.TONE_PROPERTY`). 글이 없는 라벨은 숨겨져 있다(`isHidden()`).
     - 트레이(4단계. M4 명세 3.2): `UiContext.tray`가 있거나 시스템 트레이가 있으면 창을 닫을 때 숨고
@@ -1717,11 +1799,13 @@ def create_main_window(context: UiContext) -> MainWindow:
       "현황 ({n})"이다. 사용자가 그 줄을 누른 것은 `screenNav.itemClicked`로 알린다(시험은
       `itemClicked.emit(item)`). `select_screen`은 누른 것이 아니라서 마지막에 고른 탭을
       그대로 둔다.
-    - 왼쪽 자리 `screenLeft`(M2 명세 3.16): 화면 이름 목록 `screenNav`(줄은 여섯 그대로)과 그 아래의
+    - 왼쪽 자리 `screenLeft`(M2 명세 3.16): 화면 이름 목록 `screenNav`(줄은 여덟)과 그 아래의
       "도움말" 단추 `helpButton`. 단추나 F1은 도움말 창(`ui/help.py`의 `HelpWindow`, 객체 이름
       `helpWindow`, 글 칸 `helpText`, 못 읽음의 글 `helpMessage`)을 연다. 이미 열려 있으면 그 창을
       앞으로 낸다. 글은 `guide_path()`의 파일이고, 창을 열 때마다 읽는다.
-    - Ctrl+1~6은 화면 이름 목록의 위에서 1~6째 줄을 누른 것과 같다(현황 다음이 계정).
+    - Ctrl+1~8은 화면 이름 목록의 위에서 1~8째 줄을 누른 것과 같다(Ctrl+3 모의매매, Ctrl+4
+      매매(실거래), Ctrl+5 계정). `menu_locked`이면 "매매(실거래)" 줄의 글 색(`foreground`)이
+      `theme.TEXT_DISABLED`이고 그래도 고를 수 있다.
     - 계정 자리(`screen_account`, M5 명세 3.15.3): "새로 고침" `accountRefresh`, 글
       `accountMessage`, `accountGoKey`, 묶음 `accountSummary`('ⓘ' `accountSummaryInfo`, 값
       `accountKrwAvailable`, `accountKrwLocked`, `accountHoldingsValue`, `accountTotalAssets`,
@@ -1750,24 +1834,34 @@ def create_main_window(context: UiContext) -> MainWindow:
       "보고서 보기" `historyReport`, "CSV로 내보내기" `historyExport`와 결과 글
       `historyExportMessage`. 파일 저장 창은 `window.set_save_dialog_handler(handler)`로
       `handler(처음 이름) -> 경로`를 걸어 대신한다(빈 글이면 취소).
-    - 5단계의 설정(M5 명세 3.11): 업비트 키 묶음 `settingsUpbitKey`(제목 옆 'ⓘ'
-      `settingsUpbitKeyInfo`, 상태 `settingsUpbitKeyState`, 만든 날
-      `settingsUpbitKeyCreated`, 만료일 `settingsUpbitKeyExpires`, 단추 `settingsUpbitKeySet`,
-      `settingsUpbitKeyDelete`, 곁의 글 `settingsUpbitKeyLockNote`, 결과 글
-      `settingsUpbitKeyMessage`), 키 넣기 창 `upbitKeyDialog`(칸
-      `upbitKeyAccess`, `upbitKeySecret`, `upbitKeyCreated`, 칸 아래 글 `<칸 이름>Error`, 단추
-      `upbitKeySave`, `upbitKeyCancel`. 창의 `findChild`로 `upbitKeyDialog`를 찾는다),
-      실거래 설정 묶음 `settingsLive`('ⓘ' `settingsLiveInfo`, 칸 `settingsLiveBudget`,
-      `settingsLiveCoinRatio_<m>`, `settingsLiveCoinBudget_<m>`, `settingsLiveCoinRatioSum`,
-      `settingsLiveDailyLoss`, 칸 아래 글 `<칸 이름>Error`, 흐릴 때 곁의 글 `settingsLiveLockNote`),
-      모드 묶음 `settingsMode`('ⓘ' `settingsModeInfo`, 글 `settingsModeState`, 단추
-      `settingsLiveOn`, `settingsLiveOff`, 막힌 까닭 `settingsLiveBlocks`, 센 수
-      `settingsLiveCounts`, 전량 매도 기록 `settingsLiveSellAll`, N `settingsLiveRoundsN`, 결과 글
-      `settingsModeMessage`). 실거래 중의 곁의 글은 `settingsCoinsLiveNote`,
+    - 모의매매 자리(`screen_paper`, 메뉴 나누기 명세 3.6, `ui/paper_screen.py`): 제목 옆 'ⓘ'
+      `paperIntroInfo`, 실거래가 도는 동안 제목 옆 글 `paperRunningNote`, 글 하나만 보이는 모습
+      `paperMessage`, 묶음 `paperContent`. 모의 계좌 `paperAccount`('ⓘ' `paperAccountInfo`,
+      `paperAccountKrw`, `paperAccountHoldings`, `paperAccountTotal`, `paperAccountPnl`,
+      `paperAccountLimit`), 멈춤 `paperPause`(`paperPauseState`, `paperSellAllResults`,
+      `paperSellAll`), 실거래 전 모의 회차 `paperRounds`('ⓘ' `paperRoundsInfo`, N 고르기
+      `paperRoundsN`, 코인마다 센 수 `paperRoundsCounts`). 실거래 중에는 마지막 모의 값이 흐리다.
+    - 매매(실거래) 자리(`screen_live`, 메뉴 나누기 명세 3.4~3.6, `ui/live_screen.py`): 제목 옆 'ⓘ'
+      `liveIntroInfo`, 글 하나만 보이는 모습 `liveMessage`, 묶음 `liveContent`,
+      잠금(`menu_locked`일 때만) `liveLock`(글 `liveLockText`, 코인마다 `liveLockCounts`), 업비트
+      키 묶음 `liveUpbitKey`(제목 옆 'ⓘ' `liveUpbitKeyInfo`, 상태 `liveUpbitKeyState`, 만든 날
+      `liveUpbitKeyCreated`, 만료일 `liveUpbitKeyExpires`, 단추 `liveUpbitKeySet`,
+      `liveUpbitKeyDelete`, 곁의 글 `liveUpbitKeyLockNote`, 결과 글 `liveUpbitKeyMessage`), 키
+      넣기 창 `upbitKeyDialog`(칸 `upbitKeyAccess`, `upbitKeySecret`, `upbitKeyCreated`, 칸 아래
+      글 `<칸 이름>Error`, 단추 `upbitKeySave`, `upbitKeyCancel`. 창의 `findChild`로
+      `upbitKeyDialog`를 찾는다), 실거래 설정 묶음 `liveSettings`('ⓘ' `liveSettingsInfo`, 칸
+      `liveSettingsBudget`, `liveSettingsCoinRatio_<m>`, `liveSettingsCoinBudget_<m>`,
+      `liveSettingsCoinRatioSum`, `liveSettingsDailyLoss`, 칸 아래 글 `<칸 이름>Error`, 흐릴 때
+      곁의 글 `liveSettingsLockNote`)과 그 자기 "저장" `liveSave`(실거래 설정만 저장하고 결과 글은
+      `liveSaveMessage`), 모드 묶음 `liveMode`('ⓘ' `liveModeInfo`, 글 `liveModeState`, 단추
+      `liveOn`, `liveOff`, 막힌 까닭 `liveBlocks`, 켠 뒤 멈춤이 남았을 때의 글 `liveResumeNote`,
+      결과 글 `liveModeMessage`). 설정 자리의 실거래 중 곁의 글은 `settingsCoinsLiveNote`,
       `settingsMethodLockNote`, `settingsCandleLockNote`다. SCR-06-9는 `ui/dialogs.py`의
-      `build_live_confirm_box`가 만들고 표 `liveConfirmTable`, "{시각}에 읽은 값"
-      `liveConfirmReadAt`, 단추 `confirmOk`와 `confirmCancel`이 있다. 확인 창 대신
-      `set_confirm_handler`를 걸면 SCR-06-9~06-11도 그 `handler(제목, 본문)`이 답한다.
+      `build_live_confirm_box`가 만들고 본문에 "확인하면 모의매매가 멈춥니다…" 한 줄이 든다. 표
+      `liveConfirmTable`, "{시각}에 읽은 값" `liveConfirmReadAt`, 단추 `confirmOk`와
+      `confirmCancel`이 있다. 확인 창 대신 `set_confirm_handler`를 걸면 SCR-06-9~06-11도 그
+      `handler(제목, 본문)`이 답한다. A-32와 계정 자리의 `accountGoKey`는 매매(실거래) 자리의
+      업비트 키 묶음으로 가고, 실거래의 A-15는 그 자리의 걸린 칸으로 간다.
     - 5단계의 기록과 보고서(M5 명세 3.11): 모드 고르기 `historyMode_<paper|live>`,
       `reportsMode_<paper|live>`, 기록의 외부 변동 탭 `historyTab_external`. 실거래 기록이면 기록
       화면의 표 카드 `historyCard`와 보고서 화면의 목록 카드 `reportLeftCard`가 `error` 테두리다.

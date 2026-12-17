@@ -1,13 +1,13 @@
-"""설정의 '실거래 설정' 묶음(`settingsLive`. M5 명세 3.7.5, 3.11).
+"""매매(실거래) 화면의 '실거래 설정' 묶음(`liveSettings`. M5 명세 3.7.5, 3.11).
 
 실거래에서만 쓰는 예산, 코인별 투자 비율(합 100%), 하루 손실 한도다. 모의매매의 값과 따로 넣고
 따로 저장한다. 처음 칸은 셋 모두 비어 있고 별표가 없다(모의매매에는 꼭 넣지 않는다).
 
-객체 이름: 카드 `settingsLive`, 제목 옆 'ⓘ' `settingsLiveInfo`, 칸을 담는 `settingsLiveFields`,
-예산 `settingsLiveBudget`, 코인마다 `settingsLiveCoinRatio_<마켓 코드>`와 "코인 예산 {금액}원"
-`settingsLiveCoinBudget_<마켓 코드>`, "합계 {합}%" `settingsLiveCoinRatioSum`, 하루 손실 한도
-`settingsLiveDailyLoss`. 칸 아래 글은 `<칸 이름>Error`(합의 글은 `settingsLiveCoinRatioSumError`),
-실거래 중 곁의 글은 `settingsLiveLockNote`.
+객체 이름: 카드 `liveSettings`, 제목 옆 'ⓘ' `liveSettingsInfo`, 칸을 담는 `liveSettingsFields`,
+예산 `liveSettingsBudget`, 코인마다 `liveSettingsCoinRatio_<마켓 코드>`와 "코인 예산 {금액}원"
+`liveSettingsCoinBudget_<마켓 코드>`, "합계 {합}%" `liveSettingsCoinRatioSum`, 하루 손실 한도
+`liveSettingsDailyLoss`. 칸 아래 글은 `<칸 이름>Error`(합의 글은 `liveSettingsCoinRatioSumError`),
+실거래 중 곁의 글은 `liveSettingsLockNote`.
 
 화면 쪽 검사는 꼴(수, 정수, 소수 둘째 자리)만 본다. 0 이하, 합, 하한은 자료 스레드가 보고
 (`show_errors`가 그 글을 칸 아래에 보인다) 키는 `live_budget`, `live_coin_ratio:<마켓 코드>`,
@@ -44,7 +44,7 @@ from coin_report_trader.ui.trade_fields import (
 )
 from coin_report_trader.ui.widgets import LOCK_PROPERTY, make_label, set_role
 
-PREFIX = "settingsLive"
+PREFIX = "liveSettings"
 _HUNDRED = Decimal(100)
 _CENT = Decimal("0.01")
 

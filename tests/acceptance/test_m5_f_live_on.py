@@ -56,7 +56,9 @@ LIVE_CONFIRM_TITLE = "실거래를 켤까요?"
 LIVE_CONFIRM_BODY = (
     "업비트 계정으로 실제 주문을 냅니다. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
     "주문합니다. 손절과 한도는 그대로 걸립니다. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
-    "틀릴 수 있습니다."
+    "틀릴 수 있습니다.\n"
+    "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+    "남습니다."  # 메뉴 나누기 명세 3.3의 2: 한 줄이 더해졌다
 )
 LIVE_OFF_TITLE = "모의매매로 바꿀까요?"
 LIVE_OFF_BODY = "프로그램이 건 실거래 주문을 취소합니다. 남은 실제 보유에는 손절이 없어집니다."
@@ -73,7 +75,7 @@ DATE_ERROR = "만든 날이 오늘보다 뒤입니다."
 
 @pytest.fixture
 def build(tmp_path: Path, qapp: Any) -> Iterator[Callable[..., LiveWindow]]:
-    yield from live_window_builder(tmp_path, qapp)
+    yield from live_window_builder(tmp_path, qapp, screen=ScreenId.LIVE)
 
 
 class Confirms:
@@ -97,8 +99,8 @@ def chances(live: LiveWindow) -> int:
 
 
 def blocks(live: LiveWindow) -> list[str]:
-    """막힌 까닭의 목록(`settingsLiveBlocks`)이 보이는 줄. 보이지 않으면 빈 목록."""
-    text = live.label("settingsLiveBlocks")
+    """막힌 까닭의 목록(`liveBlocks`)이 보이는 줄. 보이지 않으면 빈 목록."""
+    text = live.label("liveBlocks")
     return text.splitlines() if text else []
 
 
@@ -110,7 +112,7 @@ def settings_rows(live: LiveWindow) -> dict[str, str]:
 
 
 def mode_message(live: LiveWindow) -> str | None:
-    return live.label("settingsModeMessage")
+    return live.label("liveModeMessage")
 
 
 def band_in_live(live: LiveWindow) -> bool:
@@ -145,21 +147,24 @@ def test_f1_without_a_key_the_live_button_is_off_and_the_reason_is_shown(
     build: Callable[..., LiveWindow],
 ) -> None:
     live = build(key=False)
-    assert live.label("settingsUpbitKeyState") == "넣지 않음"
-    assert not live.button("settingsLiveOn").isEnabled()  # 흐리다
+    assert live.label("liveUpbitKeyState") == "넣지 않음"
+    assert not live.button("liveOn").isEnabled()  # 흐리다
     assert blocks(live) == [BLOCK_NO_KEY]
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert live.rig.upbit.requests == []  # 켜기를 누르지 않았고, 키가 없어 부르지도 않는다
 
 
 @pytest.mark.scenario("F2")
 def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveWindow]) -> None:
     live = build(rounds=29, sold=False, paused=False)
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert not live.button("liveOn").isEnabled()
     reasons = blocks(live)
     assert reasons == ["KRW-AAA의 모의 회차가 모자랍니다(29/30)"]
-    assert live.label("settingsLiveCounts") == "AAA 29/30회"
-    assert live.label("settingsLiveSellAll") == "모의매매에서 '멈추고 전량 매도': 하지 않음"
+    assert live.shown("liveLock")
+    assert live.label("liveLockCounts") == "AAA 29/30회"  # 잠금 글의 센 수(메뉴 나누기 명세 3.6)
+    live.select(ScreenId.PAPER)  # 센 수와 전량 매도 기록은 모의매매 화면에 보인다
+    assert live.label("paperRoundsCounts") == "AAA 29/30회"
+    assert live.label("paperSellAll") == "모의매매에서 '멈추고 전량 매도': 하지 않음"
     assert live.rig.upbit.requests == []
 
 
@@ -175,7 +180,7 @@ def test_f2_one_missing_condition_blocks_with_only_its_reason(
     build: Callable[..., LiveWindow], kwargs: dict[str, Any], reason: str
 ) -> None:
     live = build(**kwargs)
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert not live.button("liveOn").isEnabled()
     assert blocks(live) == [reason]
 
 
@@ -185,12 +190,15 @@ def test_f2_the_thirtieth_round_and_the_pause_unblock_the_button(
 ) -> None:
     live = build()
     assert blocks(live) == []
-    assert live.button("settingsLiveOn").isEnabled()
-    assert live.label("settingsLiveCounts") == "AAA 30/30회"
-    assert live.label("settingsLiveSellAll") == "모의매매에서 '멈추고 전량 매도': 했음"
+    assert live.button("liveOn").isEnabled()
+    assert not live.shown("liveLock")  # 다 채우면 잠금 글이 사라진다
+    live.select(ScreenId.PAPER)
+    assert live.label("paperRoundsCounts") == "AAA 30/30회"
+    assert live.label("paperSellAll") == "모의매매에서 '멈추고 전량 매도': 했음"
+    live.select(ScreenId.LIVE)
     live.click("resumeUserButton")  # 멈춤은 켜는 조건이 아니다(메뉴 나누기 명세 3.2)
     assert blocks(live) == []
-    assert live.button("settingsLiveOn").isEnabled()
+    assert live.button("liveOn").isEnabled()
 
 
 @pytest.mark.scenario("F21")
@@ -201,7 +209,7 @@ def test_f21_missing_live_settings_block_and_paper_trading_goes_on(
     build: Callable[..., LiveWindow], settings: LiveSettings | None
 ) -> None:
     live = build(live=settings)
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert not live.button("liveOn").isEnabled()
     assert blocks(live) == [BLOCK_NO_SETTINGS]
     # 모의매매는 그대로 돈다: 멈춤을 풀면 회차가 모의 주문을 낸다
     live.click("resumeUserButton")
@@ -211,7 +219,7 @@ def test_f21_missing_live_settings_block_and_paper_trading_goes_on(
     assert live.rig.query("SELECT mode, state FROM orders ORDER BY id") == [("paper", "open")]
     assert live.rig.mode() == "paper"
     assert live.rig.upbit.requests == []
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
 
 
 # --- F3, F4, F22, F23: 실거래 켜기 -----------------------------------------------------------
@@ -225,7 +233,7 @@ def test_f3_the_button_reads_the_account_once_and_scr_06_9_shows_the_values(
     live = build()
     probe.now = live.rig.clock.now()
     assert (accounts(live), chances(live)) == (0, 0)
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert (accounts(live), chances(live)) == (1, 1)  # 계정과 주문 가능 정보 한 번씩
     (shown,) = probe.shown
     assert (shown.title, shown.body) == (LIVE_CONFIRM_TITLE, LIVE_CONFIRM_BODY)
@@ -252,10 +260,10 @@ def test_f3_cancel_keeps_paper_trading(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build()
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert len(probe.shown) == 1
     assert live.rig.mode() == "paper"
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert (accounts(live), chances(live)) == (1, 1)  # 취소하면 더 읽지 않는다
     assert band_in_paper(live)
     assert live.rig.query("SELECT * FROM live_snapshots") == []
@@ -268,12 +276,12 @@ def test_f3_confirm_reads_the_account_again_and_turns_on_keeping_the_pause(
 ) -> None:
     probe = LiveConfirmProbe(answer=True).install(monkeypatch)
     live = build()
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert len(probe.shown) == 1
     assert accounts(live) >= 2  # 계정을 다시 읽었다
     assert live.rig.mode() == "live"
     assert live.rig.query("SELECT value FROM settings WHERE key = 'trade_mode'") == [("live",)]
-    assert live.label("settingsModeState") == "지금 모드: 실거래"
+    assert live.label("liveModeState") == "지금 모드: 실거래"
     assert band_in_live(live)
     status = live.rig.sink.of(TradeStatusView)[-1]
     assert (status.mode, status.user_paused, status.error_paused) == (Mode.LIVE, True, False)
@@ -296,14 +304,14 @@ def test_f4_a_key_error_on_the_confirm_does_not_turn_on_and_is_not_an_error_paus
         live.rig.upbit.script(Reply(401, "no_authorization_ip"), method="GET", path="/v1/accounts")
 
     probe = LiveConfirmProbe(answer=True, before_answer=ip_not_registered).install(monkeypatch)
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert len(probe.shown) == 1
     assert live.rig.mode() == "paper"
     message = mode_message(live)
     assert message == CONNECT.format("IP 미등록")
     assert message is not None
     assert message.startswith("업비트에 연결하지 못했습니다(IP 미등록). ")
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     status = live.rig.sink.of(TradeStatusView)[-1]
     assert (status.mode, status.error_paused) == (Mode.PAPER, False)  # 오류 멈춤이 아니다
     assert live.label("tradeBandPause") == "멈춤(사용자)"
@@ -318,7 +326,7 @@ def test_f4_a_key_error_on_the_first_press_shows_no_confirm_window(
     probe = LiveConfirmProbe(answer=True).install(monkeypatch)
     live = build()
     live.rig.upbit.script(Reply(401, "no_authorization_ip"), method="GET", path="/v1/accounts")
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert probe.shown == []
     assert mode_message(live) == CONNECT.format("IP 미등록")
     assert live.rig.mode() == "paper"
@@ -335,14 +343,14 @@ def test_f22_a_budget_above_the_krw_and_the_holdings_does_not_turn_on_without_sc
         live=LiveSettings(budget=D(300_000), coin_ratios={AAA: D(100)}, daily_loss_limit=D(3000)),
         holdings={"AAA": (D(50), D(900))},
     )
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     assert probe.shown == []  # SCR-06-9 없이
     assert live.rig.mode() == "paper"
     assert blocks(live)[-1] == (
         "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 300,000원, 합 250,000원)"
     )
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
+    assert not live.button("liveOn").isEnabled()
 
 
 @pytest.mark.scenario("F22")
@@ -354,7 +362,7 @@ def test_f22_a_budget_equal_to_the_sum_shows_scr_06_9(
         live=LiveSettings(budget=D(250_000), coin_ratios={AAA: D(100)}, daily_loss_limit=D(3000)),
         holdings={"AAA": (D(50), D(900))},
     )
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     (shown,) = probe.shown
     assert shown.lines[0] == "실거래 예산 250,000원"
     assert shown.lines[-1] == "원화 잔고와 보유 평가의 합 250,000원"
@@ -379,7 +387,7 @@ def test_f23_scr_06_9_shows_the_budget_each_coin_the_krw_and_the_holdings(
         trade_changes={"add_ratio": D(15)},
     )
     probe.now = live.rig.clock.now()
-    live.click("settingsLiveOn")
+    live.click("liveOn")
     (shown,) = probe.shown
     assert shown.lines == (
         "실거래 예산 100,000원",
@@ -415,8 +423,8 @@ def test_f16_turning_off_cancels_the_program_orders_writes_paper_and_stops_accou
     assert rig.query("SELECT state FROM orders WHERE mode = 'live'") == [("open",)]
     confirm = Confirms(True)
     live.window.set_confirm_handler(confirm)
-    assert live.label("settingsModeState") == "지금 모드: 실거래"
-    live.click("settingsLiveOff")
+    assert live.label("liveModeState") == "지금 모드: 실거래"
+    live.click("liveOff")
     assert confirm.asked == [(LIVE_OFF_TITLE, LIVE_OFF_BODY)]  # SCR-06-10
     assert rig.upbit.order_state(uid) == "cancel"  # 프로그램 주문이 취소되고
     assert rig.query("SELECT state FROM orders WHERE mode = 'live'") == [("canceled",)]
@@ -424,9 +432,9 @@ def test_f16_turning_off_cancels_the_program_orders_writes_paper_and_stops_accou
     assert rig.query("SELECT value FROM settings WHERE key = 'trade_mode'") == [("paper",)]
     (a20,) = [alert for alert in rig.alerts() if alert.code == "A-20"]
     assert a20.text == A20_TEXT
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert band_in_paper(live)
-    assert current_screen(live.window) is ScreenId.SETTINGS  # 계정 화면이 보이지 않는다
+    assert current_screen(live.window) is ScreenId.LIVE  # 계정 화면이 보이지 않는다
     count = accounts(live)
     for seconds in (60, 60, 3600):
         rig.advance(seconds)
@@ -448,7 +456,7 @@ def test_f16_cancel_on_scr_06_10_keeps_live_and_the_order(
     live.click("pauseButton")
     confirm = Confirms(False)
     live.window.set_confirm_handler(confirm)
-    live.click("settingsLiveOff")
+    live.click("liveOff")
     assert confirm.asked == [(LIVE_OFF_TITLE, LIVE_OFF_BODY)]
     assert rig.mode() == "live"
     assert rig.query("SELECT state FROM orders WHERE mode = 'live'") == [("open",)]
@@ -460,8 +468,8 @@ def test_f16_cancel_on_scr_06_10_keeps_live_and_the_order(
 def test_f16_the_off_button_needs_a_pause(build: Callable[..., LiveWindow]) -> None:
     live = build(mode=Mode.LIVE)
     live.click("resumeUserButton")
-    assert live.shown("settingsLiveOff")
-    assert not live.button("settingsLiveOff").isEnabled()
+    assert live.shown("liveOff")
+    assert not live.button("liveOff").isEnabled()
     assert live.rig.mode() == "live"
 
 
@@ -479,6 +487,7 @@ def test_f17_in_live_a_new_coin_cannot_be_added(build: Callable[..., LiveWindow]
     rig.worker.refresh_markets()
     live.settle()
     before = settings_rows(live)
+    live.select(ScreenId.SETTINGS)  # 코인 고르기는 설정 화면에 남았다
     coin_step = live.find(QWidget, "screen_settings").coin_step
     coin_step.toggle(BBB)  # 새 코인은 고를 수 없다(누른 것과 같다)
     assert BBB not in coin_step.picks()
@@ -497,6 +506,7 @@ def test_f17_in_live_the_method_and_the_candle_cannot_be_changed(
     live = build(mode=Mode.LIVE)
     rig = live.rig
     before = settings_rows(live)
+    live.select(ScreenId.SETTINGS)  # 매매 방식과 봉 개수는 설정 화면에 남았다
     for value in ("trend", "mean_reversion"):
         assert not live.find(QRadioButton, f"settingsMethod_{value}").isEnabled()
     assert live.label("settingsMethodLockNote") == PAPER_ONLY_NOTE
@@ -515,9 +525,9 @@ def test_f17_in_live_the_key_cannot_be_put_in_or_deleted(build: Callable[..., Li
     live = build(mode=Mode.LIVE)
     rig = live.rig
     keys = dict(rig.vault.values)
-    assert not live.button("settingsUpbitKeySet").isEnabled()
-    assert not live.button("settingsUpbitKeyDelete").isEnabled()
-    assert live.label("settingsUpbitKeyLockNote") == KEY_LIVE_NOTE
+    assert not live.button("liveUpbitKeySet").isEnabled()
+    assert not live.button("liveUpbitKeyDelete").isEnabled()
+    assert live.label("liveUpbitKeyLockNote") == KEY_LIVE_NOTE
     rig.worker.delete_upbit_key()
     rig.worker.save_upbit_key("A" * 30, "B" * 30, TODAY)
     live.settle()
@@ -536,6 +546,7 @@ def test_f17_in_live_removing_a_coin_is_allowed_and_drops_its_live_ratio(
     rig = live.rig
     rig.worker.refresh_markets()
     live.settle()
+    live.select(ScreenId.SETTINGS)  # 코인과 모의매매 값은 설정 화면에 남았다
     coin_step = live.find(QWidget, "screen_settings").coin_step
     assert BBB in coin_step.picks()
     coin_step.toggle(BBB)  # 이미 고른 코인을 빼는 것은 된다
@@ -556,7 +567,7 @@ def test_f17_in_live_removing_a_coin_is_allowed_and_drops_its_live_ratio(
 
 
 def open_key_dialog(live: LiveWindow) -> QDialog:
-    live.click("settingsUpbitKeySet")
+    live.click("liveUpbitKeySet")
     dialog = live.window.findChild(QDialog, "upbitKeyDialog")
     assert dialog is not None
     assert dialog.isVisible()
@@ -608,7 +619,7 @@ def test_f18_a_key_with_a_wrong_shape_shows_the_text_under_its_field_and_saves_n
     assert dialog.isVisible()  # 창은 그대로 있다
     assert live.rig.vault.values == {}
     assert live.rig.query("SELECT value FROM settings WHERE key = 'upbit_key_created'") == []
-    assert live.label("settingsUpbitKeyState") == "넣지 않음"
+    assert live.label("liveUpbitKeyState") == "넣지 않음"
 
 
 @pytest.mark.scenario("F18")
@@ -639,9 +650,9 @@ def test_f18_a_good_key_is_saved_in_the_vault_and_appears_nowhere_else(
     assert rig.query("SELECT value FROM settings WHERE key = 'upbit_key_created'") == [
         ("2026-01-02",)
     ]
-    assert live.label("settingsUpbitKeyState") == "넣음"
-    assert live.label("settingsUpbitKeyCreated") == "만든 날: 2026-01-02"
-    assert live.label("settingsUpbitKeyExpires") == "만료일: 2027-01-02"
+    assert live.label("liveUpbitKeyState") == "넣음"
+    assert live.label("liveUpbitKeyCreated") == "만든 날: 2026-01-02"
+    assert live.label("liveUpbitKeyExpires") == "만료일: 2027-01-02"
     needles = (TEST_ACCESS_KEY, TEST_SECRET_KEY, TEST_ACCESS_KEY[:12], TEST_SECRET_KEY[:12])
     assert where_found(live, needles, log_text=caplog.text) == []
 
@@ -653,23 +664,23 @@ def test_f18_deleting_the_key_asks_first_and_then_shows_no_key(
     caplog.set_level(logging.DEBUG)
     live = build()  # 키가 보관소에 있다
     rig = live.rig
-    assert live.label("settingsUpbitKeyState") == "넣음"
+    assert live.label("liveUpbitKeyState") == "넣음"
     no = Confirms(False)
     live.window.set_confirm_handler(no)
-    live.click("settingsUpbitKeyDelete")
+    live.click("liveUpbitKeyDelete")
     assert no.asked == [(KEY_DELETE_TITLE, KEY_DELETE_BODY)]  # SCR-06-11
     assert len(rig.vault.values) == 2  # 취소: 그대로
-    assert live.label("settingsUpbitKeyState") == "넣음"
+    assert live.label("liveUpbitKeyState") == "넣음"
     yes = Confirms(True)
     live.window.set_confirm_handler(yes)
-    live.click("settingsUpbitKeyDelete")
+    live.click("liveUpbitKeyDelete")
     assert yes.asked == [(KEY_DELETE_TITLE, KEY_DELETE_BODY)]
     assert rig.vault.values == {}
     assert rig.query("SELECT value FROM settings WHERE key = 'upbit_key_created'") == []
-    assert live.label("settingsUpbitKeyState") == "넣지 않음"
+    assert live.label("liveUpbitKeyState") == "넣지 않음"
     needles = (TEST_ACCESS_KEY, TEST_SECRET_KEY)
     assert where_found(live, needles, log_text=caplog.text) == []
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert not live.button("liveOn").isEnabled()
     assert BLOCK_NO_KEY in blocks(live)
 
 
@@ -697,7 +708,7 @@ def test_f19_a_key_near_its_end_or_past_it_raises_one_a32(
     assert (a32.detail.stage, a32.detail.error_name) == ("업비트 키", error_name)
     assert a32.detail.content == f"만료일 {expires}"
     assert a32.detail.after == "실거래 켜기 전에 새 키를 넣으세요."
-    assert live.label("settingsUpbitKeyExpires") == f"만료일: {expires}"
+    assert live.label("liveUpbitKeyExpires") == f"만료일: {expires}"
 
 
 @pytest.mark.scenario("F19")
@@ -724,9 +735,9 @@ def test_f20_a_build_without_live_turns_a_saved_live_mode_back_to_paper(
     assert live.rig.query("SELECT value FROM settings WHERE key = 'trade_mode'") == [("paper",)]
     (a20,) = [alert for alert in live.rig.alerts() if alert.code == "A-20"]
     assert a20.text == A20_TEXT
-    assert live.label("settingsModeState") == "지금 모드: 모의매매"
+    assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert live.label("tradeBandMode") == "모의매매"
-    assert not live.button("settingsLiveOn").isEnabled()
+    assert not live.button("liveOn").isEnabled()
     assert blocks(live)[0] == BLOCK_NOT_ALLOWED  # 이 판에서는 실거래를 켤 수 없습니다
     assert live.rig.upbit.requests == []  # 켜는 길에서 거래소를 부르지 않는다
 
@@ -753,10 +764,10 @@ def test_f25_in_paper_only_the_live_keys_change_when_the_live_settings_are_saved
     live = build()
     before = paper_rows(live)
     assert {"budget", f"coin_ratio:{AAA}", "daily_loss_limit"} <= set(before)
-    live.line("settingsLiveBudget").setText("150,000")
-    live.line(f"settingsLiveCoinRatio_{AAA}").setText("100")
-    live.line("settingsLiveDailyLoss").setText("4,000")
-    live.click("settingsSave")
+    live.line("liveSettingsBudget").setText("150,000")
+    live.line(f"liveSettingsCoinRatio_{AAA}").setText("100")
+    live.line("liveSettingsDailyLoss").setText("4,000")
+    live.click("liveSave")
     rows = settings_rows(live)
     assert (rows["live_budget"], rows[f"live_coin_ratio:{AAA}"], rows["live_daily_loss_limit"]) == (
         "150000",
@@ -776,9 +787,9 @@ def test_f25_in_live_the_live_fields_are_dim_and_the_data_thread_does_not_save_t
     live = build(mode=Mode.LIVE)
     rig = live.rig
     before = settings_rows(live)
-    for name in ("settingsLiveBudget", f"settingsLiveCoinRatio_{AAA}", "settingsLiveDailyLoss"):
+    for name in ("liveSettingsBudget", f"liveSettingsCoinRatio_{AAA}", "liveSettingsDailyLoss"):
         assert not live.line(name).isEnabled(), name  # 칸이 흐리다
-    assert live.label("settingsLiveLockNote") == LIVE_LOCK_NOTE
+    assert live.label("liveSettingsLockNote") == LIVE_LOCK_NOTE
     new = LiveSettings(budget=D(150_000), coin_ratios={AAA: D(100)}, daily_loss_limit=D(4000))
     rig.worker.save_settings((AAA,), 30, first_setup=False, live=new)
     live.settle()

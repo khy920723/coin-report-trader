@@ -81,7 +81,7 @@ def _stats(market: str, **changes) -> BarStats:
 
 
 FIRST_SETUP_CARDS = 12
-SETTINGS_CARDS = 11
+SETTINGS_CARDS = 8
 
 
 def _filled(window):
@@ -254,7 +254,8 @@ def test_the_first_setup_and_settings_cards_are_the_counted_ones(window):
     # S2~S8의 카드 일곱, S7의 곁 카드 둘, S9의 요약, 꼭 읽을 글 둘(S9와 처음 설정을 마친 뒤)
     assert len(cards) == FIRST_SETUP_CARDS
     settings = screen_widget(window, ScreenId.SETTINGS)
-    # S2~S7의 카드 여섯(S1은 카드가 아니다), S7의 곁 카드 둘, 업비트 키, 실거래 설정, 모드
+    # S2~S7의 카드 여섯(S1은 카드가 아니다), S7의 곁 카드 둘(업비트 키, 실거래 설정, 모드는
+    # 메뉴 나누기에서 매매(실거래) 화면으로 옮겼다)
     assert len(settings.findChildren(Card)) == SETTINGS_CARDS
     status = _filled(window) and screen_widget(window, ScreenId.STATUS)
     # 오늘 요약, 코인 카드 둘, 지금 회차, 모의 성적, 봉 통계 카드, 알림센터 카드(M3 명세 3.17.2).
@@ -272,7 +273,7 @@ def test_only_the_main_buttons_are_primary(window):
         for button in screen_widget(window, screen_id).findChildren(QPushButton)
         if button.property(theme.ROLE_PROPERTY) == theme.ROLE_PRIMARY
     }
-    assert primary == {"setupNext", "settingsSave", "alertWebhookSave"}
+    assert primary == {"setupNext", "settingsSave", "liveSave", "alertWebhookSave"}
     assert f'QPushButton[{theme.ROLE_PROPERTY}="{theme.ROLE_PRIMARY}"]' in theme.app_stylesheet()
 
 

@@ -28,6 +28,8 @@ OBJECT_NAMES = [
 FILLED_SCREENS = (
     ScreenId.FIRST_SETUP,
     ScreenId.STATUS,
+    ScreenId.PAPER,
+    ScreenId.LIVE,
     ScreenId.ACCOUNT,
     ScreenId.SETTINGS,
     ScreenId.REPORTS,
@@ -70,9 +72,10 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             assert (EMPTY_BODY in texts) is (screen_id not in FILLED_SCREENS)
             assert (STATUS_BEFORE_SETUP in texts) is (screen_id is ScreenId.STATUS)
             # 투자 자문 글은 처음 설정과 보고서(M2 명세 3.12.1)의 '꼭 읽을 글' 옆 'ⓘ'에 있고, 설정의
-            # '모드' 묶음의 'ⓘ'에도 있다(M5 명세 3.11).
+            # '모드' 묶음의 'ⓘ'는 매매(실거래) 화면으로 옮겼다(M5 명세 3.11, 메뉴 나누기 명세 3.4).
             assert (ADVICE in _info_tips(widget)) is (
-                screen_id in (ScreenId.FIRST_SETUP, ScreenId.REPORTS, ScreenId.SETTINGS)
+                screen_id
+                in (ScreenId.FIRST_SETUP, ScreenId.PAPER, ScreenId.LIVE, ScreenId.REPORTS)
             )
             assert ADVICE not in texts  # 늘 보이는 글이 아니다
         assert current_screen(window) is ScreenId.FIRST_SETUP

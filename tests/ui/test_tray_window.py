@@ -484,15 +484,15 @@ def _record(window: Any, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, Any
     return scrolls
 
 
-def test_a_32_goes_to_the_upbit_key_group_of_the_settings(window, monkeypatch):
+def test_a_32_goes_to_the_upbit_key_group_of_the_live_screen(window, monkeypatch):
     window.apply(SettingsView(COINS, 30, True))
     scrolls = _record(window, monkeypatch)
     detail = AlertDetail("업비트 키", None, "만료", "만료일 2026-02-01", "그 뒤")
     _go(window, _alert(CODE_KEY_EXPIRY, AlertCategory.OTHER, detail=detail))
-    settings = screen_widget(window, ScreenId.SETTINGS)
-    assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsUpbitKey"))]
-    assert _find(settings, QWidget, "settingsUpbitKey").isVisibleTo(settings)
+    live = screen_widget(window, ScreenId.LIVE)
+    assert current_screen(window) is ScreenId.LIVE
+    assert scrolls == [(live, _find(live, QWidget, "liveUpbitKey"))]
+    assert _find(live, QWidget, "liveUpbitKey").isVisibleTo(live)
 
 
 def test_a_21_goes_to_the_top_of_the_status_screen(window, monkeypatch):

@@ -646,16 +646,15 @@ ROUNDS_N_TIPS: Final = {
 """N의 툴팁(9절. 제품 규칙 9절의 95% 구간)."""
 MODE_INFO: Final = (
     "고른 코인마다 모의 회차를 N회 채워야 합니다.",
-    "모의매매에서 '멈추고 전량 매도'를 한 번 해야 합니다.",
     "업비트 키가 있어야 합니다.",
     "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 하고, 실거래 예산은 원화 잔고와 "
     "보유 평가 금액의 합보다 클 수 없습니다.",
-    "모드는 멈춤 상태에서만 바꿀 수 있습니다.",
+    "실거래를 켜면 모의매매가 멈춥니다. 실거래에서 모의매매로 바꾸는 것은 멈춤 상태에서만 됩니다.",
     "실거래에서도 손절, 하루 손실 한도, 가격 안전 검사가 그대로 걸립니다.",
     "실거래에서는 주문 전에 확인하는 단계 없이 판단대로 주문합니다.",
     ADVICE_NOTICE,
 )
-"""앞의 넷은 9절의 켜는 조건이다."""
+"""앞의 셋은 9절의 켜는 조건이다."""
 
 
 def live_count_line(coin: str, counted: int, needed: int) -> str:
@@ -668,10 +667,15 @@ def sell_all_record_text(done: bool) -> str:
 
 
 LIVE_CONFIRM_TITLE: Final = "실거래를 켤까요?"
+LIVE_CONFIRM_PAPER_STOP: Final = (
+    "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+    "남습니다."
+)
+"""SCR-06-9 본문의 한 줄(메뉴 나누기 명세 3.3의 2)."""
 LIVE_CONFIRM_BODY: Final = (
     "업비트 계정으로 실제 주문을 냅니다. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
     "주문합니다. 손절과 한도는 그대로 걸립니다. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
-    "틀릴 수 있습니다."
+    "틀릴 수 있습니다.\n" + LIVE_CONFIRM_PAPER_STOP
 )
 LIVE_CONFIRM_OK: Final = "실거래 켜기"
 LIVE_OFF_CONFIRM_TITLE: Final = "모의매매로 바꿀까요?"
@@ -908,4 +912,42 @@ QUIT_TITLE: Final = "프로그램을 끝낼까요?"
 QUIT_BODY: Final = (
     "끝내도 보유와 걸어 둔 주문은 그대로 남습니다. "
     "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있습니다."
+)
+
+
+# --- 메뉴 나누기: 모의매매 화면과 매매(실거래) 화면(화면 설계서 18, 19) ---
+PAPER_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 모의매매를 볼 수 있습니다."
+LIVE_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 실거래를 켤 수 있습니다."
+PAPER_RUNNING_LIVE_NOTE: Final = (
+    "지금은 실거래가 돌고 있습니다. 아래는 모의매매의 마지막 기록입니다."
+)
+PAPER_ACCOUNT_TITLE: Final = "모의 계좌"
+PAPER_ACCOUNT_INFO: Final = (
+    "모의매매의 가상 계정입니다. 가상 자금은 시작한 뒤 고칠 수 없습니다.",
+    ADVICE_NOTICE,
+)
+PAPER_KRW_LABEL: Final = "가상 원화"
+PAPER_HOLDINGS_LABEL: Final = "가상 보유 평가 합"
+PAPER_TOTAL_LABEL: Final = "가상 총자산"
+PAPER_PNL_LABEL: Final = "오늘 실현 손익"
+PAPER_LIMIT_LABEL: Final = "하루 손실 한도"
+PAPER_PAUSE_TITLE: Final = "멈춤"
+PAPER_PAUSE_NONE: Final = "멈춤 상태가 아닙니다."
+PAPER_SELL_ALL_NONE: Final = "전량 매도 결과가 없습니다."
+PAPER_ROUNDS_TITLE: Final = "실거래 전 모의 회차"
+PAPER_ROUNDS_INFO: Final = (
+    "고른 코인마다 모의 회차를 N회 채우면 실거래를 켤 수 있습니다.",
+    "N이나 고른 코인을 바꾸면 센 수는 0부터 다시 셉니다.",
+    "N은 모의매매에서만 바꿀 수 있습니다.",
+)
+PAPER_NO_COINS: Final = "고른 코인이 없습니다."
+
+
+def live_lock_text(needed: int) -> str:
+    return f"실거래는 고른 코인이 모두 모의 회차 {needed}회를 채운 뒤에 켤 수 있습니다."
+
+
+LIVE_RESUME_NOTE: Final = (
+    "실거래를 켰습니다. 지금은 멈춤 상태입니다. '멈춤 풀기'를 누르면 다음 예정 시각부터 "
+    "실거래 회차가 돕니다."
 )
