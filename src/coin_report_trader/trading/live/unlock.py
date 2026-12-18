@@ -22,14 +22,23 @@ from decimal import Decimal
 from typing import Final
 
 from coin_report_trader.core.alerts import Mode
-from coin_report_trader.core.exchange import ExchangeAccount, LiveBlock, LiveSettings
+from coin_report_trader.core.exchange import (
+    ExchangeAccount,
+    LiveBlock,
+    LiveSettings,
+    LiveTradeSettings,
+)
 from coin_report_trader.core.trade import TradeMethod, TradeSettings
 from coin_report_trader.trading.orders.settings_check import check_trade_settings
 
+PAPER_RESET_KIND: Final = "paper_reset"
+"""처음부터 다시 시작이 남기는 설정 바뀜의 종류."""
+
 RESET_KINDS: Final = frozenset(
-    {"coin_added", "method_changed", "candle_count_changed", "n_changed"}
+    {"coin_added", "method_changed", "candle_count_changed", "n_changed", PAPER_RESET_KIND}
 )
-"""모의 회차를 0부터 다시 세게 하는 설정 바뀜(`setting_events.kind`)."""
+"""모의 회차를 0부터 다시 세게 하는 설정 바뀜(`setting_events.kind`). `paper_reset`은 모의매매의
+처음부터 다시 시작이다(모든 코인. 모의매매 설정 명세 3.6)."""
 
 
 @dataclass(frozen=True)
@@ -46,11 +55,15 @@ class RoundReport:
 
 @dataclass(frozen=True)
 class SettingEvent:
-    """설정 바뀜 한 줄(`setting_events`): 종류, 코인(없으면 모든 코인), 때."""
+    """설정 바뀜 한 줄(`setting_events`): 종류, 코인(없으면 모든 코인), 때, 모드.
+
+    센 모의 회차는 모의매매 줄만 센다(`mode`가 `PAPER`. 실거래 설정의 바뀜은 다시 세지 않는다.
+    모의매매 설정 명세 3.7)."""
 
     kind: str
     market: str | None
     utc: datetime
+    mode: Mode = Mode.PAPER
 
 
 def count_paper_rounds(
@@ -63,7 +76,9 @@ def count_paper_rounds(
     resets = [
         event.utc
         for event in events
-        if event.kind in RESET_KINDS and event.market in (None, market)
+        if event.kind in RESET_KINDS
+        and event.mode is Mode.PAPER
+        and event.market in (None, market)
     ]
     since = max(resets) if resets else None
     return sum(
@@ -75,6 +90,16 @@ def count_paper_rounds(
         and report.method is method
         and (since is None or report.utc > since)
     )
+
+
+def last_paper_reset(events: Iterable[SettingEvent]) -> datetime | None:
+    """마지막 `paper_reset`의 때(모의매매 줄만). 없으면 `None`."""
+    times = [
+        event.utc
+        for event in events
+        if event.kind == PAPER_RESET_KIND and event.mode is Mode.PAPER
+    ]
+    return max(times) if times else None
 
 
 def paper_round_counts(
@@ -149,6 +174,50 @@ def live_blocks(
     if not settings_ok:
         blocks.append(LiveBlock.NO_SETTINGS)
     return tuple(blocks)
+
+
+def live_trade_ok(settings: LiveTradeSettings, min_order: Decimal) -> bool:
+    """실거래의 매매 설정이 다 있고 받지 않는 값에 걸리지 않는다(모의매매 설정 명세 3.7. 조건 7).
+
+    `check_trade_settings`가 실거래의 `TradeSettings`(코인마다 값 포함)로 돈다."""
+    if settings.trade is None or not settings.complete():
+        return False
+    return not check_trade_settings(settings.apply(), settings.coins, min_order)
+
+
+def live_edit_blocks(
+    old: LiveTradeSettings | None,
+    new: LiveTradeSettings,
+    counts: Mapping[str, int],
+    rounds_n: int,
+    *,
+    running: bool,
+) -> tuple[str, ...]:
+    """실거래 값을 고쳐 저장할 때 N회를 채우지 못한 코인(모의매매 설정 명세 3.8).
+
+    실거래가 돌고 있을 때(`running`)만 본다. 새로 더한 코인과 매매 방식을 바꾼 코인이 센 모의 회차
+    (`counts`. 새 방식으로 센 것)가 N 미만이면 그 코인의 마켓 코드를 `new.coins`의 차례로 준다.
+    비면 저장해도 된다. `old`가 없으면(실거래 설정을 저장한 적이 없음) 모든 코인이 새 코인이다.
+    돌고 있지 않으면(사용자 멈춤 중이거나 모드가 모의매매) 보지 않는다(켜기 때 `live_blocks`가
+    본다).
+    """
+    if rounds_n <= 0:
+        raise ValueError("N은 0보다 커야 한다")
+    if not running:
+        return ()
+    before = set() if old is None else set(old.coins)
+    short: list[str] = []
+    for market in new.coins:
+        changed = market not in before or _method_of(old, market) is not _method_of(new, market)
+        if changed and counts.get(market, 0) < rounds_n:
+            short.append(market)
+    return tuple(short)
+
+
+def _method_of(settings: LiveTradeSettings | None, market: str) -> TradeMethod | None:
+    if settings is None or settings.trade is None:
+        return None
+    return settings.trade.coin(market).method
 
 
 def live_budget_fits(
