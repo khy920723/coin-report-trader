@@ -245,7 +245,7 @@ from coin_report_trader.core import (
     SettingsView,
     UiContext,
 )
-from coin_report_trader.ui import create_main_window, screen_widget, theme
+from coin_report_trader.ui import create_main_window, screen_widget, select_screen, theme
 
 MARKETS = tuple(Market(f"KRW-C{i:02d}", f"코인{i:02d}", False) for i in range(10))
 QUOTES = tuple(
@@ -334,12 +334,13 @@ def build(coins):
     window = create_main_window(UiContext("0.5.0", "X"))
     window.resize(*MIN_W)
     window.show()
+    select_screen(window, ScreenId.PAPER)  # 단계 화면은 모의매매 화면 안에 있다
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, MARKETS))
     window.apply(CoinQuoteListView(quotes=QUOTES, as_of=datetime(2026, 1, 1, tzinfo=UTC)))
     window.resize(*MIN_W)
     settle()
-    flow = screen_widget(window, ScreenId.FIRST_SETUP).flow
+    flow = screen_widget(window, ScreenId.PAPER).setup.flow
     for market in MARKETS[:coins]:
         flow.coin_step.toggle(market.market)
     settle()

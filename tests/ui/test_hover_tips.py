@@ -149,7 +149,7 @@ def test_the_icons_of_all_screens_are_covered_by_the_hover_test(window):
     for screen_id in ScreenId:
         names |= {icon.objectName() for icon in _icons(window, screen_id)}
     assert {
-        "settingsCandleInfo",
+        "paperSetCandleInfo",
         "settingsRetentionInfo",
         "statusCoinDisclaimer_KRW-C1",
         "statusStatsDisclaimer",
@@ -160,14 +160,14 @@ def test_the_icons_of_all_screens_are_covered_by_the_hover_test(window):
     before.resize(1100, 1000)
     before.show()
     _before_first_setup(before)
-    _before_first_setup_names |= {i.objectName() for i in _icons(before, ScreenId.FIRST_SETUP)}
+    _before_first_setup_names |= {i.objectName() for i in _icons(before, ScreenId.PAPER)}
     before.close()
     before.deleteLater()
     assert {"setupInfo"} <= _before_first_setup_names  # 단계 화면의 'ⓘ'(처음 설정 명세 3.2.1)
 
 
 @pytest.mark.parametrize("state", STATES)
-@pytest.mark.parametrize("screen_id", [ScreenId.FIRST_SETUP, ScreenId.SETTINGS])
+@pytest.mark.parametrize("screen_id", [ScreenId.PAPER])
 def test_hovering_a_count_button_shows_its_tooltip(window, state, screen_id):
     STATES[state](window)
     select_screen(window, screen_id)
@@ -179,7 +179,7 @@ def test_hovering_a_count_button_shows_its_tooltip(window, state, screen_id):
         if "Count_" in radio.objectName() and radio.isVisible()
     ]
     if not radios:  # 고른 코인이 없으면 봉 개수 칸이 없다
-        assert screen_id is ScreenId.FIRST_SETUP or state == "before_first_setup"
+        assert state == "before_first_setup"
         return
     assert len(radios) == 3
     for radio in radios:
@@ -242,19 +242,19 @@ def _unreadable(window) -> None:
     ("screen_id", "prepare"),
     [
         # 처음 설정은 설정을 읽지 못했을 때만 흐리다(처음 설정 전에는 고르는 화면이다).
-        (ScreenId.FIRST_SETUP, _unreadable),
+        (ScreenId.PAPER, _unreadable),
         (ScreenId.SETTINGS, lambda w: None),
         (ScreenId.SETTINGS, _before_first_setup),
         (ScreenId.SETTINGS, _unreadable),
     ],
-    ids=["first_setup-unreadable", "settings-plain", "settings-before", "settings-unreadable"],
+    ids=["paper-unreadable", "settings-plain", "settings-before", "settings-unreadable"],
 )
 def test_a_dim_form_keeps_its_icons_alive_and_dims_the_controls(window, screen_id, prepare):
     prepare(window)
     icons = _icons(window, screen_id)
     names = {icon.objectName() for icon in icons}
     # 처음 설정 단계 화면은 'ⓘ' 하나, 설정 화면은 제목의 'ⓘ'가 흐려도 듣는다.
-    expected = {"setupInfo"} if screen_id is ScreenId.FIRST_SETUP else {"settingsIntroInfo"}
+    expected = {"setupInfo"} if screen_id is ScreenId.PAPER else {"settingsIntroInfo"}
     assert names >= expected
     for icon in icons:
         assert icon.isEnabled(), icon.objectName()
@@ -264,7 +264,6 @@ def test_a_dim_form_keeps_its_icons_alive_and_dims_the_controls(window, screen_i
         assert form is not None
         for radio in form.findChildren(QRadioButton):  # 칸은 보이고 흐리다(6.7)
             assert not radio.isEnabled(), radio.objectName()
-        assert form.findChild(QWidget, "settingsBudget") is not None
 
 
 @pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])

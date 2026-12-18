@@ -119,11 +119,22 @@ def find[T](parent: QWidget, kind: type[T], name: str) -> T:
 def first(window: MainWindow) -> Any:
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    select_screen(window, ScreenId.PAPER)
+    settle()
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def settings(window: MainWindow, coins=(A, B)) -> Any:
     window.apply(SettingsView(coins, 30, True))
+    window.apply(MarketsView(LoadState.READY, MARKETS))
+    select_screen(window, ScreenId.PAPER)
+    settle()
+    return screen_widget(window, ScreenId.PAPER).form
+
+
+def common(window: MainWindow, view: SettingsView | None = None) -> Any:
+    """설정 화면(공통 값만 있다)."""
+    window.apply(view or SettingsView((A, B), 30, True))
     window.apply(MarketsView(LoadState.READY, MARKETS))
     select_screen(window, ScreenId.SETTINGS)
     settle()
@@ -144,9 +155,9 @@ def go(screen: Any, number: int) -> None:
 
 def test_the_window_shows_the_step_screen_before_the_first_setup(window) -> None:
     screen = first(window)
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.PAPER
     assert screen.flow.isVisibleTo(window)
-    assert find(screen, QLabel, "setupTitle").text() == "처음 설정"
+    assert find(screen, QLabel, "setupTitle").text() == "모의매매"
     assert screen.flow.current_number() == 1
     assert find(screen, QWidget, "firstSetupDonePanel").isHidden()
     window.apply(SettingsView((A,), 30, True))  # 마친 뒤에는 단계 화면이 숨는다
@@ -211,7 +222,7 @@ def test_the_key_goes_only_through_the_key_action(window, actions: Actions) -> N
 
 def test_settings_save_sends_only_the_per_coin_values(window, actions: Actions) -> None:
     screen = settings(window)
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     ((coins, days), kwargs) = actions.saves[-1]
     assert (coins, days, kwargs["first_setup"]) == ((A, B), 30, False)
     assert kwargs.get("candle_count") is None
@@ -221,10 +232,10 @@ def test_settings_save_sends_only_the_per_coin_values(window, actions: Actions) 
 
 def test_settings_per_coin_values_differ_per_coin_and_are_saved(window, actions: Actions) -> None:
     screen = settings(window)
-    find(screen, QCheckBox, "settingsPerCoin3").click()
-    find(screen, QLineEdit, f"settingsAddRatio_{A}").setText("22")
-    find(screen, QLineEdit, f"settingsAddRatio_{B}").setText("21")
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QCheckBox, "paperSetPerCoin3").click()
+    find(screen, QLineEdit, f"paperSetAddRatio_{A}").setText("22")
+    find(screen, QLineEdit, f"paperSetAddRatio_{B}").setText("21")
+    find(screen, QPushButton, "paperSetSave").click()
     trade = actions.saves[-1][1]["trade"]
     assert (trade.coin(A).add_ratio, trade.coin(B).add_ratio) == (22, 21)
 
@@ -235,39 +246,40 @@ def test_settings_turning_per_coin_off_with_different_values_asks(
     asked: list[tuple] = []
     window.set_confirm_handler(lambda title, body: asked.append((title, body)) or True)
     screen = settings(window)
-    box = find(screen, QCheckBox, "settingsPerCoin3")
+    box = find(screen, QCheckBox, "paperSetPerCoin3")
     box.click()
-    find(screen, QLineEdit, f"settingsAddRatio_{A}").setText("22")
-    find(screen, QLineEdit, f"settingsAddRatio_{B}").setText("21")
+    find(screen, QLineEdit, f"paperSetAddRatio_{A}").setText("22")
+    find(screen, QLineEdit, f"paperSetAddRatio_{B}").setText("21")
     box.click()
     assert len(asked) == 1
     assert asked[0] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     trade = actions.saves[-1][1]["trade"]
     assert (trade.coin(A).add_ratio, trade.coin(B).add_ratio) == (22, 22)
 
 
 def test_settings_model_profile_fills_the_four_slots_and_is_saved(window, actions: Actions) -> None:
     screen = settings(window, coins=(A,))
-    find(screen, QRadioButton, "settingsAiProfile_saver").click()
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QRadioButton, "paperSetAiProfile_saver").click()
+    find(screen, QPushButton, "paperSetSave").click()
     saved = actions.saves[-1][1]["trade"].coin(A).ai
     assert set(saved) == set(AiSlot)
     for slot, choice in saved.items():
-        model = find(screen, QComboBox, f"settingsAiModel_{slot.value}").currentText()
-        effort = find(screen, QComboBox, f"settingsAiEffort_{slot.value}").currentText()
+        model = find(screen, QComboBox, f"paperSetAiModel_{slot.value}").currentText()
+        effort = find(screen, QComboBox, f"paperSetAiEffort_{slot.value}").currentText()
         assert (choice.model, choice.effort.value) == (model, effort)
     # 한 칸을 고치면 "사용자 지정"이 되고 그 값이 저장된다.
-    combo = find(screen, QComboBox, f"settingsAiEffort_{AiSlot.FINAL.value}")
+    combo = find(screen, QComboBox, f"paperSetAiEffort_{AiSlot.FINAL.value}")
     combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
-    assert find(screen, QRadioButton, "settingsAiProfile_custom").isChecked()
-    find(screen, QPushButton, "settingsSave").click()
+    assert find(screen, QRadioButton, "paperSetAiProfile_custom").isChecked()
+    find(screen, QPushButton, "paperSetSave").click()
     again = actions.saves[-1][1]["trade"].coin(A).ai[AiSlot.FINAL]
     assert again.effort.value == combo.currentText()
 
 
 def test_settings_backup_combo_is_saved(window, actions: Actions) -> None:
-    screen = settings(window)
+    view = SettingsView((A, B), 30, True, candle_unit=CandleUnit.MINUTE_240, trade=_saved_trade())
+    screen = common(window, view)
     combo = find(screen, QComboBox, "settingsBackupDays")
     last = combo.count() - 1
     combo.setCurrentIndex(last)
@@ -279,10 +291,10 @@ def test_settings_coin_table_adds_a_coin_with_the_top_coins_values(
     window, actions: Actions
 ) -> None:
     screen = settings(window, coins=(A,))
-    find(screen, QLineEdit, "settingsStopRatio").setText("7")
+    find(screen, QLineEdit, "paperSetStopRatio").setText("7")
     screen.coin_step.toggle(C)
     assert screen.coin_step.picks() == (A, C)
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     ((coins, _days), kwargs) = actions.saves[-1]
     assert coins == (A, C)
     trade = kwargs["trade"]
@@ -313,7 +325,7 @@ w.resize(1100, 900); w.show()
 w.apply(SettingsView())
 w.apply(MarketsView(LoadState.READY, (Market("KRW-AAA", "가", False),
                                       Market("KRW-BBB", "나", False))))
-screen = screen_widget(w, ScreenId.FIRST_SETUP)
+screen = screen_widget(w, ScreenId.PAPER).setup
 for m in ("KRW-AAA", "KRW-BBB"):
     screen.flow.coin_step.toggle(m)
 low = []
@@ -410,11 +422,16 @@ _ERROR_FIELDS = [
 
 @pytest.mark.parametrize(("key", "step", "label"), _ERROR_FIELDS, ids=[e[0] for e in _ERROR_FIELDS])
 def test_settings_save_error_shows_under_its_own_field_only(window, key, step, label) -> None:
-    screen = settings(window)
+    p = "settings" if key == "backup_days" else "paperSet"  # 백업은 설정 화면의 공통 값이다
+    screen = common(window) if key == "backup_days" else settings(window)
+    if key == "backup_days":  # 설정 화면에서 저장한 결과로 와야 그 화면에 보인다
+        combo = find(screen, QComboBox, "settingsBackupDays")
+        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+        find(screen, QPushButton, "settingsSave").click()
     window.apply(SaveResult("settings", ok=False, field_errors={key: "걸린 글"}))
-    assert _visible_error_names(screen) == {label.format(p="settings")}
-    assert find(screen, QLabel, label.format(p="settings")).text() == "걸린 글"
-    assert find(screen, QLabel, "settingsSaveErrors").isHidden()  # 칸으로 나뉘는 글은 모으지 않는다
+    assert _visible_error_names(screen) == {label.format(p=p)}
+    assert find(screen, QLabel, label.format(p=p)).text() == "걸린 글"
+    assert find(screen, QLabel, f"{p}SaveErrors").isHidden()  # 칸으로 나뉘는 글은 모으지 않는다
 
 
 @pytest.mark.parametrize(("key", "step", "label"), _ERROR_FIELDS, ids=[e[0] for e in _ERROR_FIELDS])
@@ -437,11 +454,11 @@ def test_first_setup_save_error_shows_under_its_own_field_and_goes_to_its_step(
 def test_a_save_error_goes_away_with_the_next_edit_and_with_the_next_result(window) -> None:
     screen = settings(window)
     window.apply(SaveResult("settings", ok=False, field_errors={"stop_ratio": "걸린 글"}))
-    assert _visible_error_names(screen) == {"settingsStopRatioError"}
-    _set(screen, "settingsStopRatio", "6")  # 고치면 걷는다
+    assert _visible_error_names(screen) == {"paperSetStopRatioError"}
+    _set(screen, "paperSetStopRatio", "6")  # 고치면 걷는다
     assert _visible_error_names(screen) == set()
     window.apply(SaveResult("settings", ok=False, field_errors={"tolerance": "또 걸린 글"}))
-    assert _visible_error_names(screen) == {"settingsToleranceError"}
+    assert _visible_error_names(screen) == {"paperSetToleranceError"}
     window.apply(SaveResult("settings", ok=True))  # 다음 결과에 글이 없으면 걷는다
     assert _visible_error_names(screen) == set()
 
@@ -450,13 +467,13 @@ def test_a_first_buy_error_with_several_coins_shows_each_coins_line_under_its_ow
     window,
 ) -> None:
     screen = settings(window)
-    find(screen, QCheckBox, "settingsPerCoin3").click()
+    find(screen, QCheckBox, "paperSetPerCoin3").click()
     text = f"{A[4:]}: 첫 매수 금액이 모자랍니다.\n{B[4:]}: 첫 매수 금액이 더 모자랍니다."
     window.apply(SaveResult("settings", ok=False, field_errors={"first_ratio": text}))
-    assert find(screen, QLabel, f"settingsFirstRatio_{A}Error").text() == (
+    assert find(screen, QLabel, f"paperSetFirstRatio_{A}Error").text() == (
         f"{A[4:]}: 첫 매수 금액이 모자랍니다."
     )
-    assert find(screen, QLabel, f"settingsFirstRatio_{B}Error").text() == (
+    assert find(screen, QLabel, f"paperSetFirstRatio_{B}Error").text() == (
         f"{B[4:]}: 첫 매수 금액이 더 모자랍니다."
     )
 
@@ -465,7 +482,7 @@ def test_an_error_key_without_a_field_stays_in_the_one_line(window) -> None:
     screen = settings(window)
     window.apply(SaveResult("settings", ok=False, field_errors={"coin_ratio:KRW-ZZZ": "밖의 코인"}))
     assert _visible_error_names(screen) == set()
-    assert find(screen, QLabel, "settingsSaveErrors").text() == "밖의 코인"
+    assert find(screen, QLabel, "paperSetSaveErrors").text() == "밖의 코인"
 
 
 # 2. 설정 화면은 저장된 값을 보이고 연다(처음 설정 명세 3.2.2, 3.4.3, 3.6, 3.10)
@@ -507,52 +524,56 @@ def test_the_settings_screen_opens_with_the_saved_values_per_coin(window) -> Non
         SettingsView((A, B), 90, True, candle_unit=CandleUnit.MINUTE_240, trade=_saved_trade())
     )
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     settle()
-    screen = screen_widget(window, ScreenId.SETTINGS)
-    assert (_text(screen, "settingsBudget"), _text(screen, "settingsPaperFunds")) == (
+    screen = screen_widget(window, ScreenId.PAPER).form
+    assert (_text(screen, "paperSetBudget"), _text(screen, "paperSetPaperFunds")) == (
         "2,500,000",
         "1,500,000",
     )
-    assert (_text(screen, f"settingsCoinRatio_{A}"), _text(screen, f"settingsCoinRatio_{B}")) == (
+    assert (_text(screen, f"paperSetCoinRatio_{A}"), _text(screen, f"paperSetCoinRatio_{B}")) == (
         "60",
         "40",
     )
-    assert _text(screen, "settingsDailyLoss") == "4,500"
-    assert find(screen, QRadioButton, "settingsPauseStop_stop").isChecked()
-    assert find(screen, QComboBox, "settingsBackupDays").currentData() == 90
-    assert find(screen, QRadioButton, "settingsUnit_minute240").isChecked()
-    assert find(screen, QRadioButton, "settingsCount_500").isChecked()  # 두 코인이 같다
+    assert _text(screen, "paperSetDailyLoss") == "4,500"
+    assert find(screen, QRadioButton, "paperSetPauseStop_stop").isChecked()
+    backup = common(
+        window,
+        SettingsView((A, B), 90, True, candle_unit=CandleUnit.MINUTE_240, trade=_saved_trade()),
+    )
+    assert find(backup, QComboBox, "settingsBackupDays").currentData() == 90
+    assert find(screen, QRadioButton, "paperSetUnit_minute240").isChecked()
+    assert find(screen, QRadioButton, "paperSetCount_500").isChecked()  # 두 코인이 같다
     # 코인마다 다르면 "코인마다 따로"가 켜진 채 열린다. 같은 단계는 꺼져 있다.
-    assert find(screen, QCheckBox, "settingsPerCoin3").isChecked()
-    assert find(screen, QCheckBox, "settingsPerCoin4").isChecked()
-    assert find(screen, QCheckBox, "settingsPerCoin7").isChecked()
-    assert find(screen, QCheckBox, "settingsPerCoin6").isChecked()
-    assert not find(screen, QCheckBox, "settingsPerCoin5").isChecked()
+    assert find(screen, QCheckBox, "paperSetPerCoin3").isChecked()
+    assert find(screen, QCheckBox, "paperSetPerCoin4").isChecked()
+    assert find(screen, QCheckBox, "paperSetPerCoin7").isChecked()
+    assert find(screen, QCheckBox, "paperSetPerCoin6").isChecked()
+    assert not find(screen, QCheckBox, "paperSetPerCoin5").isChecked()
     for market, first_ratio, add, stop, interval, loss in (
         (A, "18", "11", "6", "90", "7"),
         (B, "22", "9", "8", "120", "3"),
     ):
-        assert _text(screen, f"settingsFirstRatio_{market}") == first_ratio
-        assert _text(screen, f"settingsAddRatio_{market}") == add
-        assert _text(screen, f"settingsMrFirstRatio_{market}") == "12.5"
-        assert _text(screen, f"settingsTolerance_{market}") == "1.5"
-        assert _text(screen, f"settingsStopRatio_{market}") == stop
-        assert _text(screen, f"settingsOrderInterval_{market}") == interval
-        assert _text(screen, f"settingsMrLoss_{market}") == loss
-    assert find(screen, QRadioButton, f"settingsMethod_{A}_trend").isChecked()
-    assert find(screen, QRadioButton, f"settingsMethod_{B}_mean_reversion").isChecked()
-    assert find(screen, QRadioButton, f"settingsMrSell_{A}_no").isChecked()
-    assert find(screen, QRadioButton, f"settingsMrSell_{B}_yes").isChecked()
+        assert _text(screen, f"paperSetFirstRatio_{market}") == first_ratio
+        assert _text(screen, f"paperSetAddRatio_{market}") == add
+        assert _text(screen, f"paperSetMrFirstRatio_{market}") == "12.5"
+        assert _text(screen, f"paperSetTolerance_{market}") == "1.5"
+        assert _text(screen, f"paperSetStopRatio_{market}") == stop
+        assert _text(screen, f"paperSetOrderInterval_{market}") == interval
+        assert _text(screen, f"paperSetMrLoss_{market}") == loss
+    assert find(screen, QRadioButton, f"paperSetMethod_{A}_trend").isChecked()
+    assert find(screen, QRadioButton, f"paperSetMethod_{B}_mean_reversion").isChecked()
+    assert find(screen, QRadioButton, f"paperSetMrSell_{A}_no").isChecked()
+    assert find(screen, QRadioButton, f"paperSetMrSell_{B}_yes").isChecked()
     # 네 칸이 구성 하나와 같으면 그 구성, 아니면 사용자 지정.
-    assert find(screen, QRadioButton, f"settingsAiProfile_{A}_saver").isChecked()
-    assert find(screen, QRadioButton, f"settingsAiProfile_{B}_custom").isChecked()
+    assert find(screen, QRadioButton, f"paperSetAiProfile_{A}_saver").isChecked()
+    assert find(screen, QRadioButton, f"paperSetAiProfile_{B}_custom").isChecked()
 
 
 def test_the_settings_screen_without_a_saved_trade_shows_the_first_values(window) -> None:
     screen = settings(window)  # 매매 칸이 저장되지 않은 기록
-    assert not find(screen, QCheckBox, "settingsPerCoin3").isChecked()
-    assert find(screen, QRadioButton, "settingsAiProfile_balanced").isChecked()
+    assert not find(screen, QCheckBox, "paperSetPerCoin3").isChecked()
+    assert find(screen, QRadioButton, "paperSetAiProfile_balanced").isChecked()
 
 
 # 3. 보유 코인을 빼면 SCR-06-6(제품 규칙 196줄, M3 명세 3.11.4)
@@ -581,7 +602,7 @@ def _held(market: str, qty: str) -> CoinTradeView:
 
 def _remove_first_coin(screen: Any) -> None:
     screen.coin_step.toggle(A)
-    _set(screen, f"settingsCoinRatio_{B}", "100")
+    _set(screen, f"paperSetCoinRatio_{B}", "100")
 
 
 def test_removing_a_coin_with_a_holding_asks_scr_06_6_and_cancel_saves_nothing(
@@ -592,11 +613,11 @@ def test_removing_a_coin_with_a_holding_asks_scr_06_6_and_cancel_saves_nothing(
     ask = _Ask(False)
     window.set_confirm_handler(ask)
     _remove_first_coin(screen)
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     assert ask.asked == [(HOLDING_REMOVE_TITLE, holding_remove_body("AAA"))]
     assert ask.asked[0][0] == "보유 중인 코인을 뺄까요?"
     assert actions.saves == []
-    assert _text(screen, f"settingsCoinRatio_{B}") == "100"  # 고친 값은 칸에 남는다
+    assert _text(screen, f"paperSetCoinRatio_{B}") == "100"  # 고친 값은 칸에 남는다
 
 
 def test_removing_a_coin_with_a_holding_saves_the_coins_when_confirmed(
@@ -607,7 +628,7 @@ def test_removing_a_coin_with_a_holding_saves_the_coins_when_confirmed(
     ask = _Ask(True)
     window.set_confirm_handler(ask)
     _remove_first_coin(screen)
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     assert len(ask.asked) == 1
     assert [coins for (coins, _days), _kwargs in actions.saves] == [(B,)]
 
@@ -618,7 +639,7 @@ def test_removing_a_coin_without_a_holding_asks_nothing(window, actions: Actions
     ask = _Ask(False)
     window.set_confirm_handler(ask)
     _remove_first_coin(screen)
-    find(screen, QPushButton, "settingsSave").click()
+    find(screen, QPushButton, "paperSetSave").click()
     assert ask.asked == []
     assert len(actions.saves) == 1
 
@@ -661,11 +682,12 @@ def _edit_all_values(screen: Any, p: str, area: str, step: Any) -> None:
     _radio(screen, f"{p}MrSell_{A}_yes")
     _set(screen, f"{p}MrLoss_{A}", "7")
     _set(screen, f"{p}MrLoss_{B}", "3")
-    combo = find(screen, QComboBox, f"{p}BackupDays")
-    combo.setCurrentIndex(combo.count() + _BACKUP_LAST)
+    combo = screen.findChild(QComboBox, f"{p}BackupDays")
+    if combo is not None:  # 모의매매 칸에는 없다(백업은 설정 화면의 공통 값)
+        combo.setCurrentIndex(combo.count() + _BACKUP_LAST)
 
 
-def _assert_all_values(saved: tuple[tuple, dict[str, Any]], backup: int) -> None:
+def _assert_all_values(saved: tuple[tuple, dict[str, Any]], backup: int | None) -> None:
     (coins, _days), kwargs = saved
     assert coins == (A, B)
     assert kwargs["candle_unit"] is CandleUnit.DAY
@@ -673,7 +695,8 @@ def _assert_all_values(saved: tuple[tuple, dict[str, Any]], backup: int) -> None
     assert (trade.budget, trade.paper_funds, trade.daily_loss_limit) == (2000000, 3000000, 4000)
     assert dict(trade.coin_ratios) == {A: 70, B: 30}
     assert trade.pause_stop_loss is PauseStopLoss.STOP
-    assert trade.backup_days == backup
+    if backup is not None:
+        assert trade.backup_days == backup
     a, b = trade.coin(A), trade.coin(B)
     assert (a.method, b.method) == (TradeMethod.MEAN_REVERSION, TradeMethod.TREND)
     assert (a.mr_first_ratio, b.first_ratio) == (Decimal("12.5"), 18)
@@ -702,11 +725,10 @@ def test_every_field_of_the_first_setup_reaches_the_save_arguments(
 
 def test_every_field_of_the_settings_reaches_the_save_arguments(window, actions: Actions) -> None:
     screen = settings(window)
-    _edit_all_values(screen, "settings", "settings", lambda _n: None)
-    backup = find(screen, QComboBox, "settingsBackupDays")
-    find(screen, QPushButton, "settingsSave").click()
+    _edit_all_values(screen, "paperSet", "paperSet", lambda _n: None)
+    find(screen, QPushButton, "paperSetSave").click()
     assert len(actions.saves) == 1
-    _assert_all_values(actions.saves[0], int(backup.currentData()))
+    _assert_all_values(actions.saves[0], None)
 
 
 # 5. 매매 방식 둘의 툴팁과 접근성 설명(REQ-USE-002, M3 명세 3.17.5)
@@ -728,7 +750,7 @@ def test_the_two_method_values_have_the_decided_tooltips_in_both_screens(window)
     screen.flow.coin_step.toggle(A)
     go(screen, 3)
     settings_screen = settings(window)
-    for owner, prefix in ((screen, "firstSetup"), (settings_screen, "settings")):
+    for owner, prefix in ((screen, "firstSetup"), (settings_screen, "paperSet")):
         for value, tip in _TIPS.items():
             button = find(owner, QRadioButton, f"{prefix}Method_{value}")
             assert button.toolTip() == tip
@@ -764,8 +786,8 @@ _NO_LIST = [
 
 def _search_box(window: MainWindow, which: str) -> QLineEdit:
     if which == "first":
-        return find(screen_widget(window, ScreenId.FIRST_SETUP), QLineEdit, "setupCoinSearch")
-    return find(screen_widget(window, ScreenId.SETTINGS), QLineEdit, "settingsCoinSearch")
+        return find(screen_widget(window, ScreenId.PAPER).setup, QLineEdit, "setupCoinSearch")
+    return find(screen_widget(window, ScreenId.PAPER).form, QLineEdit, "paperSetCoinSearch")
 
 
 def _read(which: str) -> SettingsView:
@@ -807,4 +829,4 @@ def test_the_search_box_stays_dim_with_a_list_while_the_whole_form_is_dim(window
 def test_an_error_on_the_unchosen_methods_first_ratio_shows_under_that_field(window) -> None:
     screen = settings(window)  # 방식은 추세추종이고 평균회귀 첫 매수 비율에 값이 있다
     window.apply(SaveResult("settings", ok=False, field_errors={"mr_first_ratio": "걸린 글"}))
-    assert _visible_error_names(screen) == {"settingsMrFirstRatioError"}
+    assert _visible_error_names(screen) == {"paperSetMrFirstRatioError"}

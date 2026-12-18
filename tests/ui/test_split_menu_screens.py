@@ -118,8 +118,13 @@ def _status(**changes: Any) -> TradeStatusView:
     return TradeStatusView(**values)
 
 
-def _live_status(mode=Mode.PAPER, blocks=(), counts=(), locked=False, sell_all=False):
-    return LiveStatusView(mode, True, tuple(blocks), tuple(counts), sell_all, NOW, locked)
+def _live_status(
+    mode=Mode.PAPER, blocks=(), counts=(), locked=False, sell_all=False, editable=False
+):
+    return LiveStatusView(
+        mode, True, tuple(blocks), tuple(counts), sell_all, NOW, locked,
+        live_values_editable=editable, live_budget_editable=editable,
+    )  # fmt: skip
 
 
 def _today(**changes: Any) -> TodayView:
@@ -250,12 +255,14 @@ def test_the_dim_color_is_a_token_not_a_literal(window):
 
 def test_before_the_first_setup_each_screen_says_so(window):
     window.apply(SettingsView((), 30, False))
-    assert _text(window, "paperMessage") == "처음 설정을 마치면 모의매매를 볼 수 있습니다."
+    # 모의매매 화면의 몸통은 단계 화면이다(그 곁에 "모의매매로 가기"는 없다).
     assert _text(window, "liveMessage") == "처음 설정을 마치면 실거래를 켤 수 있습니다."
     assert _find(window, QWidget, "paperContent").isHidden()
+    assert not _find(window, QWidget, "paperSetup").isHidden()
     assert _find(window, QWidget, "liveContent").isHidden()
+    assert _find(window, QPushButton, "goPaper").text() == "모의매매로 가기"
     _done(window)
-    assert _find(window, QLabel, "paperMessage").isHidden()
+    assert _find(window, QWidget, "paperSetup").isHidden()
     assert _find(window, QLabel, "liveMessage").isHidden()
     assert not _find(window, QWidget, "paperContent").isHidden()
     assert not _find(window, QWidget, "liveContent").isHidden()
@@ -308,13 +315,13 @@ def test_while_locked_the_key_and_the_live_settings_work_but_the_live_on_button_
     window.apply(_status(user_paused=True))
     window.apply(_key(present=False))
     window.apply(_live_status(blocks=(LiveBlock.NO_KEY.value,), counts=(("KRW-AAA", 1, 30),),
-                              locked=True))
+                              locked=True, editable=True))
     assert not _find(window, QPushButton, "liveOn").isEnabled()
     assert _find(window, QPushButton, "liveUpbitKeySet").isEnabled()
-    budget = _find(window, QWidget, "liveSettingsBudget")
+    budget = _find(window, QWidget, "liveSetBudget")
     assert budget.isEnabled()
     budget.setText("100000")
-    assert _find(window, QPushButton, "liveSave").isEnabled()
+    assert _find(window, QPushButton, "liveSetSave").isEnabled()
 
 
 def test_after_turning_on_the_paused_note_says_the_rounds_follow_the_resume(window):
@@ -434,8 +441,8 @@ def test_the_paper_screen_has_no_emergency_buttons(window):
     _done(window)
     paper = _paper(window)
     texts = {button.text() for button in paper.findChildren(QPushButton)}
-    assert "멈춤" not in texts
-    assert "멈추고 전량 매도" not in texts
+    assert "멈추고 전량 매도" not in texts  # 비상 단추는 현황 화면에 있다
+    assert {"멈춤", "다시 돌리기"} <= texts  # 멈춤 묶음의 두 단추(설정 위치 명세 3.10)
 
 
 def test_both_new_screens_say_it_is_not_investment_advice(window):
@@ -454,7 +461,7 @@ def test_the_settings_screen_has_none_of_the_moved_groups(window):
     settings = screen_widget(window, ScreenId.SETTINGS)
     for name in (
         "liveUpbitKey",
-        "liveSettings",
+        "liveSet",
         "liveMode",
         "liveOn",
         "liveOff",
@@ -466,11 +473,12 @@ def test_the_settings_screen_has_none_of_the_moved_groups(window):
     names = {w.objectName() for w in settings.findChildren(QWidget)}
     old = ("settingsUpbitKey", "settingsLive", "settingsMode")
     assert not any(name.startswith(old) for name in names)
-    assert not any("liveSettings" in name or "liveUpbitKey" in name for name in names)
-    # 남는 것: 처음 설정에서 고른 값과 되돌리기·저장.
+    assert not any("liveSet" in name or "liveUpbitKey" in name for name in names)
+    # 남는 것: 공통 값과 되돌리기·저장. 모의매매 값은 모의매매 화면으로 옮겼다.
     assert settings.findChild(QPushButton, "settingsSave") is not None
     assert settings.findChild(QPushButton, "settingsRevert") is not None
-    assert settings.findChild(QWidget, "settingsCoinTable") is not None
+    assert settings.findChild(QWidget, "paperSetCoinTable") is None
+    assert settings.findChild(QWidget, "paperSetBudget") is None
 
 
 # --- 가는 곳 ---
@@ -518,6 +526,6 @@ def test_the_live_save_result_and_field_errors_follow_the_screen_that_saved(wind
     _find(window, QPushButton, "settingsSave").click()
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
     assert _text(window, "settingsMessage") == "저장했습니다."
-    assert _find(window, QLabel, "liveSaveMessage").isHidden()
+    assert _find(window, QLabel, "liveSetMessage").isHidden()
     assert "live" not in actions.saves[-1]
     QTest.qWait(0)

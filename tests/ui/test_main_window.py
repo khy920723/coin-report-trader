@@ -62,13 +62,7 @@ def test_eight_screens_in_order_with_object_names(window):
 def test_each_screen_shows_its_title(window):
     for screen_id in ScreenId:
         widget = screen_widget(window, screen_id)
-        # 처음 설정은 단계 화면의 제목 `setupTitle`이다(처음 설정 명세 3.2.1).
-        # 이름 목록의 이름은 "사용 안내"로 바뀌었지만 화면(`ui/`)은 사용 안내 화면(화면 일)이
-        # 올 때까지 단계 화면 그대로다.
-        if screen_id is ScreenId.GUIDE:
-            assert _text(widget, "setupTitle") == "처음 설정"
-        else:
-            assert _text(widget, "screenTitle") == SCREEN_TITLES[screen_id]
+        assert _text(widget, "screenTitle") == SCREEN_TITLES[screen_id]
 
 
 def test_no_screen_keeps_the_empty_body_any_more(window):
@@ -90,7 +84,7 @@ def test_only_first_setup_shows_advice_notice(window):
         # (M1 명세 3.14.6). 10 자리의 글은 가(투자 자문)가 맨 앞이다(설계서 10.2).
         assert widget.findChild(QLabel, "screenNotice") is None
         info = widget.findChild(InfoIcon, "firstSetupNoticesInfo")
-        if screen_id is ScreenId.FIRST_SETUP:
+        if screen_id is ScreenId.PAPER:  # 단계 화면(처음 설정 전)이 모의매매 화면 안에 있다
             assert info is not None
             lines = info.toolTip().split("\n")
             assert lines[0] == f"• {ADVICE_NOTICE}"

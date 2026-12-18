@@ -133,8 +133,9 @@ def go(window: Any, screen: ScreenId) -> None:
 
 
 def first_setup(window: Any) -> Any:
-    """처음 설정의 단계 화면(`SetupScreen`)."""
-    return find(window, QWidget, "screen_guide")
+    """처음 설정의 단계 화면(`SetupScreen`. 모의매매 화면 안에 있다)."""
+    go(window, ScreenId.PAPER)
+    return find(window, QWidget, "paperSetup")
 
 
 def shown(window: Any, kind: type, name: str) -> bool:
@@ -211,7 +212,7 @@ def test_b28_a_refused_save_shows_its_message_as_a_warning_and_keeps_the_values(
     assert label.text() == message
     assert label.property("tone") == "warning"  # 경고 색
     assert find(window, QAbstractButton, "settingsRetention90").isChecked()  # 값이 남는다
-    assert find(window, QWidget, "screen_settings").coin_step.picks() == (AAA,)
+    assert find(window, QWidget, "screen_paper").form.coin_step.picks() == (AAA,)
 
 
 @pytest.mark.scenario("B28")
@@ -220,7 +221,7 @@ def test_b28_settings_that_cannot_be_read_show_the_line_and_call_nothing(make_wi
     window = make_window(actions)
     window.apply(SettingsView((), None, False, state=LoadState.FAILED))
     texts = [w.text() for w in window.findChildren(QLabel) if w.isVisibleTo(window)]
-    for screen in (ScreenId.FIRST_SETUP, ScreenId.SETTINGS):
+    for screen in (ScreenId.PAPER, ScreenId.SETTINGS):
         go(window, screen)
         texts += [w.text() for w in window.findChildren(QLabel) if w.isVisibleTo(window)]
     assert SETTINGS_UNREADABLE in texts
@@ -266,6 +267,7 @@ def rows_shown(window: Any) -> list[str]:
 def test_b39_the_list_is_sorted_and_searched(make_window) -> None:
     window = make_window(Actions())
     window.apply(SettingsView((), None, False))
+    first_setup(window)  # 모의매매 화면을 열면 코인 목록을 청한다. 그 답으로 목록이 온다
     window.apply(MarketsView(LoadState.READY, LISTED))
     # 기본 차례는 거래대금 내림차순이고 시세가 없으면 들어온 차례다(처음 설정 명세 3.3).
     assert rows_shown(window) == ["ZZA", "AAB", "1AA", "BBC"]

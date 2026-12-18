@@ -29,7 +29,13 @@ from coin_report_trader.core import (
     UiActions,
     UiContext,
 )
-from coin_report_trader.ui import MainWindow, create_main_window, current_screen, screen_widget
+from coin_report_trader.ui import (
+    MainWindow,
+    create_main_window,
+    current_screen,
+    screen_widget,
+    select_screen,
+)
 from coin_report_trader.ui import main_window as main_window_module
 from coin_report_trader.ui.dialogs import build_confirm_box
 from coin_report_trader.ui.info_icon import InfoIcon
@@ -194,11 +200,15 @@ def _find(parent: QWidget, kind: type, name: str):
 
 
 def _first(window: MainWindow) -> QWidget:
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def _settings(window: MainWindow) -> QWidget:
     return screen_widget(window, ScreenId.SETTINGS)
+
+
+def _paper(window: MainWindow) -> QWidget:
+    return screen_widget(window, ScreenId.PAPER).form
 
 
 def _tip(screen: QWidget, name: str) -> str | None:
@@ -269,8 +279,6 @@ def _ready_settings(window: MainWindow, coins=("KRW-AAA", "KRW-CCC"), days=30) -
     """처음 설정을 마친 뒤, 코인 목록을 받은 설정 화면."""
     window.apply(SettingsView(coins, days, True))
     window.apply(MarketsView(LoadState.READY, ALL))
-    from coin_report_trader.ui import select_screen
-
     select_screen(window, ScreenId.SETTINGS)
     return _settings(window)
 
@@ -318,7 +326,8 @@ def test_before_the_first_settings_view_the_form_is_dim_and_says_loading(make_wi
         (_settings(window), "settings", "settingsMessage"),
     ):
         assert _shown_text(screen, message) == "불러오는 중"
-        assert not _coin_step(screen).isEnabled()
+    assert not _coin_step(_first(window)).isEnabled()
+    assert not _coin_step(_paper(window)).isEnabled()
     assert not _start_button(_first(window)).isEnabled()
     assert not _button(_settings(window), "settingsSave").isEnabled()
     assert current_screen(window) is ScreenId.FIRST_SETUP
@@ -328,8 +337,10 @@ def test_before_the_first_settings_view_the_form_is_dim_and_says_loading(make_wi
 def test_first_settings_view_without_first_setup_stays_and_asks_for_markets(make_window, actions):
     window = make_window(actions)
     window.apply(SettingsView())
-    assert current_screen(window) is ScreenId.FIRST_SETUP
-    assert actions.calls == [("refresh_markets",)]
+    assert current_screen(window) is ScreenId.FIRST_SETUP  # 사용 안내가 먼저 보인다
+    assert actions.calls == [("refresh_markets",)]  # 사용 안내가 보여도 목록은 미리 받는다
+    select_screen(window, ScreenId.PAPER)
+    assert actions.calls == [("refresh_markets",)]  # 단계 화면을 열어도 또 부르지 않는다
     first = _first(window)
     assert _shown_text(first, "firstSetupMessage") is None
     assert _coin_step(first).isEnabled()
@@ -361,7 +372,8 @@ def test_unreadable_settings_keep_both_screens_dim_and_call_nothing(make_window,
     ):
         assert _shown_text(screen, message) == UNREADABLE
         assert _tone(screen, message) == "warning"
-        assert not _coin_step(screen).isEnabled()
+    assert not _coin_step(_first(window)).isEnabled()
+    assert not _coin_step(_paper(window)).isEnabled()
     start = _start_button(_first(window))
     save = _button(_settings(window), "settingsSave")
     assert not start.isEnabled()
@@ -387,6 +399,7 @@ def test_a_ready_settings_view_after_unreadable_counts_as_the_first_one(make_win
     other.apply(SettingsView(state=LoadState.FAILED))
     other.apply(SettingsView())
     assert current_screen(other) is ScreenId.FIRST_SETUP
+    select_screen(other, ScreenId.PAPER)
     assert other._actions.calls == [("refresh_markets",)]
     assert _coin_step(_first(other)).isEnabled()
 
@@ -395,15 +408,13 @@ def test_a_ready_settings_view_after_unreadable_counts_as_the_first_one(make_win
 
 
 def test_refresh_is_called_when_the_picker_is_opened_and_by_retry(make_window, actions):
-    from coin_report_trader.ui import select_screen
-
     window = make_window(actions)
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     assert actions.count("refresh_markets") == 0
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     assert actions.count("refresh_markets") == 1
     select_screen(window, ScreenId.STATUS)
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     assert actions.count("refresh_markets") == 2
     # 같은 화면에서 설정을 다시 받아도 부르지 않는다.
     window.apply(SettingsView(("KRW-AAA",), 30, True))
@@ -412,29 +423,25 @@ def test_refresh_is_called_when_the_picker_is_opened_and_by_retry(make_window, a
     select_screen(window, ScreenId.FIRST_SETUP)
     assert actions.count("refresh_markets") == 2
     # "다시 시도"는 받지 못함에서도 일시 차단 중에서도 부른다.
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     assert actions.count("refresh_markets") == 3
     window.apply(MarketsView(LoadState.FAILED, error_name="시간 초과"))
-    _button(_settings(window), "settingsCoinsRetry").click()
+    _button(_paper(window), "paperSetCoinsRetry").click()
     assert actions.count("refresh_markets") == 4
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", UNTIL_1030))
-    _button(_settings(window), "settingsCoinsRetry").click()
+    _button(_paper(window), "paperSetCoinsRetry").click()
     assert actions.count("refresh_markets") == 5
 
 
 def test_settings_screen_before_first_setup_is_empty_and_never_calls(make_window, actions):
-    from coin_report_trader.ui import select_screen
-
     window = make_window(actions)
     window.apply(SettingsView())
-    assert actions.count("refresh_markets") == 1  # 처음 설정 화면이 부른 것
+    assert actions.count("refresh_markets") == 1  # 처음 설정 전에 한 번 미리 받은 것
     select_screen(window, ScreenId.SETTINGS)
     settings = _settings(window)
     assert actions.count("refresh_markets") == 1
     assert _shown_text(settings, "settingsMessage") == BEFORE_SETUP
     assert _tone(settings, "settingsMessage") == "normal"
-    assert not _coin_step(settings).isEnabled()
-    assert _coin_step(settings).picks() == ()
     assert _days(settings, "settings") is None
     save = _button(settings, "settingsSave")
     assert not save.isEnabled()
@@ -445,17 +452,15 @@ def test_settings_screen_before_first_setup_is_empty_and_never_calls(make_window
 # --- 코인 목록의 모습(두 화면 모두) ---
 
 
-@pytest.fixture(params=["firstSetup", "settings"])
+@pytest.fixture(params=["firstSetup", "paperSet"])
 def picker_screen(request, make_window, actions):
     window = make_window(actions)
     if request.param == "firstSetup":
         window.apply(SettingsView())
         return window, _first(window), "firstSetup"
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 30, True))
-    from coin_report_trader.ui import select_screen
-
-    select_screen(window, ScreenId.SETTINGS)
-    return window, _settings(window), "settings"
+    select_screen(window, ScreenId.PAPER)
+    return window, _paper(window), "paperSet"
 
 
 def test_markets_loading(picker_screen):
@@ -619,8 +624,6 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
     window = make_window(actions)
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     first = _first(window)
-    from coin_report_trader.ui import select_screen
-
     select_screen(window, ScreenId.FIRST_SETUP)
     assert first.flow.isHidden()  # 단계 화면은 보이지 않는다
     assert not _find(first, QWidget, "firstSetupDonePanel").isHidden()
@@ -634,8 +637,8 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
     assert to_settings.text() == "설정 화면으로"
     to_settings.click()
     assert current_screen(window) is ScreenId.SETTINGS
-    # 이 모습에서는 코인 목록을 받지 않는다(설정 화면이 코인 고르기를 보일 때 한 번뿐이다).
-    assert actions.count("refresh_markets") == 1
+    # 이 모습에서도 설정 화면(공통 값만)은 코인 목록을 받지 않는다.
+    assert actions.count("refresh_markets") == 0
 
 
 def test_first_setup_read_first_texts_are_the_design_texts(make_window):
@@ -703,9 +706,8 @@ def test_retention_choice_has_three_options_and_the_two_notices(make_window, pre
 def test_settings_screen_shows_the_saved_values_selected(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-CCC", "KRW-AAA"), days=90)
-    assert _coin_step(settings).picks() == ("KRW-CCC", "KRW-AAA")
+    assert _coin_step(_paper(window)).picks() == ("KRW-CCC", "KRW-AAA")
     assert _days(settings, "settings") == 90
-    assert _coin_step(settings).isEnabled()
     assert _shown_text(settings, "settingsMessage") is None
     assert _button(settings, "settingsSave").text() == "저장"
     assert _button(settings, "settingsSave").isEnabled()
@@ -717,17 +719,11 @@ def test_settings_screen_shows_the_saved_values_selected(make_window, actions):
 def test_settings_save_calls_save_settings_with_first_setup_false(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_step(settings).toggle("KRW-BBB")
     _choose_days(settings, "settings", 90)
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
     _button(settings, "settingsSave").click()
-    assert actions.last("save_settings") == (
-        "save_settings",
-        ("KRW-AAA", "KRW-CCC", "KRW-BBB"),
-        90,
-        False,
-    )
+    assert actions.last("save_settings") == ("save_settings", ("KRW-AAA", "KRW-CCC"), 90, False)
     assert confirm.asked == []  # 길게 바꿀 때는 확인 창이 없다
     assert current_screen(window) is ScreenId.SETTINGS
 
@@ -811,7 +807,6 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
 ):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_step(settings).toggle("KRW-DDD")
     _choose_days(settings, "settings", 7)
     # 7일은 30일보다 짧으므로 확인 창이 뜬다.
     window.set_confirm_handler(Confirm(True))
@@ -819,7 +814,6 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
     window.apply(SaveResult("settings", ok=False, message=NOT_LISTED))
     assert _shown_text(settings, "settingsMessage") == NOT_LISTED
     assert _tone(settings, "settingsMessage") == "warning"
-    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-CCC", "KRW-DDD")
     assert _days(settings, "settings") == 7
     window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
     assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
@@ -828,12 +822,10 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
 def test_a_failed_save_then_the_same_settings_view_keeps_the_edits(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window)
-    _coin_step(settings).toggle("KRW-BBB")
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
     window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 30, True))  # 저장된 값은 그대로
-    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-CCC", "KRW-BBB")
     assert _days(settings, "settings") == 90
     assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
 
@@ -842,7 +834,7 @@ def test_a_new_settings_view_replaces_the_values_on_both_screens(make_window, ac
     window = make_window(actions)
     settings = _ready_settings(window)
     window.apply(SettingsView(("KRW-DDD",), 7, True))
-    assert _coin_step(settings).picks() == ("KRW-DDD",)
+    assert _coin_step(_paper(window)).picks() == ("KRW-DDD",)
     assert _days(settings, "settings") == 7
 
 
@@ -874,7 +866,6 @@ def test_saving_only_the_retention_while_the_list_is_hidden_sends_the_saved_coin
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-CCC", "KRW-AAA"), days=30)
     window.apply(MarketsView(LoadState.FAILED, (), "네트워크 끊김"))
-    assert not _list_shown(settings, "settings")
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
     assert actions.last("save_settings") == ("save_settings", ("KRW-CCC", "KRW-AAA"), 90, False)
@@ -889,19 +880,22 @@ def test_saving_only_the_retention_while_the_list_is_hidden_sends_the_saved_coin
 def test_saved_coins_that_are_not_in_the_list_are_kept_and_can_be_removed(make_window, actions):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-ZZZ", "KRW-AAA"), days=30)
-    assert _coin_step(settings).picks() == ("KRW-ZZZ", "KRW-AAA")
+    paper = _paper(window)
+    assert _coin_step(paper).picks() == ("KRW-ZZZ", "KRW-AAA")
     _button(settings, "settingsSave").click()
     assert actions.last("save_settings")[1] == ("KRW-ZZZ", "KRW-AAA")
-    _button(settings, "settingsPickRemove_KRW-ZZZ").click()
-    assert _coin_step(settings).picks() == ("KRW-AAA",)
+    _button(paper, "paperSetPickRemove_KRW-ZZZ").click()
+    assert _coin_step(paper).picks() == ("KRW-AAA",)
 
 
 def test_settings_save_is_disabled_without_a_coin(make_window, actions):
     window = make_window(actions)
-    settings = _ready_settings(window, coins=("KRW-AAA",), days=30)
-    _coin_step(settings).toggle("KRW-AAA")
-    assert not _button(settings, "settingsSave").isEnabled()
-    _button(settings, "settingsSave").click()
+    _ready_settings(window, coins=("KRW-AAA",), days=30)
+    select_screen(window, ScreenId.PAPER)
+    paper = _paper(window)
+    _coin_step(paper).toggle("KRW-AAA")
+    assert not _button(paper, "paperSetSave").isEnabled()
+    _button(paper, "paperSetSave").click()
     assert actions.count("save_settings") == 0
 
 
@@ -913,7 +907,6 @@ def test_shortening_the_retention_asks_and_cancel_calls_nothing_and_keeps_the_ed
 ):
     window = make_window(actions)
     settings = _ready_settings(window, coins=("KRW-AAA",), days=30)
-    _coin_step(settings).toggle("KRW-BBB")  # 같이 고친 코인
     _choose_days(settings, "settings", 7)
     cancel = Confirm(False)
     window.set_confirm_handler(cancel)
@@ -927,14 +920,13 @@ def test_shortening_the_retention_asks_and_cancel_calls_nothing_and_keeps_the_ed
     ]
     assert actions.count("save_settings") == 0
     assert _days(settings, "settings") == 7
-    assert _coin_step(settings).picks() == ("KRW-AAA", "KRW-BBB")
     assert _shown_text(settings, "settingsMessage") is None
 
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
     _button(settings, "settingsSave").click()
     assert len(confirm.asked) == 1
-    assert actions.last("save_settings") == ("save_settings", ("KRW-AAA", "KRW-BBB"), 7, False)
+    assert actions.last("save_settings") == ("save_settings", ("KRW-AAA",), 7, False)
 
 
 @pytest.mark.parametrize("new_days", [30, 90])

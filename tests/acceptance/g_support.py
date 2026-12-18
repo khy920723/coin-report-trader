@@ -42,7 +42,7 @@ from coin_report_trader.core import Market, ScreenId, UiContext
 from coin_report_trader.storage.database import migrate, open_database
 from coin_report_trader.storage.settings import FIRST_SETUP_LEVEL_STAGE3
 from coin_report_trader.trading.quote import MarketStat
-from coin_report_trader.ui import create_main_window, screen_widget
+from coin_report_trader.ui import create_main_window, screen_widget, select_screen
 
 CCC, DDD, EEE = "KRW-CCC", "KRW-DDD", "KRW-EEE"
 FIVE = (AAA, BBB, CCC, DDD, EEE)
@@ -109,7 +109,7 @@ class Opened:
 
     @property
     def first(self) -> Any:
-        return screen_widget(self.window, ScreenId.FIRST_SETUP)
+        return screen_widget(self.window, ScreenId.PAPER).setup
 
     @property
     def flow(self) -> Any:
@@ -412,7 +412,7 @@ class LiveOpened(LiveWindow):
 
     @property
     def first(self) -> Any:
-        return screen_widget(self.window, ScreenId.FIRST_SETUP)
+        return screen_widget(self.window, ScreenId.PAPER).setup
 
     @property
     def flow(self) -> Any:
@@ -428,6 +428,7 @@ def open_live_first(rig: LiveRig) -> LiveOpened:
     window = create_main_window(UiContext("0.0.1", "X", rig.worker))
     window.resize(1100, 800)
     window.show()
+    select_screen(window, ScreenId.PAPER)  # 처음 설정의 단계 화면은 모의매매 화면 안에 있다
     opened = LiveOpened(rig, window)
     opened.settle()
     opened.settle()

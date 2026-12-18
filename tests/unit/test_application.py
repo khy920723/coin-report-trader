@@ -23,7 +23,6 @@ from coin_report_trader.app.services import Services
 from coin_report_trader.config.paths import resolve_app_paths
 from coin_report_trader.core import (
     CandleUnit,
-    CoinQuoteListView,
     LoadState,
     MarketsView,
     QuoteError,
@@ -335,22 +334,16 @@ def test_the_first_run_asks_for_the_market_list_and_applies_on_the_main_thread(
     quote = FakeQuoteSource()
     held = _quit_when(
         env.app,
-        lambda: any(isinstance(u, MarketsView) and u.state is LoadState.READY for _, u in updates)
-        and any(isinstance(u, CoinQuoteListView) for _, u in updates),
-    )  # 받는 중(`LOADING`)이 아니라 받음(`READY`)과, 목록보다 먼저 온 시세 읽기의 결과까지 기다린다
+        lambda: any(isinstance(u, MarketsView) and u.state is LoadState.READY for _, u in updates),
+    )  # 받는 중(`LOADING`)이 아니라 받음(`READY`)까지 기다린다
     assert run_gui([], services=_services(quote)) == 0
     _release(held)
     # 보내기 스레드의 `WebhookView`(분류마다 하나)와 알림센터의 `AlertsView`는 따로 센다.
     others = [u for _, u in updates if type(u).__name__ not in ("WebhookView", "AlertsView")]
     kinds = [type(update).__name__ for update in others]
-    # 받는 중, 받음, 목록 뒤에 한 번 읽은 코인 시세(처음 설정 명세 3.3)
-    assert kinds == [
-        "SettingsView",
-        "AiStatusView",
-        "MarketsView",
-        "MarketsView",
-        "CoinQuoteListView",
-    ]
+    # 받는 중, 받음. 코인 시세는 단계 화면이 보일 때 읽는다(처음 설정 전에는 사용 안내가 먼저
+    # 보이므로 목록만 미리 받는다. 설정 위치 명세 3.14)
+    assert kinds == ["SettingsView", "AiStatusView", "MarketsView", "MarketsView"]
     assert [state.state for state in others[2:4]] == [LoadState.LOADING, LoadState.READY]
     assert sum(1 for _, u in updates if type(u).__name__ == "WebhookView") == 6
     first = others[0]

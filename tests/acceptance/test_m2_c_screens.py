@@ -142,7 +142,7 @@ def combos(screen: QWidget) -> list[QComboBox]:
 def first_setup(window: Any) -> QWidget:
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, (Market(AAA, "이름 AAA", False),)))
-    screen = screen_widget(window, ScreenId.FIRST_SETUP)
+    screen = screen_widget(window, ScreenId.PAPER).setup
     screen.flow.coin_step.toggle(AAA)  # 보관 기간과 봉 단위는 단계의 기본값(30일, 60분봉)이다
     return screen
 

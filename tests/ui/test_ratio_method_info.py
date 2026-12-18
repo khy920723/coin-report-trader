@@ -4,9 +4,9 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 from coin_report_trader.ui.info_icon import InfoIcon
-from coin_report_trader.ui.settings_screen import SettingsScreen
 from coin_report_trader.ui.setup_flow import SetupFlow
 from coin_report_trader.ui.texts import METHOD_TIPS, RATIO_INFO
+from coin_report_trader.ui.trade_form import PaperSetForm
 
 TREND = (
     "추세추종: 오를 때 사고 내릴 때 팔기. 보유 중에는 '오를 것'이고 현재가가 평균 매수가보다 "
@@ -32,9 +32,9 @@ def test_no_line_says_which_method_is_better():
         assert word not in joined
 
 
-@pytest.mark.parametrize("name", ["firstSetupRatioInfo", "settingsRatioInfo"])
+@pytest.mark.parametrize("name", ["firstSetupRatioInfo", "paperSetRatioInfo"])
 def test_both_screens_show_the_method_lines_in_the_ratio_icon(qapp: QApplication, name: str):
-    widget = SetupFlow(None) if name.startswith("first") else SettingsScreen(None)  # type: ignore[arg-type]
+    widget = SetupFlow(None) if name.startswith("first") else PaperSetForm(None)
     try:
         icon = widget.findChild(InfoIcon, name)
         assert icon is not None
