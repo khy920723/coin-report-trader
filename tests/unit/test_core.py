@@ -22,7 +22,7 @@ CORE_DIR = Path(core.__file__).parent
 
 
 def test_version() -> None:
-    assert coin_report_trader.__version__ == "1.1.0"
+    assert coin_report_trader.__version__ == "1.1.1"
 
 
 def test_constants() -> None:
