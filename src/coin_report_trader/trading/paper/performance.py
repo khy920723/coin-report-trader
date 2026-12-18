@@ -11,6 +11,7 @@
 """
 
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 
 from coin_report_trader.core.ai import Verdict
@@ -23,6 +24,7 @@ from coin_report_trader.core.trade import (
     PaperHolding,
 )
 from coin_report_trader.core.views import LastResult, PerformanceRow
+from coin_report_trader.trading.risk.day_pnl import fills_since_reset
 
 DIFF_STEP = Decimal("0.0001")
 """예측 차이 평균 둘의 단위(`ROUND_HALF_EVEN`. M2 명세 3.9)."""
@@ -93,6 +95,7 @@ def compute_performance(
     prices: Mapping[str, Decimal | None],
     funds: Decimal,
     fee_rate: Decimal = PAPER_FEE_RATE,
+    reset_at: datetime | None = None,
 ) -> tuple[PerformanceRow, ...]:
     """모의 성적의 줄(3.16.1).
 
@@ -101,9 +104,10 @@ def compute_performance(
     - `fills`: 체결 기록. 모의매매의 매도 체결만 실현 손익과 이익 낸 매도에 든다.
     - `prices`: 코인마다 현재가(읽지 못했으면 `None`이나 없음).
     - `funds`: 처음 가상 자금(`paper_accounts.funds`).
+    - `reset_at`: 마지막 `paper_reset`의 때. 있으면 그보다 뒤의 체결만 센다(모의매매 설정 명세 3.6).
     """
     sells: dict[str, list[Decimal]] = {}
-    for fill in fills:
+    for fill in fills_since_reset(fills, reset_at):
         if fill.mode is not Mode.PAPER or fill.side is not OrderSide.SELL:
             continue
         sells.setdefault(fill.market, []).append(fill.realized_pnl or _ZERO)

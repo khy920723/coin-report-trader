@@ -6,6 +6,7 @@
 - `account`: 가상 계정의 셈(3.7.1), 묶음, 체결을 계정에 넣기, 수수료와 손익(3.7.3).
 - `fills`: 넣을 때의 바로 체결과 시장가, 걸린 뒤의 판정 `judge_fills`(3.7.2), 판정의 구간(3.7.4).
 - `performance`: 모의 성적의 셈(3.16.1).
+- `funds`: 가상 자금 고치기의 경계 검사(모의매매 설정 명세 3.5).
 
 `__all__`에는 이 폴더에서 정의한 이름만 넣는다(`core/trade.py`의 타입을 다시 내보내지 않는다.
 M3 명세 4절 3번).
@@ -35,6 +36,13 @@ from coin_report_trader.trading.paper.fills import (
     judge_fills,
     judge_window,
 )
+from coin_report_trader.trading.paper.funds import (
+    FundsError,
+    FundsErrorKind,
+    PaperFundsChange,
+    funds_floor,
+    paper_funds_change,
+)
 from coin_report_trader.trading.paper.performance import (
     DIFF_STEP,
     asset_change,
@@ -46,6 +54,9 @@ from coin_report_trader.trading.paper.performance import (
 __all__ = [
     "DIFF_STEP",
     "Fill",
+    "FundsError",
+    "FundsErrorKind",
+    "PaperFundsChange",
     "PendingOrder",
     "Settlement",
     "apply_fill",
@@ -58,6 +69,7 @@ __all__ = [
     "fill_on_place",
     "first_judged_until",
     "floor_minute",
+    "funds_floor",
     "holding_of",
     "is_dust",
     "judge_fills",
@@ -66,6 +78,7 @@ __all__ = [
     "make_holding",
     "mean_diffs",
     "new_account",
+    "paper_funds_change",
     "sellable_qty",
     "unlock_order",
     "unrealized_pnl",
