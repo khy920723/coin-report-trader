@@ -71,10 +71,10 @@ def test_the_four_places_carry_the_same_version_in_the_required_form(version_inf
 
 
 def test_this_release_is_v1_1_1(version_info) -> None:
-    assert coin_report_trader.__version__ == "1.1.1"
-    fields = version_info.version_fields("1.1.1")
-    assert fields["filevers"] == fields["prodvers"] == (1, 1, 1, 0)
-    assert fields["strings"]["ProductVersion"] == fields["strings"]["FileVersion"] == "v1.1.1"
+    assert coin_report_trader.__version__ == "1.1.2"
+    fields = version_info.version_fields("1.1.2")
+    assert fields["filevers"] == fields["prodvers"] == (1, 1, 2, 0)
+    assert fields["strings"]["ProductVersion"] == fields["strings"]["FileVersion"] == "v1.1.2"
 
 
 def test_the_fields_follow_section_3_15(version_info) -> None:
