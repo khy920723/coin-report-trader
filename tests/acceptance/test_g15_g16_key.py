@@ -118,7 +118,7 @@ def test_g15_closing_before_the_end_keeps_the_key_and_the_first_setup_starts_ove
     # 키와 만든 날이 남아 있다
     assert again.rig.vault.values == {UPBIT_ACCESS_KEY_NAME: ACCESS, UPBIT_SECRET_KEY_NAME: SECRET}
     assert key_rows(again) == [(CREATED_TEXT,)]
-    assert current_screen(again.window) is ScreenId.FIRST_SETUP
+    assert current_screen(again.window) is ScreenId.PAPER
     flow = again.flow
     assert flow.current_number() == 1  # 처음 설정은 처음부터다
     assert flow.coin_step.picks() == ()

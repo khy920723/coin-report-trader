@@ -69,6 +69,9 @@ from coin_report_trader.ui.texts import (
     COUNT_OPTION_SUFFIX,
     DAILY_LOSS_LABEL,
     LIMITS_TITLE,
+    LIVE_BUDGET_LABEL,
+    LIVE_COIN_RATIO_LABEL,
+    LIVE_DAILY_LOSS_LABEL,
     METHOD_LABEL,
     METHOD_TIPS,
     MR_FIRST_RATIO_LABEL,
@@ -90,6 +93,7 @@ from coin_report_trader.ui.texts import (
     buy_amounts_text,
     candle_count_tooltip,
     coin_budget_text,
+    funds_floor_text,
     ratio_sum_text,
 )
 from coin_report_trader.ui.trade_fields import Choice, NumberField, money_text
@@ -424,8 +428,12 @@ class BudgetStep(SetupStep):
         self.funds = number_field(f"{self.pfx}PaperFunds", PAPER_FUNDS_LABEL, money=True)
         self.budget.set_required(True)
         self.funds.set_required(True)
+        self.funds_floor = make_label("", f"{self.pfx}FundsFloor")
+        set_role(self.funds_floor, theme.ROLE_SUB)
+        self.funds_floor.hide()
         self.budget.changed.connect(self._on_budget)
         self.funds.changed.connect(self._on_funds)
+        self._live = False
         self.hint = make_label("", f"{self.pfx}MinBudgetHint")
         set_role(self.hint, theme.ROLE_SUB)
         self.hint.setWordWrap(True)
@@ -447,6 +455,7 @@ class BudgetStep(SetupStep):
             self.budget,
             self.hint,
             self.funds,
+            self.funds_floor,
             self.note,
             self._ratio_box,
             self.sum_label,
@@ -455,6 +464,26 @@ class BudgetStep(SetupStep):
             self.body.addWidget(widget)
         self.body.addStretch(1)
         values.changed.connect(self.refresh_state)
+
+    def set_live_mode(self) -> None:
+        """실거래의 묶음: 가상 자금 칸이 없고, 예산과 코인별 투자 비율은 꼭 넣지 않는다(비워 둘 수
+        있다. 설정 위치 명세 3.7, 3.9). 값은 `values.live`가 참일 때 그렇게 검사한다."""
+        self._live = True
+        self.values.live = True
+        self.funds.hide()
+        self.note.hide()
+        self.budget.set_label(LIVE_BUDGET_LABEL, required=False)
+
+    def set_budget_locked(self, locked: bool) -> None:
+        """예산과 코인별 투자 비율 칸을 흐리게 하고 고칠 수 없게 한다(실거래가 돌 때. 3.8)."""
+        for widget in (self.budget, self._ratio_box):
+            widget.setProperty(LOCK_PROPERTY, locked)
+            widget.setEnabled(not locked)
+
+    def set_funds_floor(self, floor: Decimal | None) -> None:
+        """가상 자금 칸 곁의 "줄일 수 있는 가장 작은 값 {금액}원"(설정 위치 명세 3.5)."""
+        self.funds_floor.setText(funds_floor_text(money_text(floor)) if floor is not None else "")
+        self.funds_floor.setVisible(floor is not None)
 
     def set_funds_locked(self, locked: bool) -> None:
         """가상 자금 칸을 흐리게 하고 고칠 수 없게 한다(설정 화면. 시작한 뒤. M3 명세 3.7.1)."""
@@ -486,10 +515,9 @@ class BudgetStep(SetupStep):
         self.refresh_state()
 
     def _add_ratio_row(self, market: str) -> None:
-        field = number_field(
-            f"{self.pfx}CoinRatio_{market}", COIN_RATIO_LABEL.format(coin=coin_label(market))
-        )
-        field.set_required(True)
+        label = LIVE_COIN_RATIO_LABEL if self._live else COIN_RATIO_LABEL
+        field = number_field(f"{self.pfx}CoinRatio_{market}", label.format(coin=coin_label(market)))
+        field.set_required(not self._live)
         field.changed.connect(lambda market=market: self._on_ratio(market))
         label = make_label(coin_budget_text(None), f"{self.pfx}CoinBudget_{market}")
         set_role(label, theme.ROLE_SUB)
@@ -664,6 +692,10 @@ class LimitStep(PerCoinStep):
         self.body.insertWidget(self.body.indexOf(self._holders[1]), self.daily)
         self.body.addWidget(self.pause)
         self.body.addStretch(1)
+
+    def set_live_mode(self) -> None:
+        """실거래의 하루 손실 한도는 비워 둘 수 있다(설정 위치 명세 3.9)."""
+        self.daily.set_label(LIVE_DAILY_LOSS_LABEL, required=False)
 
     def load(self) -> None:
         self.daily.set_text(self.values.daily_loss)

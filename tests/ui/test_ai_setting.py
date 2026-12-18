@@ -108,7 +108,7 @@ def _choose_all(screen: QWidget, prefix: str, model_index: int = 1, effort_index
 def _first(window, *, ready: bool = True) -> QWidget:
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def _settings(window, **changes) -> QWidget:
@@ -123,9 +123,9 @@ def _settings(window, **changes) -> QWidget:
     values.update(changes)
     window.apply(SettingsView(**values))
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     QApplication.processEvents()
-    return screen_widget(window, ScreenId.SETTINGS)
+    return screen_widget(window, ScreenId.PAPER).form
 
 
 def _button(screen: QWidget, name: str) -> QPushButton:
@@ -156,7 +156,8 @@ def _ready_start(screen: QWidget) -> None:
 
 
 def test_the_intro_icon_is_next_to_the_settings_title(window):
-    settings = _settings(window)
+    select_screen(window, ScreenId.SETTINGS)
+    settings = screen_widget(window, ScreenId.SETTINGS)
     info = settings.findChild(InfoIcon, "settingsIntroInfo")
     assert info is not None
     assert info.toolTip() == "값을 고친 뒤 저장을 누르면 적용됩니다."
@@ -175,6 +176,6 @@ def test_revert_goes_back_to_the_latest_view_not_the_first_one(window):
             ai_choices=tuple(AiChoice(slot, "haiku", Effort.LOW) for slot in AiSlot),
         )
     )
-    _combo(settings, "settings", "Model", AiSlot.FINAL).setCurrentIndex(1)
-    _button(settings, "settingsRevert").click()
-    assert _combo(settings, "settings", "Model", AiSlot.FINAL).currentText() == "haiku"
+    _combo(settings, "paperSet", "Model", AiSlot.FINAL).setCurrentIndex(1)
+    _button(settings, "paperSetRevert").click()
+    assert _combo(settings, "paperSet", "Model", AiSlot.FINAL).currentText() == "haiku"

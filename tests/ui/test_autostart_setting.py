@@ -160,7 +160,7 @@ def test_the_field_sits_in_the_other_values_card_under_the_retention_choice(wind
 
 
 def test_the_first_setup_screen_has_no_autostart_field(window):
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
+    first = screen_widget(window, ScreenId.PAPER).setup
     for name in ("settingsAutostart", "settingsAutostartInfo", "settingsAutostartMessage"):
         assert first.findChild(QWidget, name) is None
 

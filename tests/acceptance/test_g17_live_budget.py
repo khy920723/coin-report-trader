@@ -45,7 +45,7 @@ def test_g17_an_empty_budget_shows_the_read_krw_as_the_budget_in_scr_06_9(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build(live=EMPTY_BUDGET, krw=D(KRW))
-    assert live.line("liveSettingsBudget").text() == ""  # 실거래 예산이 비어 있다
+    assert live.line("liveSetBudget").text() == ""  # 실거래 예산이 비어 있다
     assert live_rows(live).get("live_budget") is None
     live.click("liveOn")
     (shown,) = probe.shown
@@ -84,8 +84,8 @@ def test_g17_the_user_can_lower_the_budget_to_150000(
 ) -> None:
     probe = LiveConfirmProbe(answer=False).install(monkeypatch)
     live = build(live=EMPTY_BUDGET, krw=D(KRW))
-    live.line("liveSettingsBudget").setText("150,000")  # 읽은 200,000원보다 줄인다
-    live.click("liveSave")
+    live.line("liveSetBudget").setText("150,000")  # 읽은 200,000원보다 줄인다
+    live.click("liveSetSave")
     assert live_rows(live)["live_budget"] == "150000"
     live.click("liveOn")
     (shown,) = probe.shown

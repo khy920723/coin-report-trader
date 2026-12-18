@@ -131,7 +131,7 @@ def _find(parent: QWidget, kind: type, name: str):
 def _first(window) -> QWidget:
     window.apply(SettingsView())
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def _settings(window, trade: TradeSettings | None = None, **changes) -> QWidget:
@@ -147,8 +147,8 @@ def _settings(window, trade: TradeSettings | None = None, **changes) -> QWidget:
     values.update(changes)
     window.apply(SettingsView(**values))
     window.apply(MarketsView(LoadState.READY, MARKETS))
-    select_screen(window, ScreenId.SETTINGS)
-    return screen_widget(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
+    return screen_widget(window, ScreenId.PAPER).form
 
 
 def _pick(screen: QWidget, prefix: str, *markets: str) -> None:
@@ -190,26 +190,26 @@ def _ready_first(window) -> QWidget:
 
 def test_the_paper_funds_are_dim_and_stay_dim_when_the_form_is_enabled_again(window):
     settings = _settings(window, make_trade())
-    funds = _line(settings, "settingsPaperFunds")
+    funds = _line(settings, "paperSetPaperFunds")
     assert not funds.isEnabled()
-    form = _find(settings, QWidget, "settingsForm")
+    form = _find(settings, QWidget, "paperSetBody")
     set_dim(form, True)
     set_dim(form, False)  # 다시 켜도
     assert not funds.isEnabled()
-    assert _line(settings, "settingsBudget").isEnabled()
+    assert _line(settings, "paperSetBudget").isEnabled()
     # 칸이 흐린 모습(처음 설정 전)에서 돌아와도 흐리다.
     window.apply(SettingsView(state=LoadState.READY))
     _settings(window, make_trade())
-    assert not _line(settings, "settingsPaperFunds").isEnabled()
+    assert not _line(settings, "paperSetPaperFunds").isEnabled()
 
 
 def test_settings_save_needs_the_required_fields_only_when_a_trade_is_saved(window, actions):
     settings = _settings(window, make_trade())
-    save = _find(settings, QPushButton, "settingsSave")
+    save = _find(settings, QPushButton, "paperSetSave")
     assert save.isEnabled()
-    _line(settings, "settingsBudget").setText("")
+    _line(settings, "paperSetBudget").setText("")
     assert not save.isEnabled()
-    _line(settings, "settingsBudget").setText("2,000,000")
+    _line(settings, "paperSetBudget").setText("2,000,000")
     assert save.isEnabled()
     save.click()
     ((_args, kwargs),) = actions.saves
@@ -219,19 +219,19 @@ def test_settings_save_needs_the_required_fields_only_when_a_trade_is_saved(wind
 
 def test_settings_wrong_form_shows_the_text_and_saves_nothing(window, actions):
     settings = _settings(window, make_trade())
-    _line(settings, "settingsAddRatio").setText("1.234")
-    _find(settings, QPushButton, "settingsSave").click()
-    assert _text(settings, "settingsAddRatioError") == "소수 둘째 자리까지 넣으세요."
+    _line(settings, "paperSetAddRatio").setText("1.234")
+    _find(settings, QPushButton, "paperSetSave").click()
+    assert _text(settings, "paperSetAddRatioError") == "소수 둘째 자리까지 넣으세요."
     assert actions.saves == []
 
 
 def test_settings_revert_brings_the_saved_trade_values_back(window, actions):
     settings = _settings(window, make_trade())
-    _line(settings, "settingsBudget").setText("5")
-    _find(settings, QRadioButton, "settingsMethod_mean_reversion").click()
-    _find(settings, QPushButton, "settingsRevert").click()
-    assert _line(settings, "settingsBudget").text() == "1,000,000"
-    assert _find(settings, QRadioButton, "settingsMethod_trend").isChecked()
+    _line(settings, "paperSetBudget").setText("5")
+    _find(settings, QRadioButton, "paperSetMethod_mean_reversion").click()
+    _find(settings, QPushButton, "paperSetRevert").click()
+    assert _line(settings, "paperSetBudget").text() == "1,000,000"
+    assert _find(settings, QRadioButton, "paperSetMethod_trend").isChecked()
     assert actions.saves == []
 
 
@@ -254,7 +254,7 @@ def _holding(market: str, qty: str) -> CoinTradeView:
 
 def test_below_stop_asks_scr_06_5_and_confirm_saves_again_with_the_coin(window, actions):
     settings = _settings(window, make_trade())
-    _find(settings, QPushButton, "settingsSave").click()
+    _find(settings, QPushButton, "paperSetSave").click()
     ((first_args, first_kwargs),) = actions.saves
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
@@ -273,21 +273,21 @@ def test_below_stop_asks_scr_06_5_and_confirm_saves_again_with_the_coin(window, 
     assert kwargs["trade"] == first_kwargs["trade"]
     # 결과가 오면 그 저장이 끝난다(저장했습니다.).
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _text(settings, "settingsMessage") == "저장했습니다."
+    assert _text(settings, "paperSetMessage") == "저장했습니다."
 
 
 def test_below_stop_cancel_saves_nothing_and_keeps_the_values(window, actions):
     settings = _settings(window, make_trade())
-    _find(settings, QPushButton, "settingsSave").click()
+    _find(settings, QPushButton, "paperSetSave").click()
     window.set_confirm_handler(Confirm(False))
     window.apply(BelowStopView("KRW-BBB", Decimal("1000"), Decimal("900"), Decimal("950")))
     assert len(actions.saves) == 1  # 다시 저장하지 않는다
-    assert _line(settings, "settingsBudget").text() == "1,000,000"
+    assert _line(settings, "paperSetBudget").text() == "1,000,000"
     # 다음 저장의 결과가 앞의 저장 것으로 잘못 짝지어지지 않는다.
     window.set_confirm_handler(Confirm(True))
-    _find(settings, QPushButton, "settingsSave").click()
+    _find(settings, QPushButton, "paperSetSave").click()
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _text(settings, "settingsMessage") == "저장했습니다."
+    assert _text(settings, "paperSetMessage") == "저장했습니다."
 
 
 # --- 검토의 고칠 것: 칸마다 확인 ---
@@ -325,10 +325,10 @@ def _uncheck(button: QRadioButton) -> None:
 
 def test_settings_save_needs_the_first_ratio_of_the_saved_method_only(window):
     settings = _settings(window, make_trade())
-    save = _find(settings, QPushButton, "settingsSave")
-    _line(settings, "settingsMrFirstRatio").setText("")
+    save = _find(settings, QPushButton, "paperSetSave")
+    _line(settings, "paperSetMrFirstRatio").setText("")
     assert save.isEnabled()
-    _find(settings, QRadioButton, "settingsMethod_mean_reversion").click()
+    _find(settings, QRadioButton, "paperSetMethod_mean_reversion").click()
     assert not save.isEnabled()
 
 

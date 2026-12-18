@@ -75,7 +75,7 @@ def test_g1_step_1_of_9_is_shown_with_five_rows_and_no_pick_and_next_is_dim(
 ) -> None:
     opened = windows()
     first = opened.first
-    assert current_screen(opened.window) is ScreenId.FIRST_SETUP
+    assert current_screen(opened.window) is ScreenId.PAPER
     progress = first.findChild(QLabel, "setupProgress")
     assert progress is not None
     assert progress.text() == "1/9 · 코인"  # 명세의 글 그대로

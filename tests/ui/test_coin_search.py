@@ -97,18 +97,18 @@ def make_window(qapp: QApplication):
         window.deleteLater()
 
 
-@pytest.fixture(params=["firstSetup", "settings"])
+@pytest.fixture(params=["firstSetup", "paperSet"])
 def screen(request, make_window):
     """코인 목록(`MARKETS`)을 받은 처음 설정 화면이나 설정 화면과 그 앞 이름(`prefix`)."""
     window = make_window(FakeActions())
     prefix = request.param
     if prefix == "firstSetup":
         window.apply(SettingsView())
-        found = screen_widget(window, ScreenId.FIRST_SETUP)
+        found = screen_widget(window, ScreenId.PAPER).setup
     else:
         window.apply(SettingsView(("KRW-ETH",), 30, True))
-        select_screen(window, ScreenId.SETTINGS)
-        found = screen_widget(window, ScreenId.SETTINGS)
+        select_screen(window, ScreenId.PAPER)
+        found = screen_widget(window, ScreenId.PAPER).form
     window.apply(MarketsView(LoadState.READY, MARKETS))
     return window, found, "setup" if prefix == "firstSetup" else prefix
 

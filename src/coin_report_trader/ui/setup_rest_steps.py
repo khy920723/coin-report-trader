@@ -325,7 +325,21 @@ class OtherStep(PerCoinStep):
         backup.body.addWidget(self.backup_error)
         self.root.addWidget(backup)
         self.root.addStretch(1)
+        self.backup_card = backup
+        self.sell_card: QWidget | None = None
+        first = self.root.itemAt(0)
+        if first is not None and first.widget() is not None:
+            self.sell_card = first.widget()  # '팔지'와 감내할 손해의 묶음(코인마다 값)
         self.set_backup_days(values.backup_days)
+
+    def show_parts(self, *, coin_values: bool, common: bool) -> None:
+        """이 단계의 두 묶음 가운데 보일 것을 고른다. `coin_values`는 '팔지'와 감내할 손해(코인마다
+        값. 모의매매 화면), `common`은 알림 보관 기간과 DB 백업(공통 값. 설정 화면). 처음 설정은
+        둘 다 보인다(설정 위치 명세 3.3, 3.4)."""
+        if self.sell_card is not None:
+            self.sell_card.setVisible(coin_values)
+        self.retention_card.setVisible(common)
+        self.backup_card.setVisible(common)
 
     def errors_for(self, market: str) -> dict[str, str]:
         return self.values.sell_errors(market)

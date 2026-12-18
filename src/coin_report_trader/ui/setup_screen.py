@@ -9,9 +9,9 @@
 - `key_submitted(access, secret, created)`: S8에서 "키 넣기"를 눌렀다(키 받기로 가는 값).
 - `retry_requested`: 코인 목록의 "다시 시도". `open_settings_requested`: "설정 화면으로".
 
-객체 이름: 화면 `screen_first_setup`, 위쪽 글 `firstSetupMessage`, 칸 아래 글 대신의 저장 검사 글
-`firstSetupSaveErrors`, 끝 묶음 `firstSetupDonePanel`(글 `firstSetupDone`, 단추
-`firstSetupToSettings`).
+객체 이름: 모의매매 화면 안의 몸통 `paperSetup`(설정 위치 명세 3.2), 위쪽 글
+`firstSetupMessage`, 칸 아래 글 대신의 저장 검사 글 `firstSetupSaveErrors`, 끝 묶음
+`firstSetupDonePanel`(글 `firstSetupDone`, 단추 `firstSetupToSettings`).
 """
 
 from collections.abc import Callable
@@ -23,14 +23,12 @@ from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 from coin_report_trader.core import (
     CoinQuoteListView,
     Market,
-    ScreenId,
     SettingsView,
 )
 from coin_report_trader.core.ports import UiActions
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import Card, title_row
 from coin_report_trader.ui.info_icon import InfoIcon, info_text
-from coin_report_trader.ui.screens import screen_object_name
 from coin_report_trader.ui.setup_flow import SetupFlow
 from coin_report_trader.ui.state import Message, Phase, PickerMode, Tone
 from coin_report_trader.ui.texts import (
@@ -48,6 +46,7 @@ from coin_report_trader.ui.texts import (
 )
 from coin_report_trader.ui.widgets import make_label, set_dim, show_message
 
+SETUP_NAME = "paperSetup"
 MESSAGE_NAME = "firstSetupMessage"
 SAVE_ERRORS_NAME = "firstSetupSaveErrors"
 DONE_PANEL_NAME = "firstSetupDonePanel"
@@ -71,7 +70,7 @@ class SetupScreen(QWidget):
         self, actions: UiActions | None = None, today: Callable[[], date] = date.today
     ) -> None:
         super().__init__()
-        self.setObjectName(screen_object_name(ScreenId.FIRST_SETUP))
+        self.setObjectName(SETUP_NAME)
         self._phase = Phase.READY
         self._done = False
 
@@ -150,6 +149,10 @@ class SetupScreen(QWidget):
 
     def set_key_state(self, present: bool, created: str | None = None) -> None:
         self.flow.set_key_state(present, created)
+
+    def set_restart(self, restart: bool) -> None:
+        """처음부터 다시 시작(설정 위치 명세 3.6)이면 S7의 공통 값과 S8을 숨기고 S1부터 보인다."""
+        self.flow.set_restart(restart)
 
     def finish_start(self) -> None:
         """저장 결과가 왔다(성공이든 오류든). 오류면 "모의매매 시작"을 다시 누를 수 있다."""

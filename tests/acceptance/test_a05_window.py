@@ -66,8 +66,6 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             widget = screen_widget(window, screen_id)
             assert widget.objectName() == object_name
             texts = _texts(widget)
-            if screen_id is ScreenId.GUIDE:
-                title = "처음 설정"  # 사용 안내 화면이 올 때까지 `ui/`는 단계 화면 그대로
             assert title in texts
             # M1 명세 3.1: 처음 설정, 현황, 설정 자리는 설계서대로 채워져 빈 글이 없다.
             # 보고서도 2단계에서, 기록도 3단계에서 채워진다.
@@ -76,10 +74,10 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             # 투자 자문 글은 처음 설정과 보고서(M2 명세 3.12.1)의 '꼭 읽을 글' 옆 'ⓘ'에 있고, 설정의
             # '모드' 묶음의 'ⓘ'는 매매(실거래) 화면으로 옮겼다(M5 명세 3.11, 메뉴 나누기 명세 3.4).
             assert (ADVICE in _info_tips(widget)) is (
-                screen_id
-                in (ScreenId.FIRST_SETUP, ScreenId.PAPER, ScreenId.LIVE, ScreenId.REPORTS)
+                screen_id in (ScreenId.PAPER, ScreenId.LIVE, ScreenId.REPORTS)
             )
-            assert ADVICE not in texts  # 늘 보이는 글이 아니다
+            # 늘 보이는 글이 아니다(사용 안내 1단계의 글줄은 3.14대로 그 글을 보인다).
+            assert screen_id is ScreenId.GUIDE or ADVICE not in texts
         assert current_screen(window) is ScreenId.FIRST_SETUP
     finally:
         window.close()

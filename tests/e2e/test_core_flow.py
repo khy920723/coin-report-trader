@@ -57,7 +57,7 @@ from coin_report_trader.core import (
     ScreenId,
 )
 from coin_report_trader.core.texts import ERROR_NETWORK
-from coin_report_trader.ui import current_screen, screen_widget
+from coin_report_trader.ui import current_screen, screen_widget, select_screen
 from coin_report_trader.vault import webhook_secret_name
 
 AAA = "KRW-AAA"
@@ -185,7 +185,8 @@ def test_first_setup_to_stats_to_an_alert_in_the_alert_center_and_on_discord(
     def first_setup_is_ready() -> bool:
         if not made:
             return False
-        first = screen_widget(made[0], ScreenId.FIRST_SETUP)
+        select_screen(made[0], ScreenId.PAPER)  # 단계 화면은 모의매매 화면 안에 있다
+        first = screen_widget(made[0], ScreenId.PAPER).setup
         coin_step = first.flow.coin_step
         if AAA not in coin_step.row_markets():
             return False
@@ -221,7 +222,7 @@ def test_first_setup_to_stats_to_an_alert_in_the_alert_center_and_on_discord(
         # 아니라 끝의 확인에서 실패한다.
         settings = screen_widget(made[0], ScreenId.SETTINGS)
         radio = _find(settings, QRadioButton, "settingsRetention30")
-        picked = list(settings.coin_step.picks())
+        picked = list(screen_widget(made[0], ScreenId.PAPER).form.coin_step.picks())
         seen["settings"] = {
             "retention_30": radio is not None and radio.isChecked(),
             "coin": any("AAA" in t for t in picked),

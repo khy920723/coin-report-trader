@@ -37,10 +37,14 @@ LIVE_READ_AT_NAME = "liveConfirmReadAt"
 
 
 def build_confirm_box(
-    parent: QWidget | None, title: str, body: str, ok_text: str = CONFIRM_TEXT
+    parent: QWidget | None,
+    title: str,
+    body: str,
+    ok_text: str = CONFIRM_TEXT,
+    ok_name: str = OK_NAME,
 ) -> QMessageBox:
-    """확인 창을 만들어 돌려준다(띄우지 않는다). 버튼은 `confirmOk`(글은 `ok_text`),
-    `confirmCancel`("취소", 기본 버튼)."""
+    """확인 창을 만들어 돌려준다(띄우지 않는다). 버튼은 `confirmOk`(글은 `ok_text`. 이름은
+    `ok_name`으로 바꿀 수 있다), `confirmCancel`("취소", 기본 버튼)."""
     box = QMessageBox(parent)
     box.setObjectName(BOX_NAME)
     box.setIcon(QMessageBox.Icon.Question)
@@ -48,7 +52,7 @@ def build_confirm_box(
     box.setTextFormat(Qt.TextFormat.PlainText)
     box.setText(body)
     ok = box.addButton(ok_text, QMessageBox.ButtonRole.AcceptRole)
-    ok.setObjectName(OK_NAME)
+    ok.setObjectName(ok_name)
     cancel = box.addButton(CANCEL_TEXT, QMessageBox.ButtonRole.RejectRole)
     cancel.setObjectName(CANCEL_NAME)
     box.setDefaultButton(cancel)
@@ -56,17 +60,23 @@ def build_confirm_box(
     return box
 
 
-def _confirmed(box: QMessageBox) -> bool:
+def _confirmed(box: QMessageBox, ok_name: str = OK_NAME) -> bool:
     box.exec()
     clicked = box.clickedButton()
-    confirmed = isinstance(clicked, QPushButton) and clicked.objectName() == OK_NAME
+    confirmed = isinstance(clicked, QPushButton) and clicked.objectName() == ok_name
     box.deleteLater()
     return confirmed
 
 
-def ask_confirm(parent: QWidget | None, title: str, body: str, ok_text: str = CONFIRM_TEXT) -> bool:
+def ask_confirm(
+    parent: QWidget | None,
+    title: str,
+    body: str,
+    ok_text: str = CONFIRM_TEXT,
+    ok_name: str = OK_NAME,
+) -> bool:
     """확인 창을 띄워 "확인"을 눌렀을 때만 참을 돌려준다(Enter나 닫기는 "취소")."""
-    return _confirmed(build_confirm_box(parent, title, body, ok_text))
+    return _confirmed(build_confirm_box(parent, title, body, ok_text, ok_name), ok_name)
 
 
 def live_confirm_texts(view: LiveConfirmView) -> tuple[str, ...]:

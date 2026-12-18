@@ -337,12 +337,13 @@ def apply_all(window: Any, rig: Rig) -> None:
 
 def open_window(rig: Rig) -> Any:
     """`rig`의 자료 스레드를 동작으로 하는 진짜 창을 띄우고 지금까지의 값을 넣는다."""
-    from coin_report_trader.core import UiContext
-    from coin_report_trader.ui import create_main_window
+    from coin_report_trader.core import ScreenId, UiContext
+    from coin_report_trader.ui import create_main_window, select_screen
 
     window = create_main_window(UiContext("0.0.1", "X", rig.data))
     window.resize(1100, 800)
     window.show()
+    select_screen(window, ScreenId.PAPER)  # 처음 설정의 단계 화면은 모의매매 화면 안에 있다
     apply_all(window, rig)
     return window
 
