@@ -178,6 +178,9 @@ class LiveMixin:
     _rules: Any
     _pause: Any
     _min_order: Decimal
+    _live_edit_flags: Callable[[], tuple[bool, bool]]
+    _live_saved: Callable[[], bool]
+    _repost_funds_flags: Callable[[], None]
     _stage_now: str
     _live_account: ExchangeAccount | None
     _live_rules: dict[str, Any]
@@ -500,6 +503,7 @@ class LiveMixin:
             return
         self._post_live_status()
         self._post_key_view()
+        self._repost_funds_flags()
 
     # --- 켜는 조건(3.7.2의 1~7)과 `LiveStatusView` ------------------------------------------------
 
@@ -570,6 +574,7 @@ class LiveMixin:
         # 매매(실거래) 메뉴의 잠금 모습(메뉴 나누기 명세 3.2): 코인이 없거나 모의 회차가 모자란
         # 모의매매일 때만 참이다
         short = not coins or any(counts.get(coin, 0) < rounds_n for coin in coins)
+        values_editable, budget_editable = self._live_edit_flags()
         self._post(
             LiveStatusView(
                 mode=self._mode,
@@ -579,6 +584,9 @@ class LiveMixin:
                 sell_all_done=sold,
                 as_of=self._clock.now(),
                 menu_locked=self._mode is Mode.PAPER and short,
+                live_values_editable=values_editable,
+                live_budget_editable=budget_editable,
+                live_settings_saved=self._live_saved(),
             )
         )
 

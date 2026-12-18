@@ -127,13 +127,12 @@ class AppActions:
         self._data.turn_live_off()
 
     def restart_paper_setup(self) -> None:
-        # 조립은 설정 위치 명세 4절 8번이 잇는다(거래 쪽의 모의 정지가 먼저 있어야 한다)
-        raise NotImplementedError("모의매매 다시 시작은 조립 단계에서 잇습니다")
+        self._data.restart_paper_setup()
 
     def save_live_settings(
         self, settings: LiveTradeSettings, *, accept_below_stop: tuple[str, ...] = ()
     ) -> None:
-        raise NotImplementedError("실거래 설정 저장은 조립 단계에서 잇습니다")
+        self._data.save_live_settings(settings, accept_below_stop=accept_below_stop)
 
     def save_live_rounds_n(self, n: int) -> None:
         self._data.save_live_rounds_n(n)
