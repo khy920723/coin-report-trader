@@ -522,7 +522,7 @@ class LiveMixin:
             for row in rows
         ]
         events = [
-            SettingEvent(kind=event.kind, market=event.market, utc=event.utc)
+            SettingEvent(kind=event.kind, market=event.market, utc=event.utc, mode=event.mode)
             for event in trade_store.list_setting_events(self._conn, Mode.PAPER)
         ]
         counts = paper_round_counts(coins, trade, reports, events)
