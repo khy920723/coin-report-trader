@@ -38,6 +38,8 @@ SAVE_TARGET_ALERT_DELETE = "alert_delete"
 SAVE_TARGET_REPORT = "report"
 """보고서를 읽지 못했을 때만 쓴다(M2 명세 3.12.1)."""
 SAVE_TARGET_EXPORT = "history_export"
+SAVE_TARGET_UNINSTALL = "uninstall"
+"""프로그램 지우기를 시작하지 못했을 때의 `SaveResult.target`(프로그램 지우기 명세 3.6)."""
 """기록 화면의 CSV 내보내기 결과(M3 명세 3.15.2)."""
 
 
@@ -84,6 +86,15 @@ class MarketsView:
     """조립이 이 값을 만든 때(`Clock.now()`). `CoinView.as_of`와 같다."""
 
 
+class UninstallBlock(StrEnum):
+    """'프로그램 지우기'가 막힌 까닭(프로그램 지우기 명세 3.5, 3.8)."""
+
+    LIVE_ON = "live_on"
+    LIVE_ORDERS_OPEN = "live_orders_open"
+    SETTINGS_UNREADABLE = "settings_unreadable"
+    NO_UNINSTALLER = "no_uninstaller"
+
+
 @dataclass(frozen=True)
 class SettingsView:
     coins: tuple[str, ...] = ()
@@ -119,6 +130,9 @@ class SettingsView:
     멈춤이 걸려 있을 때 참이다. 값은 `app`이 채운다(처음 값은 거짓)."""
     funds_floor: Decimal | None = None
     """가상 자금을 줄일 수 있는 가장 작은 값(원. 3.5). 가상 계정이 없으면 `None`."""
+    uninstall_block: UninstallBlock | None = None
+    """'프로그램 지우기'가 막힌 까닭(프로그램 지우기 명세 3.5). 막힘이 없으면 `None`.
+    값은 `app`이 채운다."""
 
 
 @dataclass(frozen=True)

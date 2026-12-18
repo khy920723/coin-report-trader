@@ -88,6 +88,9 @@ class Actions:
     def refresh_account(self) -> None:
         self.calls.append(("refresh_account",))
 
+    def start_uninstall(self, delete_data: bool) -> None:
+        self.calls.append(("start_uninstall", delete_data))
+
     def names(self) -> list[tuple]:
         return list(self.calls)
 

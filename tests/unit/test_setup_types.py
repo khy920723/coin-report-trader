@@ -145,8 +145,9 @@ def test_the_live_settings_still_apply_to_the_new_trade_settings() -> None:
 
 def test_the_settings_view_gets_the_coin_settings_last_and_empty_by_default() -> None:
     names = [f.name for f in dataclasses.fields(SettingsView)]
-    assert names[-3] == "coin_settings"
-    assert names[-2:] == ["funds_editable", "funds_floor"]  # 설정 위치 명세 3.5가 뒤에 더했다
+    assert names[-4] == "coin_settings"
+    assert names[-3:-1] == ["funds_editable", "funds_floor"]  # 설정 위치 명세 3.5가 뒤에 더했다
+    assert names[-1] == "uninstall_block"  # 프로그램 지우기 명세 3.8이 뒤에 더했다
     assert SettingsView().coin_settings == {}
     assert SettingsView().state is LoadState.READY
     mine = {"KRW-AAA": coin()}

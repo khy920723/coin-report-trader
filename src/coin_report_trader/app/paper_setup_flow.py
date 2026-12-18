@@ -159,7 +159,10 @@ class PaperSetupMixin:
         """멈춤과 풂으로 가상 자금 칸의 편집 가능 상태가 바뀌었으면 `SettingsView`를 다시 보낸다."""
         if self._settings is None:
             return
-        if self._funds_flags() != getattr(self, "_funds_flags_posted", None):
+        if (
+            self._funds_flags() != getattr(self, "_funds_flags_posted", None)
+            or self._uninstall_block_changed()
+        ):  # type: ignore[attr-defined]
             self._post(self._settings)  # type: ignore[attr-defined]
 
     def _with_funds_flags(self, view: SettingsView) -> SettingsView:

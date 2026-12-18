@@ -456,3 +456,101 @@ def backup_days_text(days: int) -> str:
 def backup_days_out_of_range_text(days: int) -> str:
     """저장된 값이 1~730 밖일 때 목록 맨 위에 보이는 글(3.10)."""
     return f"{days}일(범위 밖)"
+
+
+# --- 프로그램 지우기(프로그램 지우기 명세 3.2, 3.4, 3.5, 3.10. 앱과 지우기 파일이 함께 쓴다) -----
+
+UNINSTALL_TITLE: Final = "프로그램을 지울까요?"
+UNINSTALL_ACTION: Final = "지우기"
+UNINSTALL_CANCEL: Final = "취소"
+UNINSTALL_NOTICE: Final = (
+    "이 프로그램이 지워지면 손절이 동작하지 않습니다. 이 프로그램은 투자 자문이 아닙니다. "
+    "AI 판단은 틀릴 수 있습니다."
+)
+UNINSTALL_DATA_CHECK: Final = (
+    "자료도 지우기(자료 폴더를 휴지통으로 보냅니다. 휴지통을 비우기 전에는 되돌릴 수 있습니다)"
+)
+UNINSTALL_DATA_EXTRA: Final = (
+    "자료 폴더를 지우면 이 PC의 설정, 거래·보고서 기록, 센 모의 회차가 없어집니다."
+)
+UNINSTALL_LIVE_ACK: Final = "위 내용을 확인했습니다."
+UNINSTALL_LIVE_ON_LINE: Final = (
+    "실거래가 켜진 채로 이 프로그램이 꺼져 있습니다. 거래소에 걸린 주문과 보유는 그대로 남고 "
+    "손절이 없습니다. 업비트에서 직접 확인하세요."
+)
+UNINSTALL_SETTINGS_UNREAD_LINE: Final = (
+    "저장된 설정을 읽지 못했습니다. 실거래가 켜져 있었다면 업비트에서 직접 확인하세요."
+)
+UNINSTALL_BLOCKED_TITLE: Final = "지금은 지울 수 없습니다"
+UNINSTALL_BLOCKED_OK: Final = "확인"
+UNINSTALL_BLOCK_LIVE_ON: Final = (
+    "실거래가 켜져 있습니다. 실거래를 끈 뒤(멈춤 상태에서 매매(실거래) 메뉴) 지울 수 있습니다."
+)
+UNINSTALL_BLOCK_LIVE_ORDERS: Final = (
+    "걸린 실거래 주문이 있습니다. 업비트에서 확인하거나 앱에서 처리한 뒤 지울 수 있습니다."
+)
+UNINSTALL_BLOCK_UNREADABLE: Final = "설정을 읽지 못했습니다."
+UNINSTALL_BLOCK_NO_UNINSTALLER: Final = "지우기 파일을 찾지 못했습니다."
+UNINSTALL_INFO: Final = (
+    "이 프로그램을 지웁니다. 자료 폴더(설정과 기록)는 남길 수 있습니다. 지우기 전에 확인 창이 "
+    "뜹니다."
+)
+UNINSTALL_BUTTON: Final = "프로그램 지우기…"
+UNINSTALL_START_FAILED: Final = (
+    "지우기 파일을 시작하지 못했습니다({}). 프로그램 폴더의 uninstall.exe를 직접 실행하세요."
+)
+UNINSTALL_APP_RUNNING: Final = (
+    "Coin Report Trader가 켜져 있습니다. 앱의 설정 메뉴에서 '프로그램 지우기'를 누르거나, 앱을 "
+    "끈 뒤 지우기 파일을 다시 실행하세요."
+)
+UNINSTALL_WAIT_TIMEOUT: Final = (
+    "앱이 아직 끝나지 않았습니다. 앱을 끈 뒤 지우기 파일을 다시 실행하세요."
+)
+UNINSTALL_RESULT_TITLE: Final = "프로그램 지우기 결과"
+UNINSTALL_RESULT_CLOSE: Final = "닫기"
+UNINSTALL_RESULT_REMOVED: Final = "지운 것"
+UNINSTALL_RESULT_KEPT: Final = "남은 것"
+UNINSTALL_RESULT_FOLDER_NOTE: Final = "몇 초 뒤에도 폴더가 남아 있으면 직접 지우세요."
+UNINSTALL_DONE: Final = (
+    "프로그램을 지웠습니다. 프로그램 폴더는 이 창을 닫은 뒤 몇 초 안에 지워집니다. "
+    "자료 폴더는 {}."
+)
+UNINSTALL_DATA_KEPT_WORD: Final = "남았습니다"
+UNINSTALL_DATA_TRASHED_WORD: Final = "휴지통으로 보냈습니다"
+UNINSTALL_VAULT_FAILED: Final = (
+    "Windows 자격 증명 관리자의 항목을 지우지 못했습니다. 제어판의 자격 증명 관리자에서 이름이 "
+    "coin-report-trader인 항목을 직접 지우세요."
+)
+UNINSTALL_AUTOSTART_FAILED: Final = (
+    "시작 앱 등록을 지우지 못했습니다. 작업 관리자의 '시작 앱'에서 coin-report-trader를 끄세요."
+)
+UNINSTALL_AUTOSTART_OTHER_FOLDER: Final = "시작 앱 등록은 다른 폴더의 프로그램을 가리켜 남겼습니다."
+UNINSTALL_DATA_FAILED: Final = (
+    "자료 폴더를 휴지통으로 보내지 못했습니다. 폴더가 그대로 남았습니다. 필요하면 직접 지우세요."
+)
+UNINSTALL_VAULT_REMOVED: Final = "Windows 자격 증명 관리자의 항목을 지웠습니다."
+UNINSTALL_AUTOSTART_REMOVED: Final = "시작 앱 등록을 지웠습니다."
+UNINSTALL_AUTOSTART_NONE: Final = "시작 앱 등록이 없었습니다."
+UNINSTALL_DATA_KEPT: Final = "자료 폴더는 그대로 두었습니다."
+UNINSTALL_DATA_REMOVED: Final = "자료 폴더를 휴지통으로 보냈습니다."
+UNINSTALL_PROGRAM_SCHEDULED: Final = "프로그램 폴더를 지우도록 맡겼습니다."
+
+
+def text_uninstall_program_refused(reason: str) -> str:
+    return f"프로그램 폴더를 지우지 않았습니다({reason}). 폴더를 직접 지우세요."
+
+
+def text_uninstall_removed_line(program_dir: str) -> str:
+    return (
+        f"이 프로그램의 폴더({program_dir}), 이 프로그램이 Windows 자격 증명 관리자에 저장한 "
+        "항목(업비트 키, 디스코드 주소), 이 프로그램의 시작 앱 등록."
+    )
+
+
+def text_uninstall_kept_line(data_dir: str) -> str:
+    return (
+        f"자료 폴더({data_dir}. 설정, 기록, 보고서, 백업이 들어 있습니다. 아래 칸을 고르지 않으면 "
+        "남고, 이 프로그램을 다시 받아 쓰면 이어서 씁니다), 업비트 계정의 실제 잔고, 보유, 걸린 "
+        "주문(이 프로그램은 거래소의 것을 지우거나 팔거나 취소하지 않습니다), 업비트 사이트에 "
+        "만든 API 키(필요 없으면 업비트에서 직접 삭제하세요)."
+    )

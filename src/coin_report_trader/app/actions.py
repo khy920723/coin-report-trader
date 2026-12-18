@@ -134,6 +134,9 @@ class AppActions:
     ) -> None:
         self._data.save_live_settings(settings, accept_below_stop=accept_below_stop)
 
+    def start_uninstall(self, delete_data: bool) -> None:
+        self._data.start_uninstall(delete_data)
+
     def save_live_rounds_n(self, n: int) -> None:
         self._data.save_live_rounds_n(n)
 

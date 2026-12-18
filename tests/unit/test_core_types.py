@@ -457,6 +457,8 @@ class _Actions:
 
     def refresh_account(self) -> None: ...
 
+    def start_uninstall(self, delete_data: bool) -> None: ...
+
 
 def test_system_clock_wait() -> None:
     clock = SystemClock()
@@ -557,6 +559,7 @@ def test_ui_actions_has_the_actions_of_the_spec() -> None:
         "save_live_rounds_n",
         "account_visible",
         "refresh_account",
+        "start_uninstall",
     }
 
 

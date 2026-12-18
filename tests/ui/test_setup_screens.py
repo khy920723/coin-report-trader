@@ -152,6 +152,8 @@ class FakeActions:
 
     def refresh_account(self) -> None: ...
 
+    def start_uninstall(self, delete_data: bool) -> None: ...
+
 
 class Confirm:
     """확인 창을 대신하는 함수. 답을 정해 두고, 받은 (제목, 본문)을 적는다."""

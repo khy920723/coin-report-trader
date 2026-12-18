@@ -162,6 +162,7 @@ def make_live_rig(
     fills: bool = True,
     clock: FakeClock | None = None,
     trade_changes: dict[str, Any] | None = None,
+    uninstall: Any = None,
 ) -> LiveRig:
     db = tmp_path / "app.db"
     logs = tmp_path / "logs"
@@ -220,6 +221,7 @@ def make_live_rig(
         sessions_root=tmp_path / "ai-sessions",
         vault=vault,
         exchange_transport=upbit,
+        uninstall=uninstall,
     )
     if fills:
         worker._live_fill_store = SqlLiveFills()

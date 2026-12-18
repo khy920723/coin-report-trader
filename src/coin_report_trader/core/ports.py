@@ -445,3 +445,9 @@ class UiActions(Protocol):
     def account_visible(self, visible: bool) -> None: ...
 
     def refresh_account(self) -> None: ...
+
+    def start_uninstall(self, delete_data: bool) -> None:
+        """'프로그램 지우기'의 확인 뒤(프로그램 지우기 명세 3.6). 자료 스레드가 막힘을 다시 보고,
+        막히지 않으면 지우기 파일을 띄우고 앱을 끈다. 막히거나 띄우지 못하면 `SaveResult`
+        (`SAVE_TARGET_UNINSTALL`)로 글을 보낸다."""
+        ...

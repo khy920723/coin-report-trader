@@ -37,6 +37,16 @@ def webhook_secret_name(category: AlertCategory) -> str:
     return WEBHOOK_NAME_PREFIX + AlertCategory(category).value
 
 
+def all_secret_names() -> tuple[str, ...]:
+    """앱이 보관소에 넣는 항목 이름 전부(프로그램 지우기 명세 3.8): 업비트 키 둘과 알림 분류마다
+    웹후크 주소. 항목 이름을 아는 곳은 이 함수 하나다. 새 이름을 더하면 여기에도 넣는다."""
+    return (
+        UPBIT_ACCESS_KEY_NAME,
+        UPBIT_SECRET_KEY_NAME,
+        *(webhook_secret_name(category) for category in AlertCategory),
+    )
+
+
 def select_windows_backend(
     *,
     platform: str | None = None,
