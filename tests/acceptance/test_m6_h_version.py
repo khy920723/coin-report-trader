@@ -93,6 +93,12 @@ def names(root: Path) -> list[str]:
     return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
 
 
+def copy_names(root: Path) -> list[str]:
+    """`backups`의 판 사본과 스키마 사본(`before-…`)의 이름. 날마다 백업(`app-…db`)은 자료 스레드가
+    만들고 쓰는 중에는 `.part` 파일이 보이므로, 사본이 늘지 않는지 볼 때는 세지 않는다."""
+    return [name for name in names(root) if name.startswith("before-")]
+
+
 def stored_version(db: Path) -> str | None:
     conn = open_database(db)
     try:
@@ -123,9 +129,9 @@ def test_h8_the_first_start_of_1_0_0_makes_one_copy_and_a_restart_makes_none(
     copies = [name for name in names(root) if VERSION_COPY.fullmatch(name)]
     assert len(copies) == 1  # `backups\before-v1.0.0-…db`가 하나 생긴다
     assert stored_version(db) == NEW_VERSION  # 그 뒤 `last_app_version`은 "1.0.0"이다
-    first = names(root)
+    first = copy_names(root)
     assert start(qapp, monkeypatch) == 0  # 한 번 더 켬
-    assert names(root) == first  # 사본이 늘지 않는다
+    assert copy_names(root) == first  # 사본이 늘지 않는다
     assert stored_version(db) == NEW_VERSION
     (line,) = lines
     assert line.startswith(f"판 v{__version__} · ")  # 상태 줄의 판

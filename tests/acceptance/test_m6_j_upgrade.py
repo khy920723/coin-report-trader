@@ -141,6 +141,12 @@ def names(root: Path) -> list[str]:
     return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
 
 
+def copy_names(root: Path) -> list[str]:
+    """`backups`의 판 사본과 스키마 사본(`before-…`)의 이름. 날마다 백업(`app-…db`)은 자료 스레드가
+    만들고 쓰는 중에는 `.part` 파일이 보이므로, 사본이 늘지 않는지 볼 때는 세지 않는다."""
+    return [name for name in names(root) if name.startswith("before-")]
+
+
 def read_db(db: Path) -> tuple[str | None, int]:
     """(`last_app_version`, 스키마 버전)."""
     conn = open_database(db)
@@ -206,7 +212,7 @@ def test_j9_a_second_start_makes_no_new_copy(qapp: Any, monkeypatch: pytest.Monk
     root.mkdir(parents=True, exist_ok=True)
     db = plant(root)
     assert start(qapp, monkeypatch, []) == 0
-    first = names(root)
+    first = copy_names(root)
     assert start(qapp, monkeypatch, []) == 0
-    assert names(root) == first
+    assert copy_names(root) == first
     assert read_db(db) == (NEW_VERSION, SCHEMA)
