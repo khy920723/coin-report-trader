@@ -289,6 +289,7 @@ def test_the_parts_exist_and_there_is_no_export_button(window):
     assert [b.objectName() for b in screen.findChildren(QPushButton)] == [
         "accountRefresh",
         "accountGoKey",
+        "goPaper",  # 처음 설정 전이라 "모의매매로 가기"가 곁에 있다
     ]
     captions = {
         "accountKrwAvailableLabel": "원화 주문 가능",

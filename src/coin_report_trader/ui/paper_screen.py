@@ -1,18 +1,23 @@
-"""모의매매 화면(SCR-09. 메뉴 나누기 명세 3.6, 화면 설계서 18).
+"""모의매매 화면(SCR-09. 메뉴 나누기 명세 3.6, 설정 위치 명세 3.2, 화면 설계서 18).
 
-모의 계좌, 멈춤, 실거래 전 모의 회차의 세 묶음이다. 새 값은 만들지 않는다. `TradeStatusView`(멈춤,
-모드), `TodayView`(가상 원화, 오늘 요약), `CoinTradeView`(보유 평가, 전량 매도 결과),
-`LiveStatusView`(`counts`, `sell_all_done`)가 오는 대로 보인다. 긴급 정지 두 버튼은 상태 띠에 있고
-이 화면에 같은 버튼을 두지 않는다.
+처음 설정 전에는 몸통이 처음 설정의 단계 화면(`paperSetup`)이다. 마친 뒤에는 모의 계좌, 멈춤(상태와
+'멈춤'·'다시 돌리기'), 실거래 전 모의 회차, 모의매매 설정 묶음(`paperSet…`), 처음부터 다시 시작이다.
+`TradeStatusView`(멈춤, 모드), `TodayView`(가상 원화, 오늘 요약), `CoinTradeView`(보유 평가, 전량
+매도 결과), `LiveStatusView`(`counts`, `sell_all_done`), `SettingsView`(설정 값, `funds_editable`)가
+오는 대로 보인다. '멈추고 전량 매도'는 상태 띠에만 있다.
 
 객체 이름:
 
 - 화면 `screen_paper`, 제목 옆 'ⓘ' `paperIntroInfo`, 제목 옆 글 `paperRunningNote`(실거래가 도는
-  동안만), 글 하나만 보이는 모습의 글 `paperMessage`, 묶음들을 담는 `paperContent`.
+  동안만), 묶음들을 담는 `paperContent`(처음 설정 뒤), 처음 설정 전의 몸통 `paperSetup`.
 - 모의 계좌 `paperAccount`: 'ⓘ' `paperAccountInfo`, `paperAccountKrw`, `paperAccountHoldings`,
   `paperAccountTotal`, `paperAccountPnl`(오늘 실현 손익의 값), `paperAccountLimit`.
-- 멈춤 `paperPause`: `paperPauseState`(멈춤 상태 글), `paperSellAllResults`(코인마다 전량 매도
-  결과), `paperSellAll`('멈추고 전량 매도'를 한 기록).
+- 멈춤 `paperPauseCard`: `paperPauseState`(멈춤 상태 글), `paperSellAllResults`(코인마다 전량 매도
+  결과), `paperSellAll`('멈추고 전량 매도'를 한 기록), 단추 `paperPause`('멈춤')와
+  `paperResume`('다시 돌리기'), 실거래 중 곁의 글 `paperPauseLiveNote`.
+- 설정 `paperSetCard`: 'ⓘ' `paperSetInfo`, 묶음 `paperSetForm`(`trade_form.py`).
+- 처음부터 다시 시작 `paperRestartCard`: 단추 `paperRestart`, 확인 창의 단추 `paperRestartConfirm`,
+  실거래 중 곁의 글 `paperRestartNote`, 결과 글 `paperRestartMessage`.
 - 실거래 전 모의 회차 `paperRounds`: 'ⓘ' `paperRoundsInfo`, `paperRoundsNLabel`, 콤보
   `paperRoundsN`, 코인마다 센 수 `paperRoundsCounts`.
 
@@ -22,7 +27,7 @@
 from decimal import Decimal
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from coin_report_trader.core import (
     SCREEN_TITLES,
@@ -33,11 +38,13 @@ from coin_report_trader.core import (
     TradeStatusView,
     coin_label,
 )
+from coin_report_trader.core.ports import UiActions
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import Card, title_row
 from coin_report_trader.ui.info_icon import InfoIcon, info_text
 from coin_report_trader.ui.screens import TITLE_NAME, screen_object_name, title_label
-from coin_report_trader.ui.state import Message
+from coin_report_trader.ui.setup_screen import SetupScreen
+from coin_report_trader.ui.state import Message, Tone
 from coin_report_trader.ui.texts import (
     ADVICE_NOTICE,
     BAND_PAUSE_BOTH,
@@ -50,13 +57,22 @@ from coin_report_trader.ui.texts import (
     PAPER_KRW_LABEL,
     PAPER_LIMIT_LABEL,
     PAPER_NO_COINS,
+    PAPER_PAUSE_BUTTON,
+    PAPER_PAUSE_LIVE_NOTE,
     PAPER_PAUSE_NONE,
     PAPER_PAUSE_TITLE,
     PAPER_PNL_LABEL,
+    PAPER_RESTART_BUTTON,
+    PAPER_RESTART_INFO,
+    PAPER_RESTART_LIVE_NOTE,
+    PAPER_RESTART_TITLE,
+    PAPER_RESUME_BUTTON,
     PAPER_ROUNDS_INFO,
     PAPER_ROUNDS_TITLE,
     PAPER_RUNNING_LIVE_NOTE,
     PAPER_SELL_ALL_NONE,
+    PAPER_SET_INFO,
+    PAPER_SET_TITLE,
     PAPER_TOTAL_LABEL,
     ROUNDS_N_DEFAULT,
     ROUNDS_N_LABEL,
@@ -65,6 +81,7 @@ from coin_report_trader.ui.texts import (
     live_count_line,
     sell_all_record_text,
 )
+from coin_report_trader.ui.trade_form import PaperSetForm
 from coin_report_trader.ui.trade_status import signed_won, won
 from coin_report_trader.ui.widgets import make_label, set_dim, set_role, set_trend, show_message
 
@@ -148,13 +165,36 @@ class PaperAccountCard(Card):
 
 
 class PaperPauseCard(Card):
-    """멈춤: 멈춤 상태 글, 코인마다 전량 매도 결과, '멈추고 전량 매도'를 한 기록."""
+    """멈춤: 멈춤 상태 글, '멈춤'과 '다시 돌리기'(설정 위치 명세 3.2), 코인마다 전량 매도 결과,
+    '멈추고 전량 매도'를 한 기록."""
+
+    pause_requested = Signal()
+    resume_requested = Signal()
 
     def __init__(self) -> None:
-        super().__init__("paperPause")
+        super().__init__("paperPauseCard")
         self.body.addLayout(title_row(PAPER_PAUSE_TITLE, "paperPauseTitle"))
         self._state = make_label("", "paperPauseState")
         self.body.addWidget(self._state)
+        self.pause = QPushButton(PAPER_PAUSE_BUTTON)
+        self.pause.setObjectName("paperPause")
+        self.resume = QPushButton(PAPER_RESUME_BUTTON)
+        self.resume.setObjectName("paperResume")
+        self.pause.clicked.connect(self.pause_requested)
+        self.resume.clicked.connect(self.resume_requested)
+        self._live_note = make_label(PAPER_PAUSE_LIVE_NOTE, "paperPauseLiveNote")
+        set_role(self._live_note, theme.ROLE_SUB)
+        self._live_note.hide()
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(theme.FIELD_GAP)
+        buttons.addWidget(self.pause)
+        buttons.addWidget(self.resume)
+        buttons.addWidget(self._live_note, 1)
+        self.body.addLayout(buttons)
+        self._status: TradeStatusView | None = None
+        self._enabled = False
+        self._live = False
         self._results = make_label("", "paperSellAllResults")
         self.body.addWidget(self._results)
         self._record = make_label("", "paperSellAll")
@@ -170,6 +210,7 @@ class PaperPauseCard(Card):
         live: LiveStatusView | None,
     ) -> None:
         self._state.setText(pause_state_text(status))
+        self._status = status
         lines = []
         for market in coins:
             view = views.get(market)
@@ -178,6 +219,20 @@ class PaperPauseCard(Card):
         self._results.setText("\n".join(lines) if lines else PAPER_SELL_ALL_NONE)
         self._record.setText(sell_all_record_text(live.sell_all_done) if live is not None else "")
         self._record.setVisible(live is not None)
+        self.reapply()
+
+    def set_usable(self, *, usable: bool, live: bool) -> None:
+        """'멈춤'과 '다시 돌리기'는 모드가 모의매매이고 처음 설정을 마쳤을 때만 눌린다."""
+        self._enabled, self._live = usable, live
+        self.reapply()
+
+    def reapply(self) -> None:
+        """`set_dim`이 단추를 다시 켠 뒤 눌릴 수 있는 때를 다시 맞춘다(상태 띠와 같다)."""
+        user = self._status is not None and self._status.user_paused
+        usable = self._enabled and not self._live
+        self.pause.setEnabled(usable and not user)
+        self.resume.setEnabled(usable and user)
+        self._live_note.setVisible(self._live and self._enabled)
 
 
 class PaperRoundsCard(Card):
@@ -240,17 +295,69 @@ class PaperRoundsCard(Card):
         self._n.setEnabled(self._usable and not self._live)
 
 
-class PaperScreen(QWidget):
-    """모의매매 화면. 설정을 불러오는 중, 처음 설정 전, 설정을 읽지 못함에는 글 하나만 보인다."""
+class PaperRestartCard(Card):
+    """처음부터 다시 시작(설정 위치 명세 3.6): 단추, 실거래 중 곁의 글, 결과 글."""
 
-    rounds_n_requested = Signal(int)
+    restart_requested = Signal()
 
     def __init__(self) -> None:
+        super().__init__("paperRestartCard")
+        info = InfoIcon(PAPER_RESTART_TITLE, info_text(*PAPER_RESTART_INFO), "paperRestartInfo")
+        self.body.addLayout(title_row(PAPER_RESTART_TITLE, "paperRestartTitle", info))
+        self.button = QPushButton(PAPER_RESTART_BUTTON)
+        self.button.setObjectName("paperRestart")
+        self.button.clicked.connect(self.restart_requested)
+        self._note = make_label(PAPER_RESTART_LIVE_NOTE, "paperRestartNote")
+        set_role(self._note, theme.ROLE_SUB)
+        self._note.hide()
+        self._message = make_label("", "paperRestartMessage", Tone.WARNING)
+        self._message.hide()
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.FIELD_GAP)
+        row.addWidget(self.button)
+        row.addWidget(self._note, 1)
+        self.body.addLayout(row)
+        self.body.addWidget(self._message)
+        self._usable = False
+        self._live = False
+
+    def set_usable(self, *, usable: bool, live: bool) -> None:
+        self._usable, self._live = usable, live
+        self.reapply()
+
+    def reapply(self) -> None:
+        """모드가 모의매매이고 처음 설정을 마쳤고 설정을 읽었을 때만 눌린다."""
+        self.button.setEnabled(self._usable and not self._live)
+        self._note.setVisible(self._live and self._usable)
+
+    def set_message(self, message: Message | None) -> None:
+        show_message(self._message, message)
+
+
+class PaperScreen(QWidget):
+    """모의매매 화면. 처음 설정 전(설정을 불러오는 중과 읽지 못함도)에는 몸통이 단계 화면이다."""
+
+    rounds_n_requested = Signal(int)
+    pause_requested = Signal()
+    resume_requested = Signal()
+    restart_requested = Signal()
+    save_requested = Signal(object, int, object, object)
+
+    def __init__(self, actions: UiActions | None = None) -> None:
         super().__init__()
         self.setObjectName(screen_object_name(ScreenId.PAPER))
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(*(theme.SCREEN_PADDING,) * 4)
-        layout.setSpacing(theme.CARD_GAP)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.setup = SetupScreen(actions)  # 처음 설정의 단계 화면(처음 설정 전의 몸통)
+        layout.addWidget(self.setup)
+
+        self._main = QWidget()
+        self._main.setObjectName(CONTENT_NAME)
+        main = QVBoxLayout(self._main)
+        main.setContentsMargins(*(theme.SCREEN_PADDING,) * 4)
+        main.setSpacing(theme.CARD_GAP)
         title_line = QHBoxLayout()
         title_line.setContentsMargins(0, 0, 0, 0)
         title_line.setSpacing(theme.ICON_GAP)
@@ -262,30 +369,34 @@ class PaperScreen(QWidget):
         set_role(self._running, theme.ROLE_SUB)
         self._running.hide()
         title_line.addWidget(self._running, 1)
-        layout.addLayout(title_line)
-        self._message = make_label("", MESSAGE_NAME)
-        self._message.hide()
-        layout.addWidget(self._message)
+        main.addLayout(title_line)
 
-        self._content = QWidget()
-        self._content.setObjectName(CONTENT_NAME)
-        content = QVBoxLayout(self._content)
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(theme.CARD_GAP)
         self._account = PaperAccountCard()
         self._pause = PaperPauseCard()
         self._rounds = PaperRoundsCard()
         self._rounds.rounds_n_chosen.connect(self.rounds_n_requested)
+        self._pause.pause_requested.connect(self.pause_requested)
+        self._pause.resume_requested.connect(self.resume_requested)
         for card in (self._account, self._pause, self._rounds):
-            content.addWidget(card)
-        layout.addWidget(self._content)
-        layout.addStretch(1)
-        self._content.hide()
+            main.addWidget(card)
+        self.form = PaperSetForm(actions)
+        self._set_card = Card("paperSetCard")
+        set_info = InfoIcon(PAPER_SET_TITLE, info_text(*PAPER_SET_INFO), "paperSetInfo")
+        self._set_card.body.addLayout(title_row(PAPER_SET_TITLE, "paperSetTitle", set_info))
+        self._set_card.body.addWidget(self.form)
+        main.addWidget(self._set_card)
+        self._restart = PaperRestartCard()
+        self._restart.restart_requested.connect(self.restart_requested)
+        main.addWidget(self._restart)
+        main.addStretch(1)
+        self.form.save_requested.connect(self.save_requested)
+        layout.addWidget(self._main)
+        self._main.hide()
 
     def render(
         self,
         *,
-        message: Message | None,
+        done: bool,
         usable: bool,
         live_running: bool,
         coins: tuple[str, ...],
@@ -293,19 +404,36 @@ class PaperScreen(QWidget):
         trade_views: dict[str, CoinTradeView],
         status: TradeStatusView | None,
         live_status: LiveStatusView | None,
+        funds_editable: bool = False,
+        funds_floor: Decimal | None = None,
     ) -> None:
-        """`message`가 있으면 그 글 하나만 보인다. `live_running`이면 값은 마지막 모의 값이고
-        묶음이 흐리며 제목 옆에 글이 보인다. `usable`은 설정을 읽어 고를 수 있는 때다."""
-        show_message(self._message, message)
-        self._content.setVisible(message is None)
-        self._running.setVisible(live_running and message is None)
+        """처음 설정 전이면 단계 화면이, 마친 뒤이면 묶음들이 보인다. `live_running`이면 값은 마지막
+        모의 값이고 계좌, 멈춤, 회차, 다시 시작이 흐리며 제목 옆에 글이 보인다(설정 묶음은 일부만
+        흐리다). `usable`은 설정을 읽어 고를 수 있는 때다."""
+        self.setup.setVisible(not done)
+        self._main.setVisible(done)
+        self._running.setVisible(live_running and done)
         self._account.render(today, coins, trade_views)
         self._pause.render(status, coins, trade_views, live_status)
-        self._rounds.render(
-            live_status, coins, usable=usable and message is None, live=live_running
-        )
-        set_dim(self._content, live_running or not usable)
+        self._rounds.render(live_status, coins, usable=usable and done, live=live_running)
+        dim = live_running or not usable
+        for card in (self._account, self._pause, self._rounds, self._restart):
+            set_dim(card, dim)
+        self._pause.set_usable(usable=usable and done, live=live_running)
+        self._restart.set_usable(usable=usable and done, live=live_running)
         self._rounds.reapply()  # 흐림이 N 고르기를 다시 켜지 못하게
+        self.form.set_state(
+            active=usable and done,
+            live_running=live_running,
+            funds_editable=funds_editable,
+            funds_floor=funds_floor,
+        )
+
+    def set_restart_message(self, message: Message | None) -> None:
+        self._restart.set_message(message)
+
+    def set_form_message(self, message: Message | None) -> None:
+        self.form.set_message(message)
 
     def rounds_widget(self) -> QWidget:
         return self._rounds

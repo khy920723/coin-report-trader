@@ -68,7 +68,7 @@ A20_TEXT = "실거래를 끝냈습니다. 남은 실제 보유에는 손절이 �
 NEW_COIN_NOTE = "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
 PAPER_ONLY_NOTE = "모의매매에서만 바꿀 수 있습니다."
 KEY_LIVE_NOTE = "실거래 중에는 키를 고칠 수 없습니다. 먼저 실거래를 끄세요."
-LIVE_LOCK_NOTE = "실거래를 끈 뒤에 고칠 수 있습니다."
+LIVE_LOCK_NOTE = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고칩니다."
 SHAPE_ERROR = "키의 꼴이 맞지 않습니다."
 DATE_ERROR = "만든 날이 오늘보다 뒤입니다."
 
@@ -487,11 +487,11 @@ def test_f17_in_live_a_new_coin_cannot_be_added(build: Callable[..., LiveWindow]
     rig.worker.refresh_markets()
     live.settle()
     before = settings_rows(live)
-    live.select(ScreenId.SETTINGS)  # 코인 고르기는 설정 화면에 남았다
-    coin_step = live.find(QWidget, "screen_settings").coin_step
+    live.select(ScreenId.PAPER)  # 코인 고르기는 모의매매 화면의 설정 묶음으로 옮겼다
+    coin_step = live.find(QWidget, "screen_paper").form.coin_step
     coin_step.toggle(BBB)  # 새 코인은 고를 수 없다(누른 것과 같다)
     assert BBB not in coin_step.picks()
-    assert live.label("settingsCoinsLiveNote") == NEW_COIN_NOTE
+    assert live.label("paperSetCoinsLiveNote") == NEW_COIN_NOTE
     rig.worker.save_settings((AAA, BBB), 30, first_setup=False)  # 자료 스레드도 받지 않는다
     live.settle()
     assert save_messages(live)[-1] == NEW_COIN_NOTE
@@ -506,11 +506,11 @@ def test_f17_in_live_the_method_and_the_candle_cannot_be_changed(
     live = build(mode=Mode.LIVE)
     rig = live.rig
     before = settings_rows(live)
-    live.select(ScreenId.SETTINGS)  # 매매 방식과 봉 개수는 설정 화면에 남았다
+    live.select(ScreenId.PAPER)  # 매매 방식과 봉 개수는 모의매매 화면의 설정 묶음으로 옮겼다
     for value in ("trend", "mean_reversion"):
-        assert not live.find(QRadioButton, f"settingsMethod_{value}").isEnabled()
-    assert live.label("settingsMethodLockNote") == PAPER_ONLY_NOTE
-    assert live.label("settingsCandleLockNote") == PAPER_ONLY_NOTE
+        assert not live.find(QRadioButton, f"paperSetMethod_{value}").isEnabled()
+    assert live.label("paperSetMethodLockNote") == PAPER_ONLY_NOTE
+    assert live.label("paperSetCandleLockNote") == PAPER_ONLY_NOTE
     trade = rig.sink.of(SettingsView)[-1].trade
     assert trade is not None
     changed = type(trade)(**{**trade.__dict__, "method": TradeMethod.MEAN_REVERSION})
@@ -546,15 +546,15 @@ def test_f17_in_live_removing_a_coin_is_allowed_and_drops_its_live_ratio(
     rig = live.rig
     rig.worker.refresh_markets()
     live.settle()
-    live.select(ScreenId.SETTINGS)  # 코인과 모의매매 값은 설정 화면에 남았다
-    coin_step = live.find(QWidget, "screen_settings").coin_step
+    live.select(ScreenId.PAPER)  # 코인과 모의매매 값은 모의매매 화면의 설정 묶음으로 옮겼다
+    coin_step = live.find(QWidget, "screen_paper").form.coin_step
     assert BBB in coin_step.picks()
     coin_step.toggle(BBB)  # 이미 고른 코인을 빼는 것은 된다
     assert BBB not in coin_step.picks()
-    live.line(f"settingsCoinRatio_{AAA}").setText("100")
-    save = live.button("settingsSave")
+    live.line(f"paperSetCoinRatio_{AAA}").setText("100")
+    save = live.button("paperSetSave")
     assert save.isEnabled()
-    live.click("settingsSave")
+    live.click("paperSetSave")
     assert rig.sink.of(SettingsView)[-1].coins == (AAA,)
     assert rig.query("SELECT value FROM settings WHERE key = 'coins'") == [(f'["{AAA}"]',)]
     assert rig.query("SELECT key, value FROM settings WHERE key LIKE 'live_coin_ratio:%'") == [
@@ -764,10 +764,10 @@ def test_f25_in_paper_only_the_live_keys_change_when_the_live_settings_are_saved
     live = build()
     before = paper_rows(live)
     assert {"budget", f"coin_ratio:{AAA}", "daily_loss_limit"} <= set(before)
-    live.line("liveSettingsBudget").setText("150,000")
-    live.line(f"liveSettingsCoinRatio_{AAA}").setText("100")
-    live.line("liveSettingsDailyLoss").setText("4,000")
-    live.click("liveSave")
+    live.line("liveSetBudget").setText("150,000")
+    live.line(f"liveSetCoinRatio_{AAA}").setText("100")
+    live.line("liveSetDailyLoss").setText("4,000")
+    live.click("liveSetSave")
     rows = settings_rows(live)
     assert (rows["live_budget"], rows[f"live_coin_ratio:{AAA}"], rows["live_daily_loss_limit"]) == (
         "150000",
@@ -786,10 +786,14 @@ def test_f25_in_live_the_live_fields_are_dim_and_the_data_thread_does_not_save_t
 ) -> None:
     live = build(mode=Mode.LIVE)
     rig = live.rig
+    live.click("liveResume")  # 켠 직후의 사용자 멈춤을 풀어 돌고 있게 한다
+    live.settle()
     before = settings_rows(live)
-    for name in ("liveSettingsBudget", f"liveSettingsCoinRatio_{AAA}", "liveSettingsDailyLoss"):
+    # 설정 위치 명세 3.8: 돌고 있을 때는 예산과 코인별 투자 비율만 흐리고 나머지는 고친다
+    for name in ("liveSetBudget", f"liveSetCoinRatio_{AAA}"):
         assert not live.line(name).isEnabled(), name  # 칸이 흐리다
-    assert live.label("liveSettingsLockNote") == LIVE_LOCK_NOTE
+    assert live.line("liveSetDailyLoss").isEnabled()
+    assert live.label("liveSetLockNote") == LIVE_LOCK_NOTE
     new = LiveSettings(budget=D(150_000), coin_ratios={AAA: D(100)}, daily_loss_limit=D(4000))
     rig.worker.save_settings((AAA,), 30, first_setup=False, live=new)
     live.settle()

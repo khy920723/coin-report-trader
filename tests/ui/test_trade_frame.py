@@ -376,7 +376,7 @@ def test_the_alert_chip_counts_unseen_alerts_and_opens_the_alert_center(window):
     )
     window.apply(AlertsView((alert,), {AlertCategory.ERROR: 1}, LoadState.READY))
     assert chip.text() == "알림 1건"
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     chip.click()
     assert current_screen(window) is ScreenId.STATUS
 
@@ -903,7 +903,7 @@ def test_a_25_goes_to_the_coin_card_through_the_go_button(window, monkeypatch):
     _find(status, QPushButton, "alertTab_error").click()
     QTest.mouseClick(_find(status, QLabel, "alertLine_1"), Qt.MouseButton.LeftButton)
     assert coins == []  # 줄을 누르면 펼치기만 한다
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     _find(status, QPushButton, "alertGo_1").click()
     assert coins == ["KRW-BBB"]
     assert current_screen(window) is ScreenId.STATUS
@@ -929,7 +929,7 @@ def test_a_23_goes_to_the_top_of_the_status_screen(window, monkeypatch):
     select_screen(window, ScreenId.STATUS)
     _find(status, QPushButton, "alertTab_error").click()
     QTest.mouseClick(_find(status, QLabel, "alertLine_1"), Qt.MouseButton.LeftButton)
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     _find(status, QPushButton, "alertGo_1").click()
     assert scrolls == [(status, None)]
     assert current_screen(window) is ScreenId.STATUS
@@ -943,9 +943,10 @@ def test_a_15_goes_to_the_first_field_with_an_error_in_the_settings(window, monk
     scrolls, _coins = _record_scrolls(window, monkeypatch)
     select_screen(window, ScreenId.STATUS)
     _click_line(window, _alert("A-15", AlertCategory.LIMIT))
-    settings = screen_widget(window, ScreenId.SETTINGS)
-    assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsStep3"))]  # 허용 범위의 칸
+    settings = screen_widget(window, ScreenId.PAPER).form
+    assert current_screen(window) is ScreenId.PAPER
+    target = _find(settings, QWidget, "paperSetStep3")
+    assert scrolls == [(screen_widget(window, ScreenId.PAPER), target)]  # 허용 범위의 칸
 
 
 def test_a_15_without_a_visible_error_goes_to_the_settings_top(window, monkeypatch):
@@ -963,9 +964,10 @@ def test_a_16_goes_to_the_coins_of_the_settings(window, monkeypatch):
     scrolls, _coins = _record_scrolls(window, monkeypatch)
     select_screen(window, ScreenId.STATUS)
     _click_line(window, _alert("A-16", AlertCategory.HOLDING))
-    settings = screen_widget(window, ScreenId.SETTINGS)
-    assert current_screen(window) is ScreenId.SETTINGS
-    assert scrolls == [(settings, _find(settings, QWidget, "settingsStep1"))]
+    settings = screen_widget(window, ScreenId.PAPER).form
+    assert current_screen(window) is ScreenId.PAPER
+    target = _find(settings, QWidget, "paperSetStep1")
+    assert scrolls == [(screen_widget(window, ScreenId.PAPER), target)]
 
 
 # --- 보고서 ---

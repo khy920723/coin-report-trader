@@ -63,6 +63,13 @@ class Actions:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
         self.saves: list[dict] = []
+        self.live_saves: list[tuple] = []
+
+    def save_live_settings(self, settings, *, accept_below_stop=()) -> None:
+        self.live_saves.append((settings, accept_below_stop))
+
+    def restart_paper_setup(self) -> None:
+        self.calls.append(("restart_paper_setup",))
 
     def refresh_coin_quotes(self) -> None:
         pass
@@ -196,8 +203,18 @@ def _status(**changes) -> TradeStatusView:
     return TradeStatusView(**values)
 
 
-def _live_status(mode: Mode = Mode.PAPER, blocks=(), counts=(), sell_all=True) -> LiveStatusView:
-    return LiveStatusView(mode, True, tuple(blocks), tuple(counts), sell_all, NOW)
+def _live_status(
+    mode: Mode = Mode.PAPER,
+    blocks=(),
+    counts=(),
+    sell_all=True,
+    values_editable=True,
+    budget_editable=True,
+) -> LiveStatusView:
+    return LiveStatusView(
+        mode, True, tuple(blocks), tuple(counts), sell_all, NOW,
+        live_values_editable=values_editable, live_budget_editable=budget_editable,
+    )  # fmt: skip
 
 
 def _key(present=True, created=TODAY, can_edit=True, message=None) -> UpbitKeyView:
@@ -219,11 +236,11 @@ def _button(window, name: str) -> QPushButton:
 def test_the_three_groups_and_their_info_icons_exist(window):
     _done(window)
     live = _live(window)
-    for name in ("liveUpbitKey", "liveSettings", "liveMode"):
+    for name in ("liveUpbitKey", "liveSetCard", "liveMode"):
         assert _find(live, QWidget, name) is not None
     tips = {
         name: _find(live, QWidget, name).toolTip()
-        for name in ("liveUpbitKeyInfo", "liveSettingsInfo", "liveModeInfo")
+        for name in ("liveUpbitKeyInfo", "liveSetInfo", "liveModeInfo")
     }
     key = tips["liveUpbitKeyInfo"]
     for line in (
@@ -237,10 +254,11 @@ def test_the_three_groups_and_their_info_icons_exist(window):
         "키는 1년 동안 쓸 수 있고 연장할 수 없습니다.",
     ):
         assert line in key
-    live = tips["liveSettingsInfo"]
-    assert "실거래에서만 쓰는 값입니다. 모의매매의 예산, 투자 비율, 하루 손실 한도와 따로" in live
-    assert "실거래를 켜기 전에 넣어야 합니다. 실거래 중에는 고칠 수 없습니다." in live
-    assert "실제 계정의 원화 잔고와 고른 코인 보유의 평가 금액의 합보다 클 수 없습니다." in live
+    live = tips["liveSetInfo"]
+    assert "실거래의 매매 설정입니다. 모의매매의 값과 따로 저장하고" in live
+    assert "서로 영향을 주지 않습니다." in live
+    assert "사용자 멈춤 중에는 예산까지 모두 고칠 수 있고" in live
+    assert "바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않습니다." in live
     mode = tips["liveModeInfo"]
     for line in (
         "실거래를 켜면 모의매매가 멈춥니다. "
@@ -506,31 +524,31 @@ def test_the_live_settings_fields_and_their_names(window):
     _done(window)
     settings = _live(window)
     for name in (
-        "liveSettingsBudget",
-        "liveSettingsCoinRatio_KRW-AAA",
-        "liveSettingsCoinRatio_KRW-BBB",
-        "liveSettingsDailyLoss",
+        "liveSetBudget",
+        "liveSetCoinRatio_KRW-AAA",
+        "liveSetCoinRatio_KRW-BBB",
+        "liveSetDailyLoss",
     ):
         assert _find(settings, QLineEdit, name).text() == ""
     labels = {
-        "liveSettingsBudgetLabel": "실거래 예산(원)",
-        "liveSettingsCoinRatio_KRW-AAALabel": "AAA 실거래 투자 비율(%)",
-        "liveSettingsDailyLossLabel": "실거래 하루 손실 한도(원)",
+        "liveSetBudgetLabel": "실거래 예산(원)",
+        "liveSetCoinRatio_KRW-AAALabel": "AAA 실거래 투자 비율(%)",
+        "liveSetDailyLossLabel": "실거래 하루 손실 한도(원)",
     }
     for name, text in labels.items():
         assert _find(settings, QLabel, name).text() == text  # 별표가 없다
-    assert _text(window, "liveSettingsCoinBudget_KRW-AAA") == "코인 예산 -"
-    assert _text(window, "liveSettingsCoinRatioSum") == "합계 0.00%"
+    assert _text(window, "liveSetCoinBudget_KRW-AAA") == "코인 예산 -"
+    assert _text(window, "liveSetCoinRatioSum") == "합계 0.00%"
 
 
 def test_the_live_settings_compute_coin_budgets_and_the_sum(window):
     _done(window)
-    _live_field(window, "liveSettingsBudget").setText("100000")
-    _live_field(window, "liveSettingsCoinRatio_KRW-AAA").setText("60")
-    _live_field(window, "liveSettingsCoinRatio_KRW-BBB").setText("40")
-    assert _text(window, "liveSettingsCoinBudget_KRW-AAA") == "코인 예산 60,000원"
-    assert _text(window, "liveSettingsCoinBudget_KRW-BBB") == "코인 예산 40,000원"
-    assert _text(window, "liveSettingsCoinRatioSum") == "합계 100.00%"
+    _live_field(window, "liveSetBudget").setText("100000")
+    _live_field(window, "liveSetCoinRatio_KRW-AAA").setText("60")
+    _live_field(window, "liveSetCoinRatio_KRW-BBB").setText("40")
+    assert _text(window, "liveSetCoinBudget_KRW-AAA") == "코인 예산 60,000원"
+    assert _text(window, "liveSetCoinBudget_KRW-BBB") == "코인 예산 40,000원"
+    assert _text(window, "liveSetCoinRatioSum") == "합계 100.00%"
 
 
 def test_the_saved_live_settings_fill_the_fields(window):
@@ -538,107 +556,107 @@ def test_the_saved_live_settings_fill_the_fields(window):
         Decimal(100000), {"KRW-AAA": Decimal(60), "KRW-BBB": Decimal(40)}, Decimal(3000)
     )
     _done(window, live=live)
-    assert _live_field(window, "liveSettingsBudget").text() == "100,000"
-    assert _live_field(window, "liveSettingsCoinRatio_KRW-AAA").text() == "60"
-    assert _live_field(window, "liveSettingsDailyLoss").text() == "3,000"
+    assert _live_field(window, "liveSetBudget").text() == "100,000"
+    assert _live_field(window, "liveSetCoinRatio_KRW-AAA").text() == "60"
+    assert _live_field(window, "liveSetDailyLoss").text() == "3,000"
 
 
-def test_the_live_save_passes_only_the_live_settings(window, actions):
+def test_the_live_save_passes_the_live_trade_settings(window, actions):
     _done(window)
-    _button(window, "liveSave").click()
-    assert actions.saves == []  # 모두 비었으면 저장할 것이 없다
-    _live_field(window, "liveSettingsBudget").setText("100,000")
-    _live_field(window, "liveSettingsCoinRatio_KRW-AAA").setText("60.5")
-    _live_field(window, "liveSettingsDailyLoss").setText("3000")
-    _button(window, "liveSave").click()
-    assert len(actions.saves) == 1
-    saved = actions.saves[-1]
-    assert saved["live"] == LiveSettings(
+    _live_field(window, "liveSetBudget").setText("100,000")
+    _live_field(window, "liveSetCoinRatio_KRW-AAA").setText("60.5")
+    _live_field(window, "liveSetDailyLoss").setText("3000")
+    _button(window, "liveSetSave").click()
+    assert actions.saves == []  # 모의매매 저장(`save_settings`)은 부르지 않는다
+    assert len(actions.live_saves) == 1
+    saved, accepted = actions.live_saves[-1]
+    assert accepted == ()
+    assert saved.coins == COINS
+    assert saved.live == LiveSettings(
         Decimal(100000), {"KRW-AAA": Decimal("60.5")}, Decimal(3000)
     )
-    # 코인과 보관 기간은 저장된 값 그대로이고 다른 값은 넘기지 않는다(저장된 값을 그대로 둔다).
-    assert saved["coins"] == COINS
-    assert saved["retention_days"] == 30
-    assert saved["first_setup"] is False
-    assert "trade" not in saved
-    assert "autostart" not in saved
-    assert saved["candle_unit"] is None
 
 
-def test_the_settings_save_never_passes_the_live_settings(window, actions):
-    _done(window, screen=ScreenId.SETTINGS)
-    _live_field(window, "liveSettingsBudget").setText("100,000")
+def test_the_live_form_may_stay_blank_and_the_settings_save_never_passes_the_live_values(
+    window, actions
+):
+    _done(window)
+    _button(window, "liveSetSave").click()
+    assert len(actions.live_saves) == 1
+    assert actions.live_saves[-1][0].live == LiveSettings(None, {}, None)  # 비워 둘 수 있다
+    select_screen(window, ScreenId.SETTINGS)
     _button(window, "settingsSave").click()
     assert len(actions.saves) == 1
     assert "live" not in actions.saves[-1]
-    assert _live_field(window, "liveSettingsBudget").text() == "100,000"  # 고친 값은 그대로 남는다
+    assert _live_field(window, "liveSetBudget").text() == ""
 
 
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        ("liveSettingsBudget", "1.5"),
-        ("liveSettingsBudget", "abc"),
-        ("liveSettingsDailyLoss", "10.5"),
-        ("liveSettingsCoinRatio_KRW-AAA", "33.333"),
-        ("liveSettingsCoinRatio_KRW-AAA", "x"),
+        ("liveSetBudget", "1.5"),
+        ("liveSetBudget", "abc"),
+        ("liveSetDailyLoss", "10.5"),
+        ("liveSetCoinRatio_KRW-AAA", "33.333"),
+        ("liveSetCoinRatio_KRW-AAA", "x"),
     ],
 )
 def test_a_badly_shaped_live_value_is_refused_under_its_field(window, actions, name, text):
     _done(window)
     _live_field(window, name).setText(text)
-    _button(window, "liveSave").click()
+    _button(window, "liveSetSave").click()
     assert actions.saves == []
     assert not _find(window, QLabel, f"{name}Error").isHidden()
 
 
 def test_the_checks_of_the_data_thread_show_under_the_live_fields(window):
     _done(window)
-    _live_field(window, "liveSettingsBudget").setText("100000")
-    _button(window, "liveSave").click()
+    _live_field(window, "liveSetBudget").setText("100000")
+    _live_field(window, "liveSetCoinRatio_KRW-AAA").setText("60")
+    _live_field(window, "liveSetCoinRatio_KRW-BBB").setText("40")
+    _live_field(window, "liveSetDailyLoss").setText("3000")
+    _button(window, "liveSetSave").click()
     window.apply(
         SaveResult(
             "settings",
             ok=False,
             field_errors={
                 "live_budget": "0보다 큰 값을 넣으세요.",
-                "live_coin_ratio:KRW-AAA": "하한 글",
                 "live_coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 60%).",
                 "live_daily_loss_limit": "0보다 큰 값을 넣으세요.",
             },
         )
     )
-    assert _text(window, "liveSettingsBudgetError") == "0보다 큰 값을 넣으세요."
-    assert _text(window, "liveSettingsCoinRatio_KRW-AAAError") == "하한 글"
-    assert _text(window, "liveSettingsCoinRatioSumError").startswith("코인별 투자 비율의 합이")
-    assert _text(window, "liveSettingsDailyLossError") == "0보다 큰 값을 넣으세요."
+    assert _text(window, "liveSetBudgetError") == "0보다 큰 값을 넣으세요."
+    assert _text(window, "liveSetCoinRatioSumError").startswith("코인별 투자 비율의 합이")
+    assert _text(window, "liveSetDailyLossError") == "0보다 큰 값을 넣으세요."
     # 설정 화면의 저장 오류 글에는 실거래 설정의 글이 들지 않는다.
     assert _find(window, QLabel, "settingsSaveErrors").isHidden()
-    _button(window, "liveSave").click()
+    _button(window, "liveSetSave").click()
     window.apply(SaveResult("settings", ok=True))
-    assert _find(window, QLabel, "liveSettingsBudgetError").isHidden()
+    assert _find(window, QLabel, "liveSetBudgetError").isHidden()
 
 
 def test_the_live_save_result_shows_next_to_the_live_save(window):
     _done(window)
-    _live_field(window, "liveSettingsBudget").setText("100000")
-    _button(window, "liveSave").click()
+    _live_field(window, "liveSetBudget").setText("100000")
+    _button(window, "liveSetSave").click()
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    message = _find(window, QLabel, "liveSaveMessage")
+    message = _find(window, QLabel, "liveSetMessage")
     assert message.text() == "저장했습니다."
     assert _find(window, QLabel, "settingsMessage").isHidden()  # 설정 화면의 글이 아니다
     window.apply(_live_status())
-    _live_field(window, "liveSettingsBudget").setText("200000")
-    _button(window, "liveSave").click()
+    _live_field(window, "liveSetBudget").setText("200000")
+    _button(window, "liveSetSave").click()
     window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
     assert message.text() == "저장하지 못했습니다."
     assert message.property("tone") == "warning"
 
 
 def test_live_settings_are_not_in_the_first_setup(window):
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
-    assert first.findChild(QWidget, "liveSettings") is None
-    assert first.findChild(QLineEdit, "liveSettingsBudget") is None
+    first = screen_widget(window, ScreenId.PAPER).setup
+    assert first.findChild(QWidget, "liveSet") is None
+    assert first.findChild(QLineEdit, "liveSetBudget") is None
 
 
 # --- 모드 ---
@@ -964,13 +982,18 @@ def _go_live(window) -> None:
     window.apply(_live_status(Mode.LIVE))
 
 
+def _paper_form(window):
+    select_screen(window, ScreenId.PAPER)
+    return screen_widget(window, ScreenId.PAPER).form
+
+
 def test_in_live_new_coins_cannot_be_added_but_picked_ones_can_be_removed(window):
-    _done(window, screen=ScreenId.SETTINGS)
+    _done(window, screen=ScreenId.PAPER)
     window.apply(_live_status())
     markets = tuple(Market(f"KRW-{c}", c, False) for c in ("AAA", "BBB", "CCC"))
     window.apply(MarketsView(LoadState.READY, markets))
-    coin_step = _settings(window).coin_step
-    note = _find(window, QLabel, "settingsCoinsLiveNote")
+    coin_step = _paper_form(window).coin_step
+    note = _find(window, QLabel, "paperSetCoinsLiveNote")
     assert note.isHidden()
     assert coin_step.picks() == COINS
     before = coin_step.picks()
@@ -990,42 +1013,45 @@ def test_in_live_new_coins_cannot_be_added_but_picked_ones_can_be_removed(window
     assert "KRW-CCC" in coin_step.picks()
 
 
-def test_in_live_the_method_the_candle_and_the_live_fields_are_dim_with_notes(window):
-    _done(window, screen=ScreenId.SETTINGS)
+def test_in_live_the_paper_method_and_candle_are_dim_and_only_the_live_budget_is_dim(window):
+    _done(window, screen=ScreenId.PAPER)
     window.apply(_live_status())
-    settings = _settings(window)
+    settings = _paper_form(window)
     live = _live(window)
-    candle = [b for b in settings.findChildren(QRadioButton) if "settingsUnit_" in b.objectName()]
-    count = [b for b in settings.findChildren(QRadioButton) if "settingsCount_" in b.objectName()]
+    candle = [b for b in settings.findChildren(QRadioButton) if "paperSetUnit_" in b.objectName()]
+    count = [b for b in settings.findChildren(QRadioButton) if "paperSetCount_" in b.objectName()]
     assert all(b.isEnabled() for b in candle + count)
-    assert _find(settings, QLabel, "settingsMethodLockNote").isHidden()
-    _go_live(window)
+    assert _find(settings, QLabel, "paperSetMethodLockNote").isHidden()
+    window.apply(_status(mode=Mode.LIVE))
+    window.apply(_live_status(Mode.LIVE, values_editable=True, budget_editable=False))
     assert not any(b.isEnabled() for b in candle + count)
-    assert not _find(live, QWidget, "liveSettingsFields").isEnabled()
-    for name in ("settingsMethodLockNote", "settingsCandleLockNote"):
+    for name in ("paperSetMethodLockNote", "paperSetCandleLockNote"):
         note = _find(settings, QLabel, name)
         assert note.text() == "모의매매에서만 바꿀 수 있습니다."
         assert not note.isHidden()
-    live_note = _find(live, QLabel, "liveSettingsLockNote")
-    assert live_note.text() == "실거래를 끈 뒤에 고칠 수 있습니다."
-    assert not live_note.isHidden()
-    method = [b for b in settings.findChildren(QRadioButton) if "settingsMethod_" in b.objectName()]
+    method = [b for b in settings.findChildren(QRadioButton) if "paperSetMethod_" in b.objectName()]
     assert len(method) == 2
     assert not any(b.isEnabled() for b in method)
+    # 실거래 설정: 실거래 중에는 예산과 코인별 투자 비율만 흐리고 나머지는 고칠 수 있다.
+    assert not _find(live, QLineEdit, "liveSetBudget").isEnabled()
+    assert not _find(live, QLineEdit, "liveSetCoinRatio_KRW-AAA").isEnabled()
+    assert _find(live, QLineEdit, "liveSetDailyLoss").isEnabled()
+    live_note = _find(live, QLabel, "liveSetLockNote")
+    assert not live_note.isHidden()
+    assert _button(window, "liveSetSave").isEnabled()
     window.apply(_status(mode=Mode.PAPER))
     window.apply(_live_status(Mode.PAPER))
     assert all(b.isEnabled() for b in candle + count + method)
-    assert _find(live, QWidget, "liveSettingsFields").isEnabled()
+    assert _find(live, QLineEdit, "liveSetBudget").isEnabled()
     assert live_note.isHidden()
 
 
-def test_in_live_the_live_settings_cannot_be_saved(window, actions):
-    _done(window)
-    _live_field(window, "liveSettingsBudget").setText("100000")
-    _go_live(window)
-    assert not _button(window, "liveSave").isEnabled()
-    _button(window, "liveSave").click()
-    assert actions.saves == []
+def test_before_the_first_setup_every_live_value_is_dim(window):
+    window.apply(SettingsView((), 30, False))
+    live = _live(window)
+    for name in ("liveSetBudget", "liveSetDailyLoss"):
+        assert not _find(live, QLineEdit, name).isEnabled()
+    assert not _button(window, "liveSetSave").isEnabled()
 
 
 def test_in_live_the_key_buttons_are_dim_even_when_paused(window):

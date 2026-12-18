@@ -784,7 +784,7 @@ def account_qty_text(qty: str, locked: str | None) -> str:
     return f"{qty} (묶임 {locked})" if locked else qty
 
 # --- 처음 설정의 단계 화면(처음 설정 명세 3.2, 3.3. PPT 5-1 판 5의 31~37장) ---
-SETUP_TITLE: Final = "처음 설정"
+SETUP_TITLE: Final = "모의매매"
 SETUP_STEP_COUNT: Final = 9
 SETUP_STEP_NAMES: Final = (
     "코인",
@@ -923,7 +923,7 @@ PAPER_RUNNING_LIVE_NOTE: Final = (
 )
 PAPER_ACCOUNT_TITLE: Final = "모의 계좌"
 PAPER_ACCOUNT_INFO: Final = (
-    "모의매매의 가상 계정입니다. 가상 자금은 시작한 뒤 고칠 수 없습니다.",
+    "모의매매의 가상 계정입니다. 가상 자금은 사용자 멈춤 중에만 고칠 수 있습니다.",
     ADVICE_NOTICE,
 )
 PAPER_KRW_LABEL: Final = "가상 원화"
@@ -951,3 +951,135 @@ LIVE_RESUME_NOTE: Final = (
     "실거래를 켰습니다. 지금은 멈춤 상태입니다. '멈춤 풀기'를 누르면 다음 예정 시각부터 "
     "실거래 회차가 돕니다."
 )
+
+
+FUNDS_FLOOR_TEXT: Final = "줄일 수 있는 가장 작은 값 {금액}원"
+
+
+def funds_floor_text(amount: str) -> str:
+    """가상 자금 칸 곁의 글(설정 위치 명세 3.5). `amount`는 "950,000" 같은 글."""
+    return FUNDS_FLOOR_TEXT.replace("{금액}", amount, 1)
+
+
+# --- 설정 위치 명세(판 1.2.0): 사용 안내, 모의매매 설정 묶음, 다시 시작, 실거래 설정·멈춤 ---
+PAPER_SET_TITLE: Final = "모의매매 설정"
+PAPER_SET_INFO: Final = (
+    "이 값은 모의매매의 값입니다. 실거래의 값은 매매(실거래) 메뉴에서 따로 고칩니다. "
+    "실거래를 처음 켤 때 이 값이 시작값으로 복사됩니다.",
+    "값을 고친 뒤 저장을 누르면 적용됩니다. 예산, 투자 비율, 비율, 허용 범위, 한도, 주문 간격, "
+    "매매 방식은 다음 주문부터, 손절 비율은 다음 점검부터, 코인 목록은 바로 쓰입니다.",
+    "가상 자금은 사용자 멈춤 중에만 고칠 수 있습니다. 바꾸면 차액만큼 가상 원화가 늘거나 줍니다.",
+    ADVICE_NOTICE,
+)
+PAPER_PAUSE_BUTTON: Final = "멈춤"
+PAPER_RESUME_BUTTON: Final = "다시 돌리기"
+PAPER_PAUSE_LIVE_NOTE: Final = "지금은 실거래가 돌고 있습니다."
+LIVE_PAUSE_PAPER_NOTE: Final = "지금은 모의매매가 돌고 있습니다."
+PAPER_RESTART_TITLE: Final = "처음부터 다시 시작"
+PAPER_RESTART_INFO: Final = (
+    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 비우고 처음 설정부터 다시 합니다. "
+    "지난 거래 기록은 지워지지 않습니다.",
+)
+PAPER_RESTART_BUTTON: Final = "처음부터 다시 시작"
+PAPER_RESTART_LIVE_NOTE: Final = (
+    "실거래 중에는 처음부터 다시 시작할 수 없습니다. 실거래를 끈 뒤에 하세요."
+)
+PAPER_RESTART_FAILED: Final = "다시 시작하지 못했습니다."
+RESTART_CONFIRM_TITLE: Final = "처음부터 다시 시작할까요?"
+RESTART_CONFIRM_BODY: Final = (
+    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 모두 비우고 처음 설정부터 다시 합니다. "
+    "걸린 모의 주문은 취소됩니다. 지난 거래와 보고서 기록은 지워지지 않습니다. "
+    "매매(실거래) 메뉴는 모의 회차를 다시 채울 때까지 잠깁니다."
+)
+RESTART_CONFIRM_OK: Final = "다시 시작"
+GO_PAPER_TEXT: Final = "모의매매로 가기"
+LIVE_SET_TITLE: Final = "실거래 매매 설정"
+LIVE_SET_INFO: Final = (
+    "실거래의 매매 설정입니다. 모의매매의 값과 따로 저장하고 서로 영향을 주지 않습니다.",
+    "사용자 멈춤 중에는 예산까지 모두 고칠 수 있고, 실거래가 돌고 있을 때는 예산과 코인별 투자 "
+    "비율을 뺀 나머지를 고칩니다. 바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않습니다.",
+    "잠겨 있어도 설정 칸은 쓸 수 있습니다.",
+    ADVICE_NOTICE,
+)
+LIVE_SET_COPIED_INFO: Final = (
+    "모의매매 설정을 복사한 시작값입니다. 저장하면 실거래 값이 되고, 그 뒤로는 모의매매 값과 "
+    "따로입니다."
+)
+LIVE_SET_LOCKED_NOTE: Final = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고칩니다."
+LIVE_PAUSE_TITLE: Final = "멈춤"
+
+# 사용 안내(3.14. 읽기 전용. 새 규칙을 정하지 않고 `docs/guide.md`와 어긋나지 않게 줄인 글)
+GUIDE_TITLE_TEXT: Final = "사용 안내"
+GUIDE_STEP_COUNT: Final = 9
+GUIDE_STEP_NAMES: Final = (
+    "이 프로그램은",
+    "모의매매 설정",
+    "도중 수정과 다시 시작",
+    "멈춤과 다시 돌리기",
+    "현황",
+    "모의 회차와 매매(실거래) 잠금",
+    "업비트 키와 실거래 설정",
+    "보고서, 기록, 계정, 설정",
+    "자료는 이어집니다",
+)
+GUIDE_BACK_TEXT: Final = "이전"
+GUIDE_NEXT_TEXT: Final = "다음"
+GUIDE_START_TEXT: Final = "모의매매 설정 시작"
+GUIDE_SKIP_TEXT: Final = "건너뛰기"
+GUIDE_CLOSE_TEXT: Final = "닫기"
+GUIDE_STEPS: Final = (
+    (
+        "이 프로그램은 코인의 봉 통계를 모으고, AI 보고서를 만들고, 모의매매와 실거래를 돌립니다.",
+        ADVICE_NOTICE,
+        "PC가 꺼져 있거나 잠자기 중이면 프로그램이 돌지 않아 손절도 걸리지 않습니다.",
+    ),
+    (
+        "모의매매 메뉴에서 코인, 예산, 매수 방식, 손절과 한도, 봉, 모델을 단계별로 넣고 "
+        "'모의매매 시작'을 누릅니다.",
+        "처음 값은 예시 값이고 투자 판단이 아닙니다.",
+    ),
+    (
+        "돌고 있을 때도 모의매매 메뉴의 설정 묶음에서 값을 고칠 수 있습니다. 가상 자금은 사용자 "
+        "멈춤 중에만 고치고, 바꾸면 차액만큼 가상 원화가 늘거나 줍니다.",
+        "'처음부터 다시 시작'은 가상 원화, 가상 보유, 센 모의 회차를 비우고 처음 설정부터 다시 "
+        "합니다. 지난 기록은 남습니다.",
+    ),
+    (
+        "상태 띠와 모의매매, 매매(실거래) 메뉴에 '멈춤'과 '다시 돌리기' 단추가 있습니다. 사용자가 "
+        "건 멈춤과 오류로 걸린 멈춤은 다릅니다. '멈추고 전량 매도'는 상태 띠에 있습니다.",
+    ),
+    (
+        "현황에서 코인별 현황과 알림센터를 봅니다. 알림은 디스코드로도 받을 수 있습니다.",
+    ),
+    (
+        "실거래 전에 고른 코인마다 모의 회차를 N회 채워야 매매(실거래) 메뉴가 풀립니다. "
+        "N은 모의매매 메뉴에서 고릅니다.",
+    ),
+    (
+        "매매(실거래) 메뉴에서 업비트 키를 넣고 실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도 "
+        "등)을 모의매매와 따로 고칩니다. 실거래가 돌고 있을 때는 예산과 코인별 투자 비율을 뺀 "
+        "나머지를 고칩니다.",
+        "실거래를 켜는 것은 사용자가 직접 누를 때만 일어납니다. 실제 돈이 오가는 일입니다.",
+    ),
+    (
+        "보고서는 AI 보고서, 기록은 주문과 체결, 계정은 업비트 계정입니다. 설정 화면에는 공통 값"
+        "(알림 보관 기간, DB 백업, 윈도우 시작 시 실행)만 있습니다.",
+    ),
+    (
+        "판을 올려도 설정, 기록, 센 회차 수는 이어지고, 올리기 전에 자료 사본이 남습니다. "
+        "아래 단추로 모의매매 설정을 시작합니다.",
+    ),
+)
+GUIDE_GO_TEXTS: Final = {
+    "Paper": "모의매매 메뉴로 가기",
+    "Live": "매매(실거래) 메뉴로 가기",
+    "Status": "현황으로 가기",
+    "Settings": "설정으로 가기",
+}
+"""단계 글에서 그 메뉴로 가는 단추(객체 이름 `guideGo{메뉴}`)의 글."""
+GUIDE_GO_STEPS: Final = {2: "Paper", 3: "Paper", 5: "Status", 6: "Paper", 7: "Live", 8: "Settings"}
+"""단계 번호에서 그 단계에 놓는 가는 단추(위 키)."""
+
+
+def guide_progress_text(number: int, name: str) -> str:
+    return f"{number}/{GUIDE_STEP_COUNT} · {name}"

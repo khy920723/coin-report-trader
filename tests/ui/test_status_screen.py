@@ -670,7 +670,7 @@ def test_the_markets_blocked_line_uses_the_as_of_of_the_markets_view(make_window
     """코인 목록의 차단 중 글도 `MarketsView.as_of`로 오늘인지 가른다(15번의 `_failed_text`)."""
     window = make_window(FakeActions())
     window.apply(SettingsView())
-    screen = screen_widget(window, ScreenId.FIRST_SETUP)
+    screen = screen_widget(window, ScreenId.PAPER).setup
     until = datetime(2026, 1, 1, 15, 20, tzinfo=UTC)  # 한국 2026-01-02 00:20
     blocked = "거래소가 잠시 요청을 막았습니다. {} 뒤에 다시 시도할 수 있습니다."
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", until))

@@ -739,7 +739,7 @@ def test_delete_results_show_a_warning_only_when_failed_and_not_on_other_screens
     assert _tone(screen, "alertDeleteMessage") == "warning"
     # 처음 설정과 설정 화면의 글은 바뀌지 않는다.
     assert _text(screen_widget(window, ScreenId.SETTINGS), "settingsMessage") is None
-    assert _text(screen_widget(window, ScreenId.FIRST_SETUP), "firstSetupMessage") is None
+    assert _text(screen_widget(window, ScreenId.PAPER).setup, "firstSetupMessage") is None
     window.apply(SaveResult("alert_delete", ok=True))
     assert _text(screen, "alertDeleteMessage") is None
     window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했습니다."))
@@ -1092,7 +1092,7 @@ def test_without_actions_no_button_calls_anything_and_asks_nothing(make_window):
 def test_the_retention_notices_are_next_to_the_retention_choice_of_both_screens(make_window):
     window = make_window(FakeActions())
     for screen_id, prefix in (
-        (ScreenId.FIRST_SETUP, "firstSetup"),
+        (ScreenId.PAPER, "firstSetup"),
         (ScreenId.SETTINGS, "settings"),
     ):
         screen = screen_widget(window, screen_id)

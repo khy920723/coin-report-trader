@@ -147,7 +147,7 @@ MOVED_PREFIXES = (
     "settingsRounds",
     "liveMode",
     "liveUpbit",
-    "liveSettings",
+    "liveSet",
     "paperRounds",
 )
 MOVED_TEXTS = ("업비트 키", "실거래 켜기", "실거래 설정", "전량 매도", "준비할 것")
@@ -169,10 +169,11 @@ def test_j6_the_settings_screen_has_none_of_the_moved_groups(
     texts = tree_texts(live.find(QWidget, "screen_settings"))
     for moved in MOVED_TEXTS:
         assert not [text for text in texts if moved in text], moved
-    # 코인과 예산, 비율·손절·한도, 일정과 모델, 그 밖의 값만 있다
-    for kept in ("settingsBudget", "settingsStopRatio", "settingsSave"):
+    # 공통 값(알림 보관 기간, DB 백업, 시작 앱)만 있다. 매매 값은 모의매매 화면의 설정 묶음이다.
+    for kept in ("settingsRetention30", "settingsBackupDays", "settingsSave"):
         assert kept in names, kept
-    assert live.shown("settingsBudget")
+    assert live.shown("settingsBackupDays")
+    assert not [name for name in names if name.startswith("paperSet")]
 
 
 @pytest.mark.scenario("J6")
@@ -192,7 +193,7 @@ def test_j6_the_live_screen_has_the_key_the_live_settings_the_mode_and_the_check
 ) -> None:
     live = build()
     live.select(ScreenId.LIVE)
-    for name in ("liveUpbitKey", "liveSettings", "liveMode", "liveOn", "liveSave"):
+    for name in ("liveUpbitKey", "liveSetCard", "liveMode", "liveOn", "liveSetSave"):
         assert live.shown(name), name
     info = live.find(QWidget, "liveUpbitKeyInfo")  # 'ⓘ': 실거래 전에 준비할 것
     assert "출금 권한" in info.toolTip()
@@ -216,10 +217,10 @@ def test_j6_saving_the_live_settings_leaves_the_paper_values_of_the_settings_scr
     live = build()
     before = paper_rows(live)
     live.select(ScreenId.LIVE)
-    live.line("liveSettingsBudget").setText("150,000")
-    live.line(f"liveSettingsCoinRatio_{AAA}").setText("100")
-    live.line("liveSettingsDailyLoss").setText("4,000")
-    live.click("liveSave")
+    live.line("liveSetBudget").setText("150,000")
+    live.line(f"liveSetCoinRatio_{AAA}").setText("100")
+    live.line("liveSetDailyLoss").setText("4,000")
+    live.click("liveSetSave")
     assert live.rig.sink.of(SettingsView)[-1].live == LiveSettings(
         budget=150_000, coin_ratios={AAA: 100}, daily_loss_limit=4000  # type: ignore[arg-type]
     )

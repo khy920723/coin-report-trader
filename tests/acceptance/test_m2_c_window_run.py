@@ -140,14 +140,14 @@ def test_c27_an_older_record_without_the_four_slots_starts_on_status_and_saving_
         return True
 
     def save_slots(app: App) -> bool:
-        select_screen(app.window, ScreenId.SETTINGS)
-        screen = screen_widget(app.window, ScreenId.SETTINGS)
+        select_screen(app.window, ScreenId.PAPER)  # AI 모델은 모의매매 화면의 설정 묶음에 있다
+        screen = screen_widget(app.window, ScreenId.PAPER).form
         for slot in AiSlot:
             for kind in ("Model", "Effort"):
-                combo = screen.findChild(QComboBox, f"settingsAi{kind}_{slot.value}")
+                combo = screen.findChild(QComboBox, f"paperSetAi{kind}_{slot.value}")
                 assert combo is not None
                 combo.setCurrentIndex(1)
-        save = screen.findChild(QPushButton, "settingsSave")
+        save = screen.findChild(QPushButton, "paperSetSave")
         assert save is not None
         save.click()
         return True

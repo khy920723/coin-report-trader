@@ -94,6 +94,7 @@ class SetupFlow(QWidget):
         self._index = 0
         self._locked = False
         self._busy = False
+        self._restart = False
 
         self.title = make_label(SETUP_TITLE, "setupTitle")
         set_role(self.title, theme.ROLE_TITLE)
@@ -187,12 +188,31 @@ class SetupFlow(QWidget):
     def current_number(self) -> int:
         return self._index + 1
 
+    def set_restart(self, restart: bool) -> None:
+        """처음부터 다시 시작이면 S7의 공통 값(알림 보관 기간, DB 백업)과 S8(키)을 숨기고 건너뛴다
+        (지금 저장된 값을 그대로 둔다. 설정 위치 명세 3.4, 3.6, 7절의 8). 켜면 S1부터 다시 본다."""
+        changed = restart != self._restart
+        self._restart = restart
+        other = self.steps[6]
+        if isinstance(other, OtherStep):
+            other.show_parts(coin_values=True, common=not restart)
+        if changed and restart:
+            self._show_step(0)
+        else:
+            self._refresh_buttons()
+
+    def _hidden(self, index: int) -> bool:
+        return self._restart and self.steps[index] is self.key_step
+
     def go_next(self) -> None:
         step = self.current
         if step.blocked() or self._locked:
             return
         if self._index + 1 < len(self.steps):
-            self._show_step(self._index + 1)
+            target = self._index + 1
+            if self._hidden(target):
+                target += 1
+            self._show_step(target)
         elif step.number == SETUP_STEP_COUNT:
             result = self.values.result()
             if result is not None and not self._busy and not self._locked:
@@ -241,7 +261,10 @@ class SetupFlow(QWidget):
 
     def go_back(self) -> None:
         if self._index > 0:
-            self._show_step(self._index - 1)
+            target = self._index - 1
+            if self._hidden(target) and target > 0:
+                target -= 1
+            self._show_step(target)
 
     def _on_skip(self) -> None:
         self.skipped.emit(self.current.number)
