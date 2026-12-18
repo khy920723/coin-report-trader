@@ -68,7 +68,7 @@ A20_TEXT = "실거래를 끝냈습니다. 남은 실제 보유에는 손절이 �
 NEW_COIN_NOTE = "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
 PAPER_ONLY_NOTE = "모의매매에서만 바꿀 수 있습니다."
 KEY_LIVE_NOTE = "실거래 중에는 키를 고칠 수 없습니다. 먼저 실거래를 끄세요."
-LIVE_LOCK_NOTE = "실거래를 끈 뒤에 고칠 수 있습니다."
+LIVE_LOCK_NOTE = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고칩니다."
 SHAPE_ERROR = "키의 꼴이 맞지 않습니다."
 DATE_ERROR = "만든 날이 오늘보다 뒤입니다."
 
@@ -786,9 +786,13 @@ def test_f25_in_live_the_live_fields_are_dim_and_the_data_thread_does_not_save_t
 ) -> None:
     live = build(mode=Mode.LIVE)
     rig = live.rig
+    live.click("liveResume")  # 켠 직후의 사용자 멈춤을 풀어 돌고 있게 한다
+    live.settle()
     before = settings_rows(live)
-    for name in ("liveSetBudget", f"liveSetCoinRatio_{AAA}", "liveSetDailyLoss"):
+    # 설정 위치 명세 3.8: 돌고 있을 때는 예산과 코인별 투자 비율만 흐리고 나머지는 고친다
+    for name in ("liveSetBudget", f"liveSetCoinRatio_{AAA}"):
         assert not live.line(name).isEnabled(), name  # 칸이 흐리다
+    assert live.line("liveSetDailyLoss").isEnabled()
     assert live.label("liveSetLockNote") == LIVE_LOCK_NOTE
     new = LiveSettings(budget=D(150_000), coin_ratios={AAA: D(100)}, daily_loss_limit=D(4000))
     rig.worker.save_settings((AAA,), 30, first_setup=False, live=new)
