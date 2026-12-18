@@ -520,15 +520,15 @@ A, B = COINS
 
 def _per_coin_screen(window: Any) -> QWidget:
     window.apply(SettingsView(COINS, 30, True))
-    select_screen(window, ScreenId.SETTINGS)
-    return screen_widget(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
+    return screen_widget(window, ScreenId.PAPER).form
 
 
 def _differ(screen: QWidget) -> QCheckBox:
-    box = _find(screen, QCheckBox, "settingsPerCoin3")
+    box = _find(screen, QCheckBox, "paperSetPerCoin3")
     box.click()
-    _find(screen, QLineEdit, f"settingsAddRatio_{A}").setText("22")
-    _find(screen, QLineEdit, f"settingsAddRatio_{B}").setText("21")
+    _find(screen, QLineEdit, f"paperSetAddRatio_{A}").setText("22")
+    _find(screen, QLineEdit, f"paperSetAddRatio_{B}").setText("21")
     return box
 
 
@@ -542,7 +542,7 @@ def test_same_for_all_asks_through_the_window_handler_and_cancel_keeps(window):
         ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
     ]
     assert box.isChecked()
-    assert _find(screen, QLineEdit, f"settingsAddRatio_{B}").text() == "21"
+    assert _find(screen, QLineEdit, f"paperSetAddRatio_{B}").text() == "21"
 
 
 def test_same_for_all_with_ok_copies_the_top_coin(window):
@@ -553,7 +553,7 @@ def test_same_for_all_with_ok_copies_the_top_coin(window):
     box.click()
     assert len(confirm.asked) == 1
     assert not box.isChecked()
-    assert _find(screen, QLineEdit, "settingsAddRatio").text() == "22"
+    assert _find(screen, QLineEdit, "paperSetAddRatio").text() == "22"
 
 
 def test_same_for_all_without_a_handler_calls_ask_confirm(window, monkeypatch):
@@ -572,7 +572,7 @@ def test_same_for_all_without_a_handler_calls_ask_confirm(window, monkeypatch):
 def test_the_first_setup_steps_also_follow_the_window_handler(window):
     confirm = Confirm(True)
     window.set_confirm_handler(confirm)
-    steps = screen_widget(window, ScreenId.FIRST_SETUP).flow.steps
+    steps = screen_widget(window, ScreenId.PAPER).setup.flow.steps
     assert all(step.confirm_handler is not None for step in steps)
     window.set_confirm_handler(None)
     assert all(step.confirm_handler is None for step in steps)

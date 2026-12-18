@@ -80,7 +80,7 @@ def line(parent: Any, name: str) -> QLineEdit:
 
 
 def first_screen(window: Any) -> Any:
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def start_button(first: Any) -> QPushButton:
@@ -205,7 +205,7 @@ def test_d27_a_value_that_is_not_accepted_shows_the_text_and_cannot_start(
     apply_all(window, rig)
     assert first.flow.current_number() == step  # 시작은 물론 다음 단계로도 가지 못했다
     assert settings_rows(rig).get("first_setup_level") is None  # 저장되지 않는다
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.PAPER
 
 
 @pytest.mark.scenario("D27")
@@ -242,7 +242,7 @@ def test_d28_a_level_two_record_shows_the_first_setup_again_with_the_saved_choic
     """3단계 앞의 예전 기록은 처음 설정을 다시 보이고 저장된 값으로 채운다(처음 설정 명세 3.4.4)."""
     rig, window = windows(d_rig(tmp_path / "old", coins=(AAA, BBB), seed=_level("2")))
     apply_all(window, rig)
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.PAPER
     first = first_screen(window)
     for market in (AAA, BBB):  # 저장된 코인이 채워져 있다
         assert market in first.flow.coin_step.picks()
@@ -274,8 +274,8 @@ def test_d29_removing_a_held_coin_asks_first_and_cancel_saves_nothing(
     rig.data.refresh_markets()  # 설정 화면의 코인 목록
     rig.settle()
     apply_all(window, rig)
-    select_screen(window, ScreenId.SETTINGS)
-    settings = screen_widget(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
+    settings = screen_widget(window, ScreenId.PAPER).form
     asked: list[tuple[str, str]] = []
     answers = iter([False, True])
 
@@ -286,8 +286,8 @@ def test_d29_removing_a_held_coin_asks_first_and_cancel_saves_nothing(
     window.set_confirm_handler(handler)
     assert BBB in settings.coin_step.picks()
     settings.coin_step.toggle(BBB)  # 코인을 뺀다
-    line(settings, "settingsCoinRatio_KRW-AAA").setText("100")
-    save = settings.findChild(QPushButton, "settingsSave")
+    line(settings, "paperSetCoinRatio_KRW-AAA").setText("100")
+    save = settings.findChild(QPushButton, "paperSetSave")
     assert save is not None
     assert save.isEnabled()
     save.click()
@@ -325,13 +325,13 @@ def test_d34_a_saved_setting_that_fails_the_minimum_order_blocks_buys_until_it_i
     reason = rig.rows("SELECT no_order_reason FROM reports")[0][0]
     assert reason == "설정이 검사에 걸림"
     apply_all(window, rig)
-    select_screen(window, ScreenId.SETTINGS)
-    settings = screen_widget(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
+    settings = screen_widget(window, ScreenId.PAPER).form
     texts = visible_texts(settings)
     # 그 칸 아래의 글
     assert any("첫 매수 금액" in text and "하한" in text for text in texts), texts
-    line(settings, "settingsMrFirstRatio").setText("7")
-    save = settings.findChild(QPushButton, "settingsSave")
+    line(settings, "paperSetMrFirstRatio").setText("7")
+    save = settings.findChild(QPushButton, "paperSetSave")
     assert save is not None
     save.click()
     rig.settle()

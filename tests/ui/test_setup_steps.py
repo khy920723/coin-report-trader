@@ -108,7 +108,7 @@ def error(flow: SetupFlow, name: str) -> str | None:
 
 def test_frame_starts_at_s1(flow: SetupFlow) -> None:
     assert flow.progress.text() == "1/9 · 코인"
-    assert flow.title.text() == "처음 설정"
+    assert flow.title.text() == "모의매매"
     assert flow.back.isHidden()
     assert flow.skip.isHidden()
     assert flow.next.text() == "다음"

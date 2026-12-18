@@ -99,27 +99,28 @@ def test_g8_the_first_setup_is_not_shown_again_and_the_settings_screen_has_the_o
     assert (
         current_screen(opened.window) is not ScreenId.FIRST_SETUP
     )  # 처음 설정이 다시 보이지 않는다
-    first = screen_widget(opened.window, ScreenId.FIRST_SETUP)
+    first = screen_widget(opened.window, ScreenId.PAPER).setup
     assert first.flow.isHidden()  # 단계 화면은 숨고 끝 글만 있다
     assert_old_values(view)
     select_screen(opened.window, ScreenId.SETTINGS)
     opened.sync()
-    settings = screen_widget(opened.window, ScreenId.SETTINGS)
+    select_screen(opened.window, ScreenId.PAPER)
+    settings = screen_widget(opened.window, ScreenId.PAPER).form  # 매매 값은 모의매매 화면이다
     for number in (3, 4, 5, 6, 7):  # "코인마다 따로 정하기"는 모든 단계에서 꺼져 있다
-        box = settings.findChild(QCheckBox, f"settingsPerCoin{number}")
+        box = settings.findChild(QCheckBox, f"paperSetPerCoin{number}")
         assert box is not None
         assert not box.isChecked(), number
-    assert line(settings, "settingsFirstRatio").text() == "20"
-    assert line(settings, "settingsMrFirstRatio").text() == "25"
-    assert line(settings, "settingsAddRatio").text() == "10"
-    assert line(settings, "settingsTolerance").text() == "1"
-    assert line(settings, "settingsStopRatio").text() == "6"
-    assert line(settings, "settingsOrderInterval").text() == "90"
-    assert line(settings, "settingsMrLoss").text() == "4"
-    assert line(settings, "settingsBudget").text() == "400,000"
-    assert line(settings, "settingsCoinRatio_KRW-AAA").text() == "50"
+    assert line(settings, "paperSetFirstRatio").text() == "20"
+    assert line(settings, "paperSetMrFirstRatio").text() == "25"
+    assert line(settings, "paperSetAddRatio").text() == "10"
+    assert line(settings, "paperSetTolerance").text() == "1"
+    assert line(settings, "paperSetStopRatio").text() == "6"
+    assert line(settings, "paperSetOrderInterval").text() == "90"
+    assert line(settings, "paperSetMrLoss").text() == "4"
+    assert line(settings, "paperSetBudget").text() == "400,000"
+    assert line(settings, "paperSetCoinRatio_KRW-AAA").text() == "50"
     # 옛 네 칸이 균형형과 같아 균형형이 골라진 채 열린다(값에서 구성을 정한다)
-    balanced = settings.findChild(QRadioButton, "settingsAiProfile_balanced")
+    balanced = settings.findChild(QRadioButton, "paperSetAiProfile_balanced")
     assert balanced is not None
     assert balanced.isChecked()
 

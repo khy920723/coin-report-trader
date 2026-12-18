@@ -208,6 +208,9 @@ class SetupValues(QObject):
         self.key_present = False
         self.key_created: str | None = None
         self.models: tuple[str, ...] = CLAUDE_MODELS
+        self.live = False
+        """실거래 값을 다루는 칸 묶음이다(설정 위치 명세 3.7). 예산, 코인별 투자 비율, 하루 손실
+        한도는 비워 둘 수 있고(처음 칸은 비어 있다), 가상 자금은 없다."""
         self.server_errors: dict[str, str] = {}
         self._storing_errors = False
         self.changed.connect(self._drop_server_errors)
@@ -264,10 +267,13 @@ class SetupValues(QObject):
             market: self.coin_values.get(market) or dict(first or COIN_DEFAULTS) for market in coins
         }
         self.coins = coins
-        self.ratios = {
-            market: percent_text(ratio)
-            for market, ratio in zip(coins, equal_split(len(coins)), strict=True)
-        }
+        if self.live:  # 실거래의 비율은 넣은 값을 코인이 남으면 그대로 두고 새 코인은 비운다
+            self.ratios = {market: self.ratios.get(market, "") for market in coins}
+        else:
+            self.ratios = {
+                market: percent_text(ratio)
+                for market, ratio in zip(coins, equal_split(len(coins)), strict=True)
+            }
         for step in STEP_FIELDS:
             self.per_coin[step] = self.per_coin[step] and len(coins) > 1 and self.differs(step)
         self.changed.emit()
@@ -319,10 +325,17 @@ class SetupValues(QObject):
     def _ranged(self, text: str, bounds: tuple[int, int]) -> tuple[int | None, str | None]:
         return _range_error(text, bounds[0], bounds[1], TEXT_BUDGET_RANGE)
 
+    def _blank_ok(self, text: str) -> bool:
+        return self.live and not text.strip()
+
     def budget_error(self) -> str | None:
+        if self._blank_ok(self.budget):
+            return None
         return self._ranged(self.budget, BUDGET_RANGE)[1] or self._server_error("budget")
 
     def funds_error(self) -> str | None:
+        if self.live:
+            return None
         return self._ranged(self.paper_funds, PAPER_FUNDS_RANGE)[1] or self._server_error(
             "paper_funds"
         )
@@ -332,6 +345,8 @@ class SetupValues(QObject):
         return value if error is None else None
 
     def ratio_error(self, market: str) -> str | None:
+        if self._blank_ok(self.ratios.get(market, "")):
+            return None
         value, error = parse_percent(self.ratios.get(market, ""))
         if error is not None:
             return error
@@ -351,6 +366,8 @@ class SetupValues(QObject):
         """합이 100이 아닐 때의 글(칸마다 글이 이미 걸린 때는 합 글을 더하지 않는다)."""
         if not self.coins or any(self.ratio_error(m) is not None for m in self.coins):
             return None
+        if self.live and any(not self.ratios.get(m, "").strip() for m in self.coins):
+            return None  # 실거래는 비율을 다 넣을 때만 합을 본다
         total = self.ratio_total()
         if total == _HUNDRED:
             return self._server_error("coin_ratios")
@@ -519,6 +536,8 @@ class SetupValues(QObject):
         return self.number_error(market, key)
 
     def daily_loss_error(self) -> str | None:
+        if self._blank_ok(self.daily_loss):
+            return None
         value, error = parse_integer(self.daily_loss)
         if error is not None:
             return error

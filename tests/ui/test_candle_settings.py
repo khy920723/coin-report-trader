@@ -187,11 +187,11 @@ def _count_of(screen: QWidget, prefix: str) -> int | None:
 
 
 def _first(window: MainWindow) -> QWidget:
-    return screen_widget(window, ScreenId.FIRST_SETUP)
+    return screen_widget(window, ScreenId.PAPER).setup
 
 
 def _settings(window: MainWindow) -> QWidget:
-    return screen_widget(window, ScreenId.SETTINGS)
+    return screen_widget(window, ScreenId.PAPER).form
 
 
 def _text(screen: QWidget, name: str) -> str | None:
@@ -213,7 +213,7 @@ def _ready_first_setup(window: MainWindow) -> QWidget:
 def _ready_settings(window: MainWindow, view: SettingsView) -> QWidget:
     window.apply(view)
     window.apply(MarketsView(LoadState.READY, ALL))
-    select_screen(window, ScreenId.SETTINGS)
+    select_screen(window, ScreenId.PAPER)
     return _settings(window)
 
 
@@ -282,12 +282,12 @@ def test_a_new_settings_view_replaces_the_unit_and_count(make_window, actions):
         window,
         SettingsView(("KRW-AAA",), 30, True, candle_unit=CandleUnit.MINUTE_30, candle_count=100),
     )
-    _radio(settings, "settingsUnit_day").click()  # 고치던 값은 새 값이 오면 버려진다
+    _radio(settings, "paperSetUnit_day").click()  # 고치던 값은 새 값이 오면 버려진다
     window.apply(
         SettingsView(("KRW-AAA",), 30, True, candle_unit=CandleUnit.MINUTE_240, candle_count=500)
     )
-    assert _unit_of(settings, "settings") is CandleUnit.MINUTE_240
-    assert _count_of(settings, "settings") == 500
+    assert _unit_of(settings, "paperSet") is CandleUnit.MINUTE_240
+    assert _count_of(settings, "paperSet") == 500
 
 
 # --- 예전 기록일 때의 처음 설정(3.14.4) ---

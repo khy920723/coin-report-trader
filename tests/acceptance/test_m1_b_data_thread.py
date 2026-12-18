@@ -20,6 +20,7 @@ from coin_report_trader.core import (
     MarketsView,
     Mode,
     QuoteError,
+    ScreenId,
     SettingsView,
     StorageError,
     UiContext,
@@ -39,7 +40,7 @@ from coin_report_trader.core.texts import (
 from coin_report_trader.storage import alerts as alert_store
 from coin_report_trader.storage.database import open_database
 from coin_report_trader.storage.states import DiscordState
-from coin_report_trader.ui import create_main_window
+from coin_report_trader.ui import create_main_window, select_screen
 
 
 def seconds_to_next_round(rig) -> float:
@@ -294,6 +295,7 @@ def test_b29_two_failed_market_lists_make_one_a31_and_show_the_failed_line(rigs,
     try:
         window.apply(SettingsView((), None, False))
         window.apply(views[-1])
+        select_screen(window, ScreenId.PAPER)  # 코인 목록 글은 모의매매 화면의 단계 화면에 있다
         assert MARKETS_FAILED in shown_texts(window)
     finally:
         window.deleteLater()
@@ -358,6 +360,7 @@ def test_b34_a_block_of_the_market_list_stops_every_request_for_its_wait(rigs, q
     try:
         window.apply(SettingsView((), None, False))
         window.apply(markets_view)
+        select_screen(window, ScreenId.PAPER)
         expected = blocked_markets_text(kst_when_text(until, markets_view.as_of))
         assert expected in shown_texts(window)  # 2의 3의 코인 목록 글
     finally:

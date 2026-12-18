@@ -223,7 +223,7 @@ def test_a_report_alert_without_a_coin_just_opens_the_reports_screen(window):
 
 def test_error_alerts_unfold_and_the_go_button_goes_to_the_place_by_the_stage(window):
     cases = [
-        (STAGE_SETTINGS_SAVE, ScreenId.SETTINGS),
+        (STAGE_SETTINGS_SAVE, ScreenId.PAPER),
         (STAGE_WEBHOOK_SAVE, ScreenId.STATUS),
         (STAGE_WEBHOOK_DELETE, ScreenId.STATUS),
     ]
@@ -243,7 +243,7 @@ def test_error_alerts_unfold_and_the_go_button_goes_to_the_place_by_the_stage(wi
         assert current_screen(window) is expected, stage
 
 
-def test_an_error_alert_before_the_first_setup_goes_to_the_first_setup(qapp):
+def test_an_error_alert_before_the_first_setup_goes_to_the_step_screen(qapp):
     made = create_main_window(UiContext("0.0.1", "X", Actions()))
     made.show()
     made.apply(SettingsView())
@@ -253,7 +253,7 @@ def test_an_error_alert_before_the_first_setup_goes_to_the_first_setup(qapp):
     status.findChild(QPushButton, "alertTab_error").click()
     _click_line(status, 1)
     status.findChild(QPushButton, "alertGo_1").click()
-    assert current_screen(made) is ScreenId.FIRST_SETUP
+    assert current_screen(made) is ScreenId.PAPER
     made.close()
     made.deleteLater()
 
@@ -338,11 +338,11 @@ def test_ctrl_1_to_8_open_the_screens_in_the_list_order(window):
 
 def test_the_count_radios_carry_the_tooltip_as_their_accessible_description(window):
     window.apply(SettingsView(COINS, 30, True, candle_unit=CandleUnit.MINUTE_60))
-    settings = screen_widget(window, ScreenId.SETTINGS)
+    settings = screen_widget(window, ScreenId.PAPER).form
     radios = [
         radio
         for radio in settings.findChildren(QRadioButton)
-        if radio.objectName().startswith("settingsCount_")
+        if radio.objectName().startswith("paperSetCount_")
     ]
     assert radios
     for radio in radios:
@@ -363,21 +363,21 @@ def _a31(window) -> QWidget:
     return status
 
 
-def test_a31_goes_to_the_settings_screen_after_the_first_setup(window):
+def test_a31_goes_to_the_paper_screen_after_the_first_setup(window):
     status = _a31(window)
     select_screen(window, ScreenId.REPORTS)
     status.findChild(QPushButton, "alertGo_1").click()
-    assert current_screen(window) is ScreenId.SETTINGS
+    assert current_screen(window) is ScreenId.PAPER  # A-31(코인 목록)은 모의매매 화면이다
 
 
-def test_a31_goes_to_the_first_setup_screen_before_the_first_setup(qapp):
+def test_a31_goes_to_the_step_screen_before_the_first_setup(qapp):
     made = create_main_window(UiContext("0.0.1", "X", Actions()))
     made.show()
     made.apply(SettingsView())
     status = _a31(made)
     select_screen(made, ScreenId.REPORTS)
     status.findChild(QPushButton, "alertGo_1").click()
-    assert current_screen(made) is ScreenId.FIRST_SETUP
+    assert current_screen(made) is ScreenId.PAPER
     made.close()
     made.deleteLater()
 

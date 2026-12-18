@@ -81,7 +81,7 @@ def _stats(market: str, **changes) -> BarStats:
 
 
 FIRST_SETUP_CARDS = 12
-SETTINGS_CARDS = 8
+SETTINGS_CARDS = 3
 
 
 def _filled(window):
@@ -103,7 +103,11 @@ def _visible_label_texts(window) -> list[str]:
 
 def test_moved_texts_are_in_no_label_and_are_in_an_info_icon(window):
     _filled(window)
-    labels = _visible_label_texts(window)
+    guide = screen_widget(window, ScreenId.GUIDE)  # 사용 안내 1단계는 이 글을 글줄로 보인다(3.14)
+    inside = {id(label) for label in guide.findChildren(QLabel)}
+    labels = [
+        label.text() for label in window.findChildren(QLabel) if id(label) not in inside
+    ]
     tips = "\n".join(icon.toolTip() for icon in window.findChildren(InfoIcon))
     for text in MOVED:
         assert text not in labels, text
@@ -118,7 +122,7 @@ def test_every_info_icon_has_the_tooltip_as_its_screen_reader_description(window
     names = {icon.objectName() for icon in icons}
     assert {
         "setupInfo",
-        "settingsCandleInfo",
+        "paperSetCandleInfo",
         "settingsRetentionInfo",
         "firstSetupNoticesInfo",
         "statusStatsDisclaimer",
@@ -153,7 +157,7 @@ def _row_names_with(parent: QWidget, name: str) -> list[str]:
 
 
 def test_the_icons_sit_right_after_their_titles(window):
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
+    first = screen_widget(window, ScreenId.PAPER).setup
     for title, info in (("firstSetupNoticesTitle", "firstSetupNoticesInfo"),):
         label = first.findChild(QLabel, title)
         assert label is not None
@@ -249,7 +253,7 @@ def test_the_first_card_is_long_on_the_left_when_split(qapp):
 
 
 def test_the_first_setup_and_settings_cards_are_the_counted_ones(window):
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
+    first = screen_widget(window, ScreenId.PAPER).setup
     cards = list(first.findChildren(Card))
     # S2~S8의 카드 일곱, S7의 곁 카드 둘, S9의 요약, 꼭 읽을 글 둘(S9와 처음 설정을 마친 뒤)
     assert len(cards) == FIRST_SETUP_CARDS
@@ -273,13 +277,21 @@ def test_only_the_main_buttons_are_primary(window):
         for button in screen_widget(window, screen_id).findChildren(QPushButton)
         if button.property(theme.ROLE_PROPERTY) == theme.ROLE_PRIMARY
     }
-    assert primary == {"setupNext", "settingsSave", "liveSave", "alertWebhookSave"}
+    assert primary == {
+        "setupNext",
+        "settingsSave",
+        "paperSetSave",
+        "liveSetSave",
+        "guideNext",
+        "guideStart",
+        "alertWebhookSave",
+    }
     assert f'QPushButton[{theme.ROLE_PROPERTY}="{theme.ROLE_PRIMARY}"]' in theme.app_stylesheet()
 
 
 def test_the_screen_titles_and_coin_names_use_the_title_and_big_value_roles(window):
     _filled(window)
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
+    first = screen_widget(window, ScreenId.PAPER).setup
     title = first.findChild(QLabel, "setupTitle")
     assert title is not None
     status = screen_widget(window, ScreenId.STATUS)
@@ -404,10 +416,10 @@ def _chain(start: QWidget) -> list[str]:
 
 
 def test_each_icon_comes_before_the_buttons_of_its_card_in_the_tab_order(window):
-    first = screen_widget(window, ScreenId.FIRST_SETUP)
+    first = screen_widget(window, ScreenId.PAPER).setup
     chain = _chain(first)
     assert chain.index("setupInfo") < chain.index("setupNext")
     settings = screen_widget(window, ScreenId.SETTINGS)
     chain = _chain(settings)
-    assert chain.index("settingsCandleInfo") < chain.index("settingsUnit_minute30")
+    assert chain.index("paperSetCandleInfo") < chain.index("paperSetUnit_minute30")
     assert chain.index("settingsRetentionInfo") < chain.index("settingsRetention7")

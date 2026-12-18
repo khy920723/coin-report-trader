@@ -73,9 +73,9 @@ def services() -> Services:
 
 def seen_on_screens(window: Any) -> dict[str, Any]:
     """새 두 화면과 설정 화면에서 읽은 값."""
-    budget = window.findChild(QLineEdit, "liveSettingsBudget")
-    ratio = window.findChild(QLineEdit, f"liveSettingsCoinRatio_{AAA}")
-    daily = window.findChild(QLineEdit, "liveSettingsDailyLoss")
+    budget = window.findChild(QLineEdit, "liveSetBudget")
+    ratio = window.findChild(QLineEdit, f"liveSetCoinRatio_{AAA}")
+    daily = window.findChild(QLineEdit, "liveSetDailyLoss")
     combo = window.findChild(QComboBox, "paperRoundsN")
     state = window.findChild(QLabel, "liveUpbitKeyState")
     created = window.findChild(QLabel, "liveUpbitKeyCreated")
@@ -108,7 +108,7 @@ def start(app: Any, monkeypatch: pytest.MonkeyPatch, seen: list[dict[str, Any]])
         ready = False
         if window is not None:
             # 설정, 센 수와 N, 키의 상태가 모두 자료 스레드에서 와서 화면에 들어간 때
-            budget = window.findChild(QLineEdit, "liveSettingsBudget")
+            budget = window.findChild(QLineEdit, "liveSetBudget")
             combo = window.findChild(QComboBox, "paperRoundsN")
             state = window.findChild(QLabel, "liveUpbitKeyState")
             ready = (
