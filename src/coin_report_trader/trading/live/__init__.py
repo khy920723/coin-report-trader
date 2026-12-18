@@ -6,6 +6,7 @@
   `live_budget_fits`(3.7.2), 실거래 예산이 비었을 때의 기본값 `with_default_live_budget`(처음 설정
   3.5.3), 실거래 설정의 N회 검사 `live_edit_blocks`와 `live_trade_ok`, 마지막 `paper_reset`의
   때 `last_paper_reset`(모의매매 설정 명세 3.6~3.8).
+- `open_orders`: 걸린 실거래 주문의 수 `open_live_orders`(프로그램 지우기 명세 3.5, 3.8).
 - `pause_paper`: 실거래 켜기 때 모의매매를 멈추는 `pause_paper_for_live`(메뉴 나누기 명세 3.3, 3.7).
 - `upbit_exchange`: `UpbitExchange`(3.6.1~3.6.4)와 체결·손익·원화 잔고의 셈.
 - `reconcile`: 대조의 셈과 외부 변동·A-6·A-7의 셈(3.6.3, 3.6.5, 3.6.6).
@@ -21,6 +22,7 @@ from coin_report_trader.trading.live.account_view import (
     account_price_markets,
     build_account_view,
 )
+from coin_report_trader.trading.live.open_orders import open_live_orders
 from coin_report_trader.trading.live.pause_paper import PaperPauseResult, pause_paper_for_live
 from coin_report_trader.trading.live.reconcile import (
     KRW_MARKET,
@@ -98,6 +100,7 @@ __all__ = [
     "live_settings_ok",
     "live_trade_ok",
     "new_trades",
+    "open_live_orders",
     "paper_round_counts",
     "pause_paper_for_live",
     "program_deltas",
