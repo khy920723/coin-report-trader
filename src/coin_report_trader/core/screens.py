@@ -6,7 +6,10 @@ from types import MappingProxyType
 
 
 class ScreenId(StrEnum):
-    FIRST_SETUP = "first_setup"
+    GUIDE = "guide"
+    """사용 안내(온보딩 설명서). 사이드바 맨 앞 자리다(설정 위치 명세 7절의 1을 지휘가 바꿈)."""
+    FIRST_SETUP = "guide"
+    """`GUIDE`의 옛 이름(같은 화면). `ui/`가 새 이름으로 옮겨 갈 때까지 남긴다."""
     STATUS = "status"
     PAPER = "paper"
     LIVE = "live"
@@ -18,7 +21,7 @@ class ScreenId(StrEnum):
 
 SCREEN_TITLES: Mapping[ScreenId, str] = MappingProxyType(
     {
-        ScreenId.FIRST_SETUP: "처음 설정",
+        ScreenId.GUIDE: "사용 안내",
         ScreenId.STATUS: "현황",
         ScreenId.PAPER: "모의매매",
         ScreenId.LIVE: "매매(실거래)",

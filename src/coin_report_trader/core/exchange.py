@@ -13,6 +13,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
 
+from coin_report_trader.core.market import CandleUnit
 from coin_report_trader.core.trade import (
     OrderKind,
     OrderSide,
@@ -147,6 +148,31 @@ class LiveSettings:
             coin_ratios=self.coin_ratios,
             daily_loss_limit=self.daily_loss_limit,
         )
+
+
+@dataclass(frozen=True)
+class LiveTradeSettings:
+    """실거래의 매매 설정 전부(설정 위치 명세 3.7). 모의매매의 값과 따로 저장한다(`live_` 키).
+
+    `trade`는 코인마다 값(`coin_settings`)과 매매 방식, 손절 등을 든다. 예산, 코인별 투자 비율,
+    하루 손실 한도가 아직 없으면 `trade`의 그 칸은 자리 값(0)이고, 있는 값과 없는 값은 `live`가
+    말한다(지금의 `LiveSettings`가 이 셋을 든다. 거래 쪽이 쓰는 타입이라 그대로 둔다).
+    """
+
+    coins: tuple[str, ...] = ()
+    candle_unit: CandleUnit | None = None
+    trade: TradeSettings | None = None
+    live: LiveSettings = field(default_factory=LiveSettings)
+
+    def complete(self) -> bool:
+        """예산, 하루 손실 한도, 고른 코인마다 비율이 다 있으면 참이다(`LiveSettings.complete`)."""
+        return self.live.complete(self.coins)
+
+    def apply(self) -> TradeSettings:
+        """셋을 채운 실거래의 `TradeSettings`. `complete`가 참일 때만 부른다."""
+        if self.trade is None:
+            raise ValueError("실거래 매매 설정이 없다")
+        return self.live.apply(self.trade)
 
 
 @dataclass(frozen=True)

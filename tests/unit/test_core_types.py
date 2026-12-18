@@ -405,6 +405,12 @@ class _Actions:
         self, coins: tuple[str, ...], retention_days: int, *, first_setup: bool
     ) -> None: ...
 
+    def restart_paper_setup(self) -> None: ...
+
+    def save_live_settings(
+        self, settings: Any, *, accept_below_stop: tuple[str, ...] = ()
+    ) -> None: ...
+
     def load_reports(self, market: str, mode: Any = None) -> None: ...
 
     def load_report(self, report_id: int) -> None: ...
@@ -535,6 +541,8 @@ def test_ui_actions_has_the_actions_of_the_spec() -> None:
         "save_webhook",
         "delete_webhook",
         "send_test",
+        "restart_paper_setup",
+        "save_live_settings",
         "pause",
         "pause_and_sell_all",
         "resume_user",

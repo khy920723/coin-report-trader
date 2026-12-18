@@ -33,6 +33,7 @@ from coin_report_trader.storage.database import (
     open_database,
     schema_version,
 )
+from coin_report_trader.storage.live_trade import upgrade_live_trade_copy
 from coin_report_trader.storage.settings import read_last_app_version, write_last_app_version
 
 if TYPE_CHECKING:
@@ -227,6 +228,8 @@ def _migrate_database(paths: AppPaths, clock: Clock, app_version: str) -> None:
                 log.warning("마지막으로 켠 판을 쓰지 못했습니다: %s", describe_error(exc))
         if not fresh:
             migrate(conn)
+        if upgrade_live_trade_copy(conn):
+            log.info("실거래 매매 설정을 모의매매 값으로 채웠습니다")
         log.info("스키마 번호를 확인했습니다")
 
 

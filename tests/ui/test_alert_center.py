@@ -367,7 +367,7 @@ def test_the_total_unseen_count_is_in_the_band_and_not_in_the_status_name(make_w
     assert _chip(window).isHidden()
     nav = _find(window, QListWidget, "screenNav")
     assert [nav.item(i).text() for i in range(8)] == [
-        "처음 설정",
+        "사용 안내",
         "현황",
         "모의매매",
         "매매(실거래)",

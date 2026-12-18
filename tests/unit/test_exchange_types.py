@@ -309,6 +309,7 @@ def test_the_account_views_follow_the_spec() -> None:
 def test_the_live_and_key_views_follow_the_spec() -> None:
     assert names(LiveStatusView) == [
         "mode", "allowed", "blocks", "counts", "sell_all_done", "as_of", "menu_locked",
+        "live_values_editable", "live_budget_editable", "live_settings_saved",
     ]  # fmt: skip
     assert names(UpbitKeyView) == ["present", "created", "expires", "can_edit", "message"]
     key = UpbitKeyView(True, date(2026, 1, 1), date(2027, 1, 1), True, None)
@@ -317,7 +318,7 @@ def test_the_live_and_key_views_follow_the_spec() -> None:
 
 
 def test_the_old_views_get_the_m5_fields_last_with_defaults() -> None:
-    assert names(SettingsView)[-2] == "live"
+    assert names(SettingsView)[-4] == "live"
     assert SettingsView().live is None
     assert SettingsView(live=LiveSettings()).live == LiveSettings()
     assert names(TradeStatusView)[-2] == "mode"

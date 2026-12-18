@@ -40,12 +40,14 @@ SETTING_COIN_REMOVED: Final = "coin_removed"
 SETTING_METHOD_CHANGED: Final = "method_changed"
 SETTING_CANDLE_COUNT_CHANGED: Final = "candle_count_changed"
 SETTING_N_CHANGED: Final = "n_changed"
+SETTING_PAPER_RESET: Final = "paper_reset"
 SETTING_EVENT_KINDS: Final = (
     SETTING_COIN_ADDED,
     SETTING_COIN_REMOVED,
     SETTING_METHOD_CHANGED,
     SETTING_CANDLE_COUNT_CHANGED,
     SETTING_N_CHANGED,
+    SETTING_PAPER_RESET,
 )
 """`setting_events.kind`의 값(3.16.2)."""
 PAPER_TRADE_KEY: Final = "paper"

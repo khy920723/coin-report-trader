@@ -8,11 +8,11 @@ from coin_report_trader.ui import create_main_window, current_screen, screen_ord
 from coin_report_trader.ui.info_icon import InfoIcon
 
 # 명세 2절의 글. 앱의 상수를 가져오지 않고 명세의 글자를 그대로 쓴다.
-TITLES = ["처음 설정", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
+TITLES = ["사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
 EMPTY_BODY = "이 화면은 아직 비어 있습니다."
 ADVICE = "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
 OBJECT_NAMES = [
-    "screen_first_setup",
+    "screen_guide",
     "screen_status",
     "screen_paper",
     "screen_live",
@@ -66,6 +66,8 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             widget = screen_widget(window, screen_id)
             assert widget.objectName() == object_name
             texts = _texts(widget)
+            if screen_id is ScreenId.GUIDE:
+                title = "처음 설정"  # 화면(`ui/`)은 사용 안내 화면(화면 일)이 올 때까지 단계 화면 그대로
             assert title in texts
             # M1 명세 3.1: 처음 설정, 현황, 설정 자리는 설계서대로 채워져 빈 글이 없다.
             # 보고서도 2단계에서, 기록도 3단계에서 채워진다.

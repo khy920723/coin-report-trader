@@ -20,7 +20,7 @@ from coin_report_trader.core.ai import (
     Verdict,
 )
 from coin_report_trader.core.alerts import AlertCategory, Mode
-from coin_report_trader.core.exchange import LiveConfirmView, LiveSettings
+from coin_report_trader.core.exchange import LiveConfirmView, LiveSettings, LiveTradeSettings
 from coin_report_trader.core.market import CandleUnit, CoinQuote, Market
 from coin_report_trader.core.stats import BarStats
 from coin_report_trader.core.trade import (
@@ -114,6 +114,11 @@ class SettingsView:
     )
     """마켓 코드에서 코인마다 값(처음 설정 명세 3.11). 없으면 비어 있고, 읽는 쪽이 전체 하나의
     값으로 대신한다(같은 명세 3.4.3의 읽기 폴백)."""
+    funds_editable: bool = False
+    """가상 자금 칸을 고칠 수 있는지(설정 위치 명세 3.5): 처음 설정을 마쳤고 모의매매이고 사용자
+    멈춤이 걸려 있을 때 참이다. 값은 `app`이 채운다(처음 값은 거짓)."""
+    funds_floor: Decimal | None = None
+    """가상 자금을 줄일 수 있는 가장 작은 값(원. 3.5). 가상 계정이 없으면 `None`."""
 
 
 @dataclass(frozen=True)
@@ -516,6 +521,26 @@ class LiveStatusView:
     menu_locked: bool = False
     """매매(실거래) 메뉴의 잠금 모습(메뉴 나누기 명세 3.2): `blocks`에 `NO_COINS`나
     `NOT_ENOUGH_ROUNDS`가 있고 모드가 모의매매일 때 참이다. 값은 `app`이 채운다."""
+    live_values_editable: bool = False
+    """실거래 값(예산과 코인별 투자 비율 말고 나머지)을 고칠 수 있는지(설정 위치 명세 3.8).
+    값은 `app`이 채운다(처음 값은 거짓)."""
+    live_budget_editable: bool = False
+    """실거래 예산과 코인별 투자 비율을 고칠 수 있는지(3.8)."""
+    live_settings_saved: bool = False
+    """실거래 매매 설정이 저장되어 있는지(`live_trade_saved`. 3.9)."""
+
+
+@dataclass(frozen=True)
+class LiveTradeView:
+    """매매(실거래) 화면이 읽는 실거래 값(설정 위치 명세 3.11).
+
+    `saved`가 거짓이면 `settings`는 모의매매 값을 복사한 시작값이다(예산, 코인별 투자 비율, 하루
+    손실 한도는 저장된 것만 있고 없으면 비어 있다).
+    """
+
+    settings: LiveTradeSettings
+    saved: bool = False
+    as_of: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -565,6 +590,7 @@ UiUpdate = (
     | BelowStopView
     | AccountView
     | LiveStatusView
+    | LiveTradeView
     | UpbitKeyView
     | LiveConfirmView
     | CoinQuoteListView

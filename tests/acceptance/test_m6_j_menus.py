@@ -30,7 +30,7 @@ from coin_report_trader.core import (
 from coin_report_trader.ui import current_screen, theme
 
 LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있습니다."
-TITLES = ["처음 설정", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
+TITLES = ["사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
 TODAY = datetime(2026, 1, 5, tzinfo=UTC).date()
 
 

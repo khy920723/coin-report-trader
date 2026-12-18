@@ -216,7 +216,7 @@ def test_the_account_comes_right_after_the_status_in_the_screen_list(window):
     assert SCREEN_TITLES[ScreenId.ACCOUNT] == "계정"
     nav = _find(window, QListWidget, "screenNav")
     assert [nav.item(i).text() for i in range(nav.count())] == [
-        "처음 설정",
+        "사용 안내",
         "현황",
         "모의매매",
         "매매(실거래)",
