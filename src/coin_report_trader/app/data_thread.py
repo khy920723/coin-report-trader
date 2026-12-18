@@ -51,6 +51,7 @@ from coin_report_trader.core import (
     ErrorPauseCause,
     HistoryTab,
     LiveSettings,
+    LiveTradeSettings,
     LoadState,
     MarketsView,
     Mode,
@@ -141,6 +142,7 @@ from .coin_values import coin_candle_count, coin_rows_for_legacy_save
 from .live_engine import LiveEngineMixin
 from .live_flow import KeyTask, LiveMixin, LiveTask
 from .memory_alerts import MemoryAlert, MemoryAlerts
+from .paper_setup_flow import PaperSetupMixin, RestartPaperTask, SaveLiveTask
 from .pause_flow import TRADE_WRITE_STAGES, PauseMixin
 from .problem_report import (
     ProblemReport,
@@ -305,6 +307,8 @@ type _Task = (
     | LoadReport
     | KeyTask
     | LiveTask
+    | SaveLiveTask
+    | RestartPaperTask
     | AccountTask
 )
 
@@ -362,6 +366,7 @@ class DataWorker(
     StartupMixin,
     RecordsMixin,
     LiveMixin,
+    PaperSetupMixin,
     LiveEngineMixin,
     AccountMixin,
 ):
@@ -526,6 +531,16 @@ class DataWorker(
             )
         )
 
+    def save_live_settings(
+        self, settings: LiveTradeSettings, *, accept_below_stop: tuple[str, ...] = ()
+    ) -> None:
+        """매매(실거래) 화면의 저장(설정 위치 명세 3.11). 큐에 넣고 바로 돌아온다."""
+        self._put(SaveLiveTask(settings, tuple(accept_below_stop)))
+
+    def restart_paper_setup(self) -> None:
+        """모의매매 처음부터 다시 시작(설정 위치 명세 3.6). 큐에 넣고 바로 돌아온다."""
+        self._put(RestartPaperTask())
+
     def pause(self) -> None:
         """'멈춤'(M3 명세 3.10.1). 큐에 넣고 바로 돌아온다."""
         self._put(_PauseTask(False))
@@ -618,6 +633,8 @@ class DataWorker(
                 log.warning("공개 시세 연결을 닫지 못했습니다: %s", type(exc).__name__)
 
     def _post(self, update: UiUpdate) -> None:
+        if isinstance(update, SettingsView):
+            update = self._with_funds_flags(update)
         if isinstance(update, CoinView):
             if self._chosen() is None:
                 return  # 봉 단위가 저장되지 않은 동안은 `CoinView`를 보내지 않는다(3.5.4).
@@ -884,7 +901,11 @@ class DataWorker(
             stage = STAGE_KEY_SAVE if isinstance(task, KeyTask) else STAGE_LIVE_ON
             self._guard(lambda: self._run_live_task(task), stage)
             return
-        if isinstance(task, _SaveTask):
+        if isinstance(task, SaveLiveTask):
+            self._guard(lambda: self._do_save_live(task), STAGE_SETTINGS_SAVE)
+        elif isinstance(task, RestartPaperTask):
+            self._guard(self._do_restart_paper, STAGE_SETTINGS_SAVE)
+        elif isinstance(task, _SaveTask):
             self._guard(lambda: self._save_settings(task), STAGE_SETTINGS_SAVE)
         elif isinstance(task, _PauseTask):
             self._guard(lambda: self._do_pause(sell_all=task.sell_all), STAGE_ORDER)
@@ -1126,6 +1147,9 @@ class DataWorker(
             self._post(SaveResult(SAVE_TARGET_SETTINGS, False, SETTINGS_SAVE_FAILED))
             self._emit_unexpected(STAGE_SETTINGS_SAVE, None, exc)
             return
+        new_funds = None if task.trade is None else task.trade.paper_funds
+        if not self._check_funds_change(current, new_funds):
+            return
         done = True if task.first_setup else current.first_setup_done
         autostart = current.autostart if task.autostart is None else task.autostart
         four = _four_choices(task.ai_choices)
@@ -1148,6 +1172,7 @@ class DataWorker(
             live=live,  # `None`이면 저장된 실거래 설정을 건드리지 않는다(M5 명세 3.7.5)
         )
         try:
+            self._apply_funds_change(current, new_funds)
             write_settings(
                 self._conn,
                 new,
