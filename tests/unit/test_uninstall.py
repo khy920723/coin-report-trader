@@ -207,3 +207,13 @@ def test_no_step_text_carries_a_secret_or_user_path(rig: Rig) -> None:
     for step in result.steps:
         assert step.reason != "v"
         assert str(rig.program.parent) not in step.reason
+
+
+def test_a_folder_containing_a_protected_folder_is_refused(rig: Rig, tmp_path: Path) -> None:
+    home = tmp_path / "up" / "home"
+    home.mkdir(parents=True)
+    parent = home.parent
+    (parent / core.APP_EXE_NAME).write_text("x")
+    (parent / core.UNINSTALL_EXE_NAME).write_text("x")
+    paths = core.UninstallPaths(parent, rig.data)
+    assert core.check_program_folder(paths, [home], frozen=True) == "사용자 폴더"

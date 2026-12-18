@@ -116,8 +116,8 @@ def check_program_folder(
 ) -> str | None:
     """프로그램 폴더를 지워도 되는지. 지우면 안 되면 까닭(한 줄), 괜찮으면 `None`.
 
-    `protected`는 그 폴더 자체이면 안 되는 폴더들이다(사용자 폴더, 바탕 화면·문서·다운로드,
-    `%LOCALAPPDATA%`. 부르는 쪽이 환경에서 만든다)."""
+    `protected`는 그 폴더이거나 그 폴더를 품은 폴더이면 안 되는 폴더들이다(사용자 폴더, 바탕
+    화면·문서·다운로드, `%LOCALAPPDATA%`. 부르는 쪽이 환경에서 만든다)."""
     folder = paths.program_dir
     if not frozen:
         return "개발 중 실행"
@@ -125,8 +125,8 @@ def check_program_folder(
         return "프로그램 파일이 폴더에 없음"
     if _norm(folder) == _norm(Path(folder.anchor)):
         return "드라이브 루트"
-    if any(_norm(folder) == _norm(path) for path in protected):
-        return "사용자 폴더"
+    if any(_inside(path, folder) for path in protected):
+        return "사용자 폴더"  # 보호 폴더 자체이거나 그것을 품은 폴더
     if _norm(folder) == _norm(paths.data_dir):
         return "자료 폴더"
     if _inside(paths.data_dir, folder):

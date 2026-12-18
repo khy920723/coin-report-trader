@@ -317,6 +317,8 @@ def _write_log(paths: core.UninstallPaths, result: core.UninstallResult, delete_
     남기지 않는다."""
     if delete_data and _data_trashed(result):
         return
+    if not paths.data_dir.is_dir():  # 자료 폴더가 없으면 로그로 되살리지 않는다
+        return
     try:
         folder = paths.data_dir / "logs"
         folder.mkdir(parents=True, exist_ok=True)

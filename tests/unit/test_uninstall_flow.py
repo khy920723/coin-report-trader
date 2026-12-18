@@ -89,12 +89,13 @@ def test_an_open_live_order_in_paper_mode_blocks(build: Callable[..., LiveRig]) 
 def test_start_uninstall_launches_the_uninstaller_with_the_choice_and_quits(
     build: Callable[..., LiveRig],
 ) -> None:
-    fake = FakeUninstallHooks(exe=Path("/x/uninstall.exe"), pid=99)
+    exe = Path("/x/uninstall.exe")
+    fake = FakeUninstallHooks(exe=exe, pid=99)
     rig = build(paused=False, uninstall=fake.hooks())
     rig.start()
     rig.worker.start_uninstall(True)
     rig.settle()
-    assert fake.launched == [["/x/uninstall.exe", "--run", "--wait-pid", "99", "--data", "delete"]]
+    assert fake.launched == [[str(exe), "--run", "--wait-pid", "99", "--data", "delete"]]
     assert fake.quit_count == 1
     rig.worker.start_uninstall(False)
     rig.settle()

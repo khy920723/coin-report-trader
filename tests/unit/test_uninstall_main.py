@@ -89,3 +89,10 @@ def test_dry_run_prints_the_plan_and_returns_zero(
     out = capsys.readouterr().out
     assert out.count("vault: ") == 8
     assert "program: refused" in out  # 개발 실행이라 프로그램 폴더는 지우지 않는다
+
+
+def test_the_log_does_not_bring_back_a_missing_data_folder(tmp_path: Path) -> None:
+    paths = core.UninstallPaths(tmp_path / "p", tmp_path / "gone")
+    result = core.UninstallResult((core.UninstallStep("vault", "removed", "x"),))
+    main_mod._write_log(paths, result, delete_data=False)
+    assert not (tmp_path / "gone").exists()
