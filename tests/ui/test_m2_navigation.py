@@ -74,6 +74,8 @@ class Actions:
 
     def refresh_account(self) -> None: ...
 
+    def start_uninstall(self, delete_data: bool) -> None: ...
+
     def retry_candles(self) -> None:
         self.calls.append("retry_candles")
 

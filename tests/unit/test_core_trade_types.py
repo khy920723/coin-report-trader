@@ -317,7 +317,7 @@ def test_the_new_views_are_ui_updates_and_the_helper_rows_are_not() -> None:
 
 def test_the_old_views_get_the_new_fields_last_with_defaults() -> None:
     assert names(ReportView)[-3:] == ["order_summary", "no_order_reason", "elapsed_order_seconds"]
-    assert names(SettingsView)[-5] == "trade"
+    assert names(SettingsView)[-6] == "trade"
     assert SettingsView().trade is None
     assert names(SaveResult)[-1] == "field_errors"
     plain = SaveResult("settings", True)

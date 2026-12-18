@@ -38,6 +38,7 @@ from coin_report_trader.storage.settings import read_last_app_version, write_las
 
 if TYPE_CHECKING:
     from .single_instance import Started
+    from .uninstall_flow import UninstallHooks
 
 from .crash_dump import CrashDump
 from .services import Services, resolve_clock
@@ -257,6 +258,28 @@ def _release_qt_objects() -> None:
     gc.collect()
 
 
+def _uninstall_hooks() -> "UninstallHooks":
+    """프로그램 지우기의 진짜 길(프로그램 지우기 명세 3.6): exe로 돌 때만 앱 exe 옆의
+    `uninstall.exe`를 쓴다. 앱을 끄는 것은 트레이의 '끝내기'와 같은 `QApplication.quit()`다."""
+    from . import uninstall_win
+    from .uninstall_flow import UNINSTALL_EXE_NAME, UninstallHooks
+
+    def exe() -> Path | None:
+        if not getattr(sys, "frozen", False):
+            return None
+        found = Path(sys.executable).parent / UNINSTALL_EXE_NAME
+        return found if found.is_file() else None
+
+    def quit_app() -> None:
+        from PySide6.QtCore import QCoreApplication, QMetaObject, Qt
+
+        app = QCoreApplication.instance()
+        if app is not None:
+            QMetaObject.invokeMethod(app, "quit", Qt.ConnectionType.QueuedConnection)
+
+    return UninstallHooks(exe, uninstall_win.launch_detached, quit_app)
+
+
 def _run_window(
     paths: AppPaths,
     argv: Sequence[str] | None,
@@ -304,6 +327,7 @@ def _run_window(
             vault=None if services is None else services.vault,
             real_vault=True,
             exchange_transport=None if services is None else services.exchange_transport,
+            uninstall=_uninstall_hooks(),
         )
         sender.attach(worker)
         actions = AppActions(worker, sender)

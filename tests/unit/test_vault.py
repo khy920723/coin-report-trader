@@ -374,6 +374,7 @@ def test_the_vault_package_exports_its_names() -> None:
             "WEBHOOK_NAME_PREFIX",
             "KeyringSecretStore",
             "UnavailableSecretStore",
+            "all_secret_names",
             "create_secret_store",
             "select_windows_backend",
             "webhook_secret_name",

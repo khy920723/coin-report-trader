@@ -126,6 +126,8 @@ class Actions:
 
     def refresh_account(self) -> None: ...
 
+    def start_uninstall(self, delete_data: bool) -> None: ...
+
     def names(self) -> list[str]:
         return [call[0] for call in self.calls]
 

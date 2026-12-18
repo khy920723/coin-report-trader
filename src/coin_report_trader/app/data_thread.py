@@ -163,6 +163,7 @@ from .send_types import (
 )
 from .startup_flow import FETCH_MARGIN, StartupMixin
 from .trade_round import TradeMixin
+from .uninstall_flow import StartUninstallTask, UninstallHooks, UninstallMixin
 
 log = logging.getLogger(__name__)
 
@@ -309,6 +310,7 @@ type _Task = (
     | LiveTask
     | SaveLiveTask
     | RestartPaperTask
+    | StartUninstallTask
     | AccountTask
 )
 
@@ -367,6 +369,7 @@ class DataWorker(
     RecordsMixin,
     LiveMixin,
     PaperSetupMixin,
+    UninstallMixin,
     LiveEngineMixin,
     AccountMixin,
 ):
@@ -389,6 +392,7 @@ class DataWorker(
         vault: SecretStore | None = None,
         real_vault: bool = False,
         exchange_transport: UpbitTransport | None = None,
+        uninstall: UninstallHooks | None = None,
     ) -> None:
         """`vault`는 업비트 키의 보관소다(M5 명세 3.8). `None`이고 `real_vault`가 참이면(조립)
         자료 스레드가 처음 쓸 때 진짜 보관소를 만들고, 거짓이면 키가 없는 것으로 본다(보관소를
@@ -397,6 +401,7 @@ class DataWorker(
         self._send = send
         self._book = book
         self._init_live(vault, real_vault, exchange_transport)
+        self._uninstall_hooks = uninstall
         self._init_live_engine()
         self._init_account()
         self._init_trade(min_order)
@@ -634,7 +639,7 @@ class DataWorker(
 
     def _post(self, update: UiUpdate) -> None:
         if isinstance(update, SettingsView):
-            update = self._with_funds_flags(update)
+            update = self._with_uninstall_block(self._with_funds_flags(update))
         if isinstance(update, CoinView):
             if self._chosen() is None:
                 return  # 봉 단위가 저장되지 않은 동안은 `CoinView`를 보내지 않는다(3.5.4).
@@ -903,6 +908,8 @@ class DataWorker(
             return
         if isinstance(task, SaveLiveTask):
             self._guard(lambda: self._do_save_live(task), STAGE_SETTINGS_SAVE)
+        elif isinstance(task, StartUninstallTask):
+            self._guard(lambda: self._do_start_uninstall(task), STAGE_SETTINGS_SAVE)
         elif isinstance(task, RestartPaperTask):
             self._guard(self._do_restart_paper, STAGE_SETTINGS_SAVE)
         elif isinstance(task, _SaveTask):
