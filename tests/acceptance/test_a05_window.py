@@ -67,7 +67,7 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             assert widget.objectName() == object_name
             texts = _texts(widget)
             if screen_id is ScreenId.GUIDE:
-                title = "처음 설정"  # 화면(`ui/`)은 사용 안내 화면(화면 일)이 올 때까지 단계 화면 그대로
+                title = "처음 설정"  # 사용 안내 화면이 올 때까지 `ui/`는 단계 화면 그대로
             assert title in texts
             # M1 명세 3.1: 처음 설정, 현황, 설정 자리는 설계서대로 채워져 빈 글이 없다.
             # 보고서도 2단계에서, 기록도 3단계에서 채워진다.
