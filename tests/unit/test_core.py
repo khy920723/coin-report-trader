@@ -32,7 +32,7 @@ def test_constants() -> None:
 
 def test_screen_ids_follow_screen_order() -> None:
     assert [s.value for s in ScreenId] == [
-        "first_setup",
+        "guide",
         "status",
         "paper",
         "live",
@@ -48,7 +48,7 @@ def test_screen_ids_follow_screen_order() -> None:
 def test_screen_titles() -> None:
     assert list(SCREEN_TITLES) == list(ScreenId)
     assert list(SCREEN_TITLES.values()) == [
-        "처음 설정", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정",
+        "사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정",
     ]  # fmt: skip
 
 

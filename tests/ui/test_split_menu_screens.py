@@ -174,7 +174,7 @@ def _done(window, coins=COINS, live: LiveSettings | None = None) -> None:
 def test_the_sidebar_has_eight_screens_in_order(window):
     nav = _find(window, QWidget, "screenNav")
     assert [nav.item(i).text() for i in range(nav.count())] == [
-        "처음 설정",
+        "사용 안내",
         "현황",
         "모의매매",
         "매매(실거래)",

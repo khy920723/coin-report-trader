@@ -394,7 +394,7 @@ def test_the_nav_names_have_no_count_and_the_band_is_the_only_place_for_it(windo
     )
     nav = _find(window, QListWidget, "screenNav")
     assert [nav.item(i).text() for i in range(nav.count())] == [
-        "처음 설정",
+        "사용 안내",
         "현황",
         "모의매매",
         "매매(실거래)",

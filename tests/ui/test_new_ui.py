@@ -358,7 +358,7 @@ def test_the_screen_list_has_line_icons_and_the_same_texts_and_order(window):
     nav = window.findChild(QListWidget, "screenNav")
     assert nav is not None
     assert [nav.item(i).text() for i in range(nav.count())] == [
-        "처음 설정",
+        "사용 안내",
         "현황",
         "모의매매",
         "매매(실거래)",

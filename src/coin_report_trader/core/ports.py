@@ -19,6 +19,7 @@ from coin_report_trader.core.exchange import (
     ExchangeAccount,
     ExchangeRules,
     LiveSettings,
+    LiveTradeSettings,
     OrderSnapshot,
     PlaceResult,
 )
@@ -401,6 +402,19 @@ class UiActions(Protocol):
     def delete_webhook(self, category: AlertCategory) -> None: ...
 
     def send_test(self, category: AlertCategory) -> None: ...
+
+    def restart_paper_setup(self) -> None:
+        """모의매매를 처음부터 다시 시작한다(설정 위치 명세 3.6). 가상 원화, 가상 보유, 센 모의
+        회차를 비우고 처음 설정부터 다시 한다. 지난 거래 기록은 지우지 않는다. 결과는 상태 갱신
+        (`SettingsView`, `TradeStatusView`, `LiveStatusView`)으로 온다."""
+        ...
+
+    def save_live_settings(
+        self, settings: LiveTradeSettings, *, accept_below_stop: tuple[str, ...] = ()
+    ) -> None:
+        """실거래의 매매 설정을 저장한다(설정 위치 명세 3.8). 결과는 `SaveResult`와
+        `LiveTradeView`."""
+        ...
 
     def pause(self) -> None: ...
 

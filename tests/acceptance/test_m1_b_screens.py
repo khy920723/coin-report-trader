@@ -134,7 +134,7 @@ def go(window: Any, screen: ScreenId) -> None:
 
 def first_setup(window: Any) -> Any:
     """처음 설정의 단계 화면(`SetupScreen`)."""
-    return find(window, QWidget, "screen_first_setup")
+    return find(window, QWidget, "screen_guide")
 
 
 def shown(window: Any, kind: type, name: str) -> bool:

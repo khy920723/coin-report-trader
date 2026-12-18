@@ -479,7 +479,7 @@ def test_b38_an_old_record_stays_on_first_setup_until_a_unit_is_chosen(
         if not app.idle():
             return False
         window = app.window
-        screen = window.findChild(QWidget, "screen_first_setup")
+        screen = window.findChild(QWidget, "screen_guide")
         if screen is None or not screen.flow.isVisibleTo(window):
             return False
         if screen.flow.coin_step.picks() != (AAA,):  # 저장된 값이 채워질 때까지
