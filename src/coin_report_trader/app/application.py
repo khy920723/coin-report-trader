@@ -38,6 +38,7 @@ from coin_report_trader.storage.settings import read_last_app_version, write_las
 if TYPE_CHECKING:
     from .single_instance import Started
 
+from .crash_dump import CrashDump
 from .services import Services, resolve_clock
 from .startup_errors import append_line, startup_line
 
@@ -161,8 +162,10 @@ def _run(
         raise
     clock = resolve_clock(services)
     code = 1
+    crash = CrashDump()
     try:
         log.info("시작: 버전 %s, 자료 폴더 %s", __version__, display_path(paths.root))
+        crash.start(paths.logs_dir)
         if instance is not None and instance.note:
             log.warning("%s", instance.note)  # 그대로 켠다(한 번 더 켜기만 막지 못한다)
         try:
@@ -171,6 +174,7 @@ def _run(
         except Exception as exc:
             _record_startup_error(paths, clock, exc)
             raise
+        log.info("자료 확인을 마쳤습니다. 창을 만듭니다")
         code = _run_window(paths, argv, services, clock, instance)
         return code
     except Exception as exc:
@@ -178,6 +182,7 @@ def _run(
         raise
     finally:
         log.info("종료: 코드 %s", code)
+        crash.stop()
         remove_log_handler(handler)
 
 
@@ -197,18 +202,32 @@ def _migrate_database(paths: AppPaths, clock: Clock, app_version: str) -> None:
     더 새 DB의 점검(`_check_database`) 뒤, `migrate` 앞에 사본을 만든다. 새 판을 처음 켜면
     `before-v{판}-…db` 하나이고(스키마도 올려야 하면 올리기 전의 DB를 담는다), 같은 판이면 올려야
     할 때만 `before-schema-…db`다. 사본을 만들지 못하면 올리지 않고 `StorageError`로 끝난다(창을
-    띄우지 못한 오류, A-29 "켜기"). `migrate` 뒤 `last_app_version`을 쓰고, 쓰지 못하면 로그에
-    가린 글을 남기고 그대로 켠다(알림도 오류 멈춤도 없다).
+    띄우지 못한 오류, A-29 "켜기"). 사본이 끝나면 곧바로(`migrate` 앞) `last_app_version`을 쓴다.
+    새 DB는 설정 표가 없어 `migrate` 뒤에 쓴다. 쓰지 못하면 로그에 가린 글을 남기고 그대로 켠다
+    (알림도 오류 멈춤도 없다).
     """
     with contextlib.closing(open_database(paths.database_file)) as conn:
         last_version = read_last_app_version(conn) if schema_version(conn) >= 1 else None
-        copy_before_start(conn, paths.root / BACKUPS_FOLDER, clock.now(), app_version, last_version)
-        migrate(conn)
+        log.info("판 비교: 마지막으로 켠 판 %s, 지금 판 %s", last_version or "없음", app_version)
+        copied = copy_before_start(
+            conn, paths.root / BACKUPS_FOLDER, clock.now(), app_version, last_version
+        )
+        if copied is not None:
+            log.info("올리기 전의 사본을 만들었습니다: %s", copied.name)
+        fresh = schema_version(conn) < 1  # 새 DB는 설정 표가 없어 올린 뒤에 쓴다
+        if fresh:
+            migrate(conn)
         if last_version != app_version:
+            # 사본이 끝나면 곧바로 쓴다. 뒤의 일이 어디서 멈추어도 새 판을 처음 켜는 길을 다시
+            # 타지 않는다(스키마 올리기의 사본은 그 번호로 따로 가른다).
             try:
                 write_last_app_version(conn, app_version)
+                log.info("마지막으로 켠 판을 %s로 썼습니다", app_version)
             except StorageError as exc:
                 log.warning("마지막으로 켠 판을 쓰지 못했습니다: %s", describe_error(exc))
+        if not fresh:
+            migrate(conn)
+        log.info("스키마 번호를 확인했습니다")
 
 
 def _record_startup_error(paths: AppPaths, clock: Clock, exc: Exception) -> None:
@@ -296,12 +315,14 @@ def _run_window(
         bridge.set_apply(window.apply)
         if instance is not None:
             instance.set_window(window)
+        log.info("창을 만들었습니다")
         window.show()
     except Exception as exc:
         if bridge is not None:
             bridge.release()
         _record_startup_error(paths, clock, exc)
         raise
+    log.info("자료 스레드를 시작합니다")
     worker.start()
     sender.start()
     try:
