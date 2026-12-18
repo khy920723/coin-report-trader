@@ -26,6 +26,7 @@ from coin_report_trader.core import (
     SettingsView,
 )
 from coin_report_trader.core.exchange import LiveSettings
+from coin_report_trader.core.trade import TradeMethod
 from coin_report_trader.storage import trading as trade_store
 
 
@@ -258,3 +259,128 @@ def test_restart_is_ignored_in_live_mode(build: Callable[..., LiveRig]) -> None:
     rig.worker.restart_paper_setup()
     rig.settle()
     assert rig.query("SELECT COUNT(*) FROM paper_accounts") == [(1,)]
+
+
+def test_after_a_restart_the_final_setup_save_releases_the_pause_and_makes_a_new_account(
+    build: Callable[..., LiveRig],
+) -> None:
+    rig = started(build(paused=False))
+    view = rig.sink.of(SettingsView)[-1]
+    rig.worker.restart_paper_setup()
+    rig.settle()
+    assert rig.query("SELECT COUNT(*) FROM paper_accounts") == [(0,)]
+    assert view.trade is not None
+    rig.worker.save_settings(
+        view.coins,
+        view.retention_days,
+        first_setup=True,
+        candle_unit=view.candle_unit,
+        candle_count=view.candle_count,
+        ai_choices=view.ai_choices,
+        trade=view.trade,
+    )
+    rig.settle()
+    assert last_result(rig).ok is True
+    assert rig.sink.of(SettingsView)[-1].first_setup_done is True
+    assert rig.query("SELECT COUNT(*) FROM paper_accounts") == [(1,)]
+    assert rig.query("SELECT COUNT(*) FROM pauses WHERE released_utc IS NULL") == [(0,)]
+
+
+def test_the_pause_and_resume_actions_work_in_live_mode_like_the_status_strip(
+    build: Callable[..., LiveRig],
+) -> None:
+    rig = started(build(paused=False, mode=Mode.LIVE))
+    rig.worker.pause()
+    rig.settle()
+    assert rig.query("SELECT mode, kind FROM pauses WHERE released_utc IS NULL") != []
+    assert status(rig).live_budget_editable is True
+    rig.worker.resume_user()
+    rig.settle()
+    assert rig.query("SELECT COUNT(*) FROM pauses WHERE released_utc IS NULL") == [(0,)]
+    assert status(rig).live_budget_editable is False
+
+
+def with_method(rig: LiveRig, method: TradeMethod) -> LiveTradeSettings:
+    base = settings_with(rig)
+    assert base.trade is not None
+    coin = replace(base.trade.coin(AAA), method=method)
+    trade = replace(base.trade, coin_settings={**base.trade.coin_settings, AAA: coin})
+    return replace(base, trade=trade)
+
+
+def test_running_live_refuses_a_method_change_without_enough_paper_rounds(
+    build: Callable[..., LiveRig],
+) -> None:
+    rig = started(build(paused=False, mode=Mode.LIVE))
+    rig.worker.save_live_settings(with_method(rig, TradeMethod.MEAN_REVERSION))
+    rig.settle()
+    result = last_result(rig)
+    assert result.ok is False
+    assert f"live_coin_ratio:{AAA}" in result.field_errors
+    assert "모의 회차" in result.field_errors[f"live_coin_ratio:{AAA}"]
+
+
+def test_a_method_change_is_saved_when_live_is_paused(build: Callable[..., LiveRig]) -> None:
+    rig = started(build(paused=True, mode=Mode.LIVE))
+    rig.worker.save_live_settings(with_method(rig, TradeMethod.MEAN_REVERSION))
+    rig.settle()
+    assert last_result(rig).ok is True
+
+
+def test_the_running_live_engine_reads_the_saved_live_values(build: Callable[..., LiveRig]) -> None:
+    rig = started(build(paused=True, mode=Mode.LIVE))
+    saved = with_method(rig, TradeMethod.MEAN_REVERSION)
+    assert saved.trade is not None
+    stop = saved.trade.coin(AAA).stop_ratio + 1
+    coin = replace(saved.trade.coin(AAA), stop_ratio=stop)
+    trade = replace(saved.trade, coin_settings={**saved.trade.coin_settings, AAA: coin})
+    rig.worker.save_live_settings(replace(saved, trade=trade))
+    rig.settle()
+    assert last_result(rig).ok is True
+    run = rig.worker._trade()
+    assert run is not None
+    assert run.coin(AAA).stop_ratio == stop
+    assert run.coin(AAA).method is TradeMethod.MEAN_REVERSION
+    paper = rig.sink.of(SettingsView)[-1].trade
+    assert paper is not None
+    assert paper.coin(AAA).stop_ratio != stop
+
+
+def test_paper_mode_keeps_reading_the_paper_values(build: Callable[..., LiveRig]) -> None:
+    rig = started(build(paused=False))
+    saved = with_method(rig, TradeMethod.MEAN_REVERSION)
+    rig.worker.save_live_settings(saved)
+    rig.settle()
+    run = rig.worker._trade()
+    paper = rig.sink.of(SettingsView)[-1].trade
+    assert run is not None
+    assert paper is not None
+    assert run.coin(AAA).method is paper.coin(AAA).method
+
+
+def test_the_day_pnl_window_starts_after_the_last_paper_reset(
+    build: Callable[..., LiveRig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from coin_report_trader.app import trade_round
+
+    rig = started(build(paused=False))
+    seen: list[datetime] = []
+
+    def fake_pnl(conn: object, mode: Mode, *, start: datetime, end: datetime) -> Decimal:
+        seen.append(start)
+        return Decimal(0)
+
+    monkeypatch.setattr(trade_round.trade_store, "realized_pnl_between", fake_pnl)
+    day_start = datetime(2026, 1, 5, tzinfo=UTC)
+    day_end = datetime(2026, 1, 6, tzinfo=UTC)
+    reset = datetime(2026, 1, 5, 6, tzinfo=UTC)
+    monkeypatch.setattr(rig.worker, "_last_paper_reset", lambda: reset)
+    rig.worker._day_pnl(Mode.PAPER, day_start, day_end)
+    rig.worker._day_pnl(Mode.LIVE, day_start, day_end)
+    assert seen[0] > reset
+    assert seen[1] == day_start  # 실거래는 모의 다시 시작의 영향이 없다
+    monkeypatch.setattr(rig.worker, "_last_paper_reset", lambda: datetime(2026, 1, 4, tzinfo=UTC))
+    rig.worker._day_pnl(Mode.PAPER, day_start, day_end)
+    assert seen[2] == day_start  # 앞날의 다시 시작은 오늘 창을 줄이지 않는다

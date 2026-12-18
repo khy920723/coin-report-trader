@@ -620,6 +620,7 @@ class RecordsMixin:
                 account=self._db_account(),
                 prices=prices,
                 funds=funds,
+                reset_at=self._last_paper_reset(),
             )
         except StorageError as exc:
             log.warning("모의 성적을 셈하지 못했습니다: %s", exc)

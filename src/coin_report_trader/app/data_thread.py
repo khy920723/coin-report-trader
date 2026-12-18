@@ -1209,6 +1209,7 @@ class DataWorker(
             error = self._register_autostart() if task.autostart else self._remove_autostart()
             new = replace(new, autostart_error=error)
         self._settings = new
+        self._live_run_cache = None  # 실거래 매매 설정은 코인이 바뀌면 다시 읽는다
         if unit_changed:
             self._reached_oldest.clear()
             self._last_stats.clear()
@@ -1217,6 +1218,8 @@ class DataWorker(
         self._rules.a29_succeeded(STAGE_SETTINGS_SAVE, None)
         self._post(SaveResult(SAVE_TARGET_SETTINGS, True, SETTINGS_SAVED))
         self._post(new)
+        if first_trade:
+            self._release_restart_pause()  # 다시 시작이 건 멈춤을 푼다(모의매매 설정 명세 3.6)
         if first_trade:  # 3단계 처음 설정을 마침: 대조와 손절 점검을 한 번 하고 1분 점검을 켠다
             self._guard(self._trade_startup, STAGE_RECONCILE)
             self._guard(self._backup_check, STAGE_BACKUP)

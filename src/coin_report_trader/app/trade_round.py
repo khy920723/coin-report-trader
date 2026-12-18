@@ -317,6 +317,10 @@ class TradeMixin:
         settings = self._settings
         if settings is None or not settings.first_setup_done:
             return None
+        if self._mode is Mode.LIVE:
+            chosen = self._live_run_settings()  # 거래가 모드별 매매 설정을 쓴다(`settings_for`)
+            if chosen is not None:
+                return chosen.apply()
         trade: TradeSettings | None = settings.trade
         live = settings.live
         if (
@@ -329,8 +333,20 @@ class TradeMixin:
             return live.apply(trade)
         return trade
 
+    def _day_pnl(self, mode: Mode, start: datetime, end: datetime) -> Decimal:
+        """하루 실현 손익. 모의매매는 마지막 `paper_reset` 뒤의 체결만 센다(처음부터 다시 시작.
+        모의매매 설정 명세 3.6)."""
+        reset = self._last_paper_reset() if mode is Mode.PAPER else None
+        if reset is not None and reset > start:
+            start = reset + timedelta(microseconds=1)
+        return trade_store.realized_pnl_between(self._conn, mode, start=start, end=end)
+
     def _trade_coins(self) -> tuple[str, ...]:
         settings = self._settings
+        if settings is not None and self._mode is Mode.LIVE:
+            chosen = self._live_run_settings()
+            if chosen is not None:
+                return tuple(chosen.coins)
         return () if settings is None else tuple(settings.coins)
 
     def _db_account(self) -> PaperAccount:
@@ -760,7 +776,7 @@ class TradeMixin:
         """하루 손실 한도(5.5절): 닿았으면 프로그램이 건 매수 주문을 취소하고 A-12(하루에 한 번)."""
         now = self._clock.now()
         start, end = _day_bounds(now)
-        pnl = trade_store.realized_pnl_between(self._conn, self._mode, start=start, end=end)
+        pnl = self._day_pnl(self._mode, start, end)
         if pnl > -trade.daily_loss_limit:
             return False
         for order in trade_store.list_open_orders(self._conn, self._mode):
@@ -1229,9 +1245,7 @@ class TradeMixin:
         context = BuyContext(
             account=account,
             open_orders=tuple(order for order in opens if order.market in trade.coin_ratios),
-            day_realized_pnl=trade_store.realized_pnl_between(
-                self._conn, mode, start=start, end=end
-            ),
+            day_realized_pnl=self._day_pnl(mode, start, end),
             caution=self._cautions.get(market, False),
             settings_check_failed=self._settings_blocked,
             last_order_utc=trade_store.last_order_time(self._conn, mode, market),
@@ -1367,7 +1381,7 @@ class TradeMixin:
         now = self._clock.now()
         opens = trade_store.list_open_orders(self._conn, self._mode)
         start, end = _day_bounds(now)
-        pnl = trade_store.realized_pnl_between(self._conn, self._mode, start=start, end=end)
+        pnl = self._day_pnl(self._mode, start, end)
         reached = pnl <= -trade.daily_loss_limit
         for market in self._trade_coins():
             self._post(self._coin_trade_view(market, account, opens, trade, reached, now))

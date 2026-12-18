@@ -6,6 +6,7 @@
 
 import logging
 from dataclasses import dataclass, replace
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
 
@@ -20,6 +21,7 @@ from coin_report_trader.core.exchange import (
     ExchangeAccount,
     LiveTradeSettings,
     live_block_budget_too_big,
+    live_block_not_enough_rounds,
 )
 from coin_report_trader.core.texts import (
     SETTINGS_SAVE_FAILED,
@@ -39,12 +41,22 @@ from coin_report_trader.storage.live_trade import (
     restart_paper_setup as store_restart_paper_setup,
 )
 from coin_report_trader.storage.settings import read_settings
+from coin_report_trader.trading.live import (
+    SettingEvent,
+    last_paper_reset,
+    live_edit_blocks,
+    pause_paper_for_live,
+)
+from coin_report_trader.trading.paper import (
+    FundsError,
+    FundsErrorKind,
+    paper_funds_change,
+)
+from coin_report_trader.trading.risk.pause import release_user
 
 from .live_flow import (
     LIVE_KEY_BUDGET,
     TEXT_CONNECT_FAILED,
-    TEXT_NEW_COIN_LIVE,
-    TEXT_PAPER_ONLY,
     TEXT_PRICE_UNREAD,
     live_ratio_key,
 )
@@ -156,14 +168,24 @@ class PaperSetupMixin:
         return replace(view, funds_editable=editable, funds_floor=floor)
 
     def _check_funds_change(self, current: SettingsView, new_funds: Decimal | None) -> bool:
-        """가상 자금을 줄일 수 있는지 미리 본다. 안 되면 칸의 글로 결과를 보내고 거짓이다."""
+        """가상 자금이 바뀌면 거래 쪽 경계 함수(`paper_funds_change`)로 미리 본다. 안 되면 칸의
+        글로 결과를 보내고 거짓이다."""
         if new_funds is None or current.trade is None:
             return True
         if new_funds == current.trade.paper_funds or not self._funds_flags()[0]:
             return True
-        floor = paper_funds_floor(self._conn)
-        if floor is not None and new_funds < current.trade.paper_funds and new_funds < floor:
-            self._post_result(False, None, {FUNDS_FIELD: text_funds_too_low(floor)})
+        account = trade_store.read_paper_account(self._conn, Mode.PAPER)
+        if account is None:
+            return True
+        outcome = paper_funds_change(
+            current.trade.paper_funds, new_funds, account.krw, account.locked_krw
+        )
+        if isinstance(outcome, FundsError):
+            if outcome.kind is FundsErrorKind.TOO_LOW and outcome.floor is not None:
+                text = text_funds_too_low(outcome.floor)
+            else:
+                text = TEXT_BUDGET_RANGE
+            self._post_result(False, None, {FUNDS_FIELD: text})
             return False
         return True
 
@@ -208,9 +230,9 @@ class PaperSetupMixin:
             self._save_failed(exc)
             return
         if self._mode is Mode.LIVE and not self._pause.user:
-            refused = self._live_running_refusal(current, saved, settings)
+            refused = self._live_running_refusal(saved, settings)
             if refused is not None:
-                self._post_result(False, *refused)
+                self._post_result(False, None, refused)
                 return
         elif self._mode is Mode.LIVE and not self._check_budget_raise(saved, settings):
             return
@@ -225,6 +247,7 @@ class PaperSetupMixin:
             self._emit_unexpected(STAGE_SETTINGS_SAVE, None, exc)  # type: ignore[attr-defined]
             return
         self._settings = replace(current, live=stored.live)
+        self._live_run_cache = None
         self._rules.a29_succeeded(STAGE_SETTINGS_SAVE, None)  # type: ignore[attr-defined]
         self._post_result(True, SETTINGS_SAVED)
         self._post(self._settings)  # type: ignore[attr-defined]
@@ -232,37 +255,33 @@ class PaperSetupMixin:
         self._post_live_views()  # type: ignore[attr-defined]
 
     def _live_running_refusal(
-        self, current: SettingsView, saved: LiveTradeSettings, new: LiveTradeSettings
-    ) -> tuple[str | None, dict[str, str]] | None:
-        """실거래가 도는 동안 받지 않는 바뀜. 거래 쪽의 편집 규칙(N 규칙)이 없어 이 단계에서는
-        코인, 봉 단위, 매매 방식, 봉 개수, 예산의 바뀜을 받지 않는다."""
-        if tuple(new.coins) != tuple(current.coins):
-            return TEXT_NEW_COIN_LIVE, {}
-        if new.candle_unit != saved.candle_unit:
-            return TEXT_PAPER_ONLY, {}
+        self, saved: LiveTradeSettings, new: LiveTradeSettings
+    ) -> dict[str, str] | None:
+        """실거래가 돌고 있을 때 받지 않는 바뀜(설정 위치 명세 3.8): 예산과 코인별 투자 비율의
+        바뀜(코인 묶음이 같을 때. 코인을 더하거나 빼면 비율이 새로 정해진다), 그리고 더하거나
+        방식을 바꾼 코인의 센 모의 회차가 N 미만인 것(거래 쪽 `live_edit_blocks`). 칸 이름으로
+        글을 돌려주고, 받아도 되면 `None`."""
+        errors: dict[str, str] = {}
         if new.live.budget != saved.live.budget:
-            return None, {LIVE_KEY_BUDGET: TEXT_LIVE_BUDGET_RUNNING}
-        ratio_errors = {
-            live_ratio_key(coin): TEXT_LIVE_RATIO_RUNNING
-            for coin in new.coins
-            if new.live.coin_ratios.get(coin) != saved.live.coin_ratios.get(coin)
-        }
-        if ratio_errors:
-            return None, ratio_errors
-        if new.trade is not None and saved.trade is not None:
+            errors[LIVE_KEY_BUDGET] = TEXT_LIVE_BUDGET_RUNNING
+        if tuple(new.coins) == tuple(saved.coins):
             for coin in new.coins:
-                old_coin = saved.trade.coin_settings.get(coin)
-                new_coin = new.trade.coin_settings.get(coin)
-                if (old_coin is None) != (new_coin is None):
-                    return TEXT_PAPER_ONLY, {}
-                if (
-                    old_coin is not None
-                    and new_coin is not None
-                    and (old_coin.method, old_coin.candle_count)
-                    != (new_coin.method, new_coin.candle_count)
-                ):
-                    return TEXT_PAPER_ONLY, {}
-        return None
+                if new.live.coin_ratios.get(coin) != saved.live.coin_ratios.get(coin):
+                    errors[live_ratio_key(coin)] = TEXT_LIVE_RATIO_RUNNING
+        if errors:
+            return errors
+        if new.trade is None:
+            return None
+        counts, rounds_n = self._live_counts(  # type: ignore[attr-defined]
+            new.trade, tuple(new.coins)
+        )
+        short = live_edit_blocks(saved, new, counts, rounds_n, running=True)
+        if not short:
+            return None
+        return {
+            live_ratio_key(coin): live_block_not_enough_rounds(coin, counts.get(coin, 0), rounds_n)
+            for coin in short
+        }
 
     def _check_budget_raise(self, saved: LiveTradeSettings, new: LiveTradeSettings) -> bool:
         """실거래가 멈춰 있을 때 예산을 올리면 계정 합과 견준다(3.8). 낮추거나 같으면 계정을
@@ -297,6 +316,53 @@ class PaperSetupMixin:
         self._post_result(False, SETTINGS_SAVE_FAILED)
         self._emit_save_failed(STAGE_SETTINGS_SAVE, None, exc)  # type: ignore[attr-defined]
 
+    # --- 모드별 매매 설정(3.11의 `settings_for`)과 다시 시작 뒤의 셈 ---------------------------
+
+    def _live_run_settings(self) -> LiveTradeSettings | None:
+        """실거래가 도는 동안 쓰는 실거래 매매 설정. 저장된 것이 있고 다 있으며 고른 코인이
+        모의매매의 코인 안에 들 때만 값이 있다(아니면 `None`이고 예전처럼 모의 값에 실거래의
+        예산·비율·한도를 얹는다). 저장·다시 시작에서 비운다."""
+        cache = getattr(self, "_live_run_cache", None)
+        if cache is not None:
+            return cache[0]
+        found: LiveTradeSettings | None = None
+        if self._conn is not None and self._settings is not None:
+            try:
+                view = read_live_trade(self._conn)
+            except StorageError as exc:
+                log.warning("실거래 매매 설정을 읽지 못했습니다: %s", exc)
+                return None
+            chosen = view.settings
+            if (
+                view.saved
+                and chosen.trade is not None
+                and chosen.complete()
+                and set(chosen.coins) <= set(self._settings.coins)
+            ):
+                found = chosen
+        self._live_run_cache = (found,)
+        return found
+
+    def _last_paper_reset(self) -> datetime | None:
+        """마지막 `paper_reset`의 때(모의매매 줄만). 없으면 `None`."""
+        if self._conn is None:
+            return None
+        try:
+            events = trade_store.list_setting_events(self._conn, Mode.PAPER)
+        except StorageError:
+            return None
+        return last_paper_reset(
+            SettingEvent(kind=e.kind, market=e.market, utc=e.utc, mode=e.mode) for e in events
+        )
+
+    def _release_restart_pause(self) -> None:
+        """처음 설정을 다시 마칠 때 다시 시작이 건 사용자 멈춤을 푼다(모의매매 설정 명세 3.6,
+        K7). 처음 설정 전에는 멈춤을 걸 길이 다시 시작뿐이다."""
+        if not self._pause.user:
+            return
+        self._pause = release_user(self._pause)
+        self._release_pause("user")  # type: ignore[attr-defined]
+
     # --- 처음부터 다시 시작(3.6) ---------------------------------------------------------------
 
     def _do_restart_paper(self) -> None:
@@ -310,11 +376,16 @@ class PaperSetupMixin:
             return
         self._do_pause(sell_all=False)  # type: ignore[attr-defined]
         try:
-            open_orders = trade_store.list_open_orders(self._conn, Mode.PAPER)
+            stopped = pause_paper_for_live(  # 거래 쪽의 모의 정지: 남은 주문을 다시 취소해 본다
+                self._pause,
+                trade_store.list_open_orders(self._conn, Mode.PAPER),
+                self._cancel_order,  # type: ignore[attr-defined]
+                cancel_when_paused=True,
+            )
         except StorageError as exc:
             self._restart_failed(exc)
             return
-        if open_orders:
+        if stopped.uncanceled:
             self._post_result(False, TEXT_RESTART_OPEN_ORDERS, target=SAVE_TARGET_PAPER_RESTART)
             return
         try:
@@ -324,6 +395,7 @@ class PaperSetupMixin:
             self._restart_failed(exc)
             return
         self._settings = stored
+        self._live_run_cache = None
         self._rules.a29_succeeded(STAGE_SETTINGS_SAVE, None)  # type: ignore[attr-defined]
         self._post(self._settings)  # type: ignore[attr-defined]
         self._post_pause_views()  # type: ignore[attr-defined]
