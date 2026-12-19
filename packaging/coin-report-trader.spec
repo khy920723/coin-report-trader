@@ -45,6 +45,8 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 APP_NAME = "coin-report-trader"
+UNINSTALL_NAME = "uninstall"
+EXE_SUFFIX = ".exe" if sys.platform == "win32" else ""
 PACKAGE = "coin_report_trader"
 ROOT = Path(SPECPATH).resolve().parent
 SRC = ROOT / "src"
@@ -519,12 +521,10 @@ packages = third_party_licenses(
 
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    [],
+# 앱(`coin-report-trader`)과 지우기 파일(`uninstall`)이 같은 스크립트(`launcher.py`)와 같은 판 정보를
+# 쓴다. 어느 쪽인지는 실행 파일 이름으로 고른다(지우기 명세 3.7).
+exe_options = dict(
     exclude_binaries=True,
-    name="coin-report-trader",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -537,8 +537,11 @@ exe = EXE(
     entitlements_file=None,
     version=version_resource(VERSION_FIELDS) if sys.platform == "win32" else None,
 )
+exe = EXE(pyz, a.scripts, [], name="coin-report-trader", **exe_options)
+uninstall_exe = EXE(pyz, a.scripts, [], name="uninstall", **exe_options)
 coll = COLLECT(
     exe,
+    uninstall_exe,
     a.binaries,
     a.datas,
     strip=False,
@@ -546,6 +549,7 @@ coll = COLLECT(
     upx_exclude=[],
     name="coin-report-trader",
 )
+
 
 # COLLECT가 폴더를 만든 뒤에 고지와 목록을 쓴다.
 dist_dir = Path(coll.name)
@@ -557,9 +561,20 @@ qt_tls_left = qt_tls_left_in(contents, qt_openssl_names)
 if qt_tls_left:
     raise SystemExit("Qt의 TLS 플러그인이나 OpenSSL이 번들에 남았습니다:\n  " + "\n  ".join(qt_tls_left))
 
+# 지우기 파일이 앱 exe 옆에 있고 같은 `_internal`을 쓰는지 본다(지우기 명세 3.7). 없으면 빌드를 멈춘다.
+for _name in (APP_NAME, UNINSTALL_NAME):
+    if not (dist_dir / f"{_name}{EXE_SUFFIX}").is_file():
+        raise SystemExit(f"{_name}{EXE_SUFFIX}가 {dist_dir.name} 폴더에 없습니다.")
+if not contents.is_dir() or contents == dist_dir:
+    raise SystemExit("두 exe가 함께 쓸 _internal 폴더가 없습니다.")
+
 # 빌드한 exe의 판 정보를 다시 읽어 본다(M1 명세 3.15). 다르거나 읽지 못하면 빌드를 멈춘다.
 if sys.platform == "win32":
-    version_problems = version_info_problems(dist_dir / f"{APP_NAME}.exe", VERSION_FIELDS)
+    version_problems = [
+        f"{_name}: {problem}"
+        for _name in (APP_NAME, UNINSTALL_NAME)
+        for problem in version_info_problems(dist_dir / f"{_name}.exe", VERSION_FIELDS)
+    ]
     if version_problems:
         raise SystemExit("exe의 판 정보가 다릅니다:\n  " + "\n  ".join(version_problems))
     # Windows의 표준 출력은 한글을 쓰지 못할 수 있으므로(위 components.txt) ASCII로 찍는다.
@@ -629,3 +644,18 @@ shutil.copyfile(GUIDE_SOURCE, dist_dir / GUIDE_NAME)
 guide_problems = guide_copy_problems(GUIDE_SOURCE, dist_dir / GUIDE_NAME)
 if guide_problems:
     raise SystemExit("안내 문서를 묶음에 넣지 못했습니다: " + ", ".join(guide_problems))
+
+# 지우기 파일의 점검(지우기 명세 3.9). Windows에서 만든 `uninstall.exe`를 직접 켜서 `--self-test`와
+# `--dry-run`이 0으로 끝나는지 본다. 둘 다 아무것도 지우지 않는다(`--run`과 인자 없는 실행은 부르지 않는다).
+# 창 없는 exe는 표준 출력을 내지 않으므로 보관소 이름 여덟의 확인은 단위 시험(`test_plan_lists_names_and_touches_nothing`)이 맡는다.
+if sys.platform == "win32":
+    import subprocess
+
+    for _flag in ("--self-test", "--dry-run"):
+        try:
+            _done = subprocess.run([str(dist_dir / f"{UNINSTALL_NAME}.exe"), _flag], timeout=180, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SystemExit(f"uninstall.exe {_flag}를 돌리지 못했습니다: {type(exc).__name__}") from exc
+        if _done.returncode != 0:
+            raise SystemExit(f"uninstall.exe {_flag}가 {_done.returncode}로 끝났습니다.")
+        print(f"uninstall.exe {_flag}: ok", flush=True)

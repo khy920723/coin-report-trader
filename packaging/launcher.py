@@ -9,8 +9,27 @@
 """
 
 import sys
+from collections.abc import Callable
+from pathlib import PurePath
 
-from coin_report_trader.__main__ import main
+UNINSTALL_STEM = "uninstall"
+
+
+def pick_main(executable: str) -> Callable[[], int]:
+    """실행 파일의 이름으로 지우기 모드와 앱을 고른다(지우기 명세 3.7).
+
+    이름이 `uninstall`(대소문자 무시)이면 지우기 모드, 아니면 앱이다. 인자로는 고르지 않는다.
+    사용자가 파일을 옮기거나 이름을 바꾸면 앱으로 돈다. 고른 쪽만 import한다.
+    """
+    name = executable.replace("\\", "/").rsplit("/", 1)[-1]
+    if PurePath(name).stem.lower() == UNINSTALL_STEM:
+        from coin_report_trader.app.uninstall_main import main as uninstall_main
+
+        return uninstall_main
+    from coin_report_trader.__main__ import main as app_main
+
+    return app_main
+
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(pick_main(sys.executable)())
