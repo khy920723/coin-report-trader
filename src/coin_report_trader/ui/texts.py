@@ -7,7 +7,14 @@
 from decimal import Decimal
 from typing import Final
 
-from coin_report_trader.core import CANDLE_COUNTS, INSUFFICIENT_TEXT, CandleUnit, HistoryTab
+from coin_report_trader.core import (
+    CANDLE_COUNTS,
+    INSUFFICIENT_TEXT,
+    CandleUnit,
+    HistoryTab,
+    UninstallBlock,
+)
+from coin_report_trader.core import texts as core_texts
 
 # --- 빈 화면(M0 명세 2절) ---
 EMPTY_BODY: Final = "이 화면은 아직 비어 있습니다."
@@ -1083,3 +1090,24 @@ GUIDE_GO_STEPS: Final = {2: "Paper", 3: "Paper", 5: "Status", 6: "Paper", 7: "Li
 
 def guide_progress_text(number: int, name: str) -> str:
     return f"{number}/{GUIDE_STEP_COUNT} · {name}"
+
+
+# --- 프로그램 지우기(프로그램 지우기 명세 3.2, 3.5, 3.6. 글은 core/texts.py의 것을 쓴다) ---
+
+UNINSTALL_GROUP_TITLE: Final = "프로그램 지우기"
+UNINSTALL_BLOCK_TEXTS: Final = {
+    UninstallBlock.LIVE_ON: core_texts.UNINSTALL_BLOCK_LIVE_ON,
+    UninstallBlock.LIVE_ORDERS_OPEN: core_texts.UNINSTALL_BLOCK_LIVE_ORDERS,
+    UninstallBlock.SETTINGS_UNREADABLE: core_texts.UNINSTALL_BLOCK_UNREADABLE,
+    UninstallBlock.NO_UNINSTALLER: core_texts.UNINSTALL_BLOCK_NO_UNINSTALLER,
+}
+UNINSTALL_TITLE: Final = core_texts.UNINSTALL_TITLE
+UNINSTALL_ACTION: Final = core_texts.UNINSTALL_ACTION
+UNINSTALL_CANCEL: Final = core_texts.UNINSTALL_CANCEL
+UNINSTALL_NOTICE: Final = core_texts.UNINSTALL_NOTICE
+UNINSTALL_DATA_CHECK: Final = core_texts.UNINSTALL_DATA_CHECK
+UNINSTALL_DATA_EXTRA: Final = core_texts.UNINSTALL_DATA_EXTRA
+UNINSTALL_BLOCKED_TITLE: Final = core_texts.UNINSTALL_BLOCKED_TITLE
+UNINSTALL_BLOCKED_OK: Final = core_texts.UNINSTALL_BLOCKED_OK
+UNINSTALL_INFO: Final = core_texts.UNINSTALL_INFO
+UNINSTALL_BUTTON: Final = core_texts.UNINSTALL_BUTTON

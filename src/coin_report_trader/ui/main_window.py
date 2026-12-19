@@ -1,6 +1,8 @@
 """창 하나와 여덟 화면의 자리, 그리고 조립(`app`)과의 연결점(`MainWindow.apply`)."""
 
 import dataclasses
+import os
+import sys
 from collections.abc import Callable
 from datetime import date, datetime
 
@@ -30,6 +32,7 @@ from coin_report_trader.core import (
     SAVE_TARGET_EXPORT,
     SAVE_TARGET_REPORT,
     SAVE_TARGET_SETTINGS,
+    SAVE_TARGET_UNINSTALL,
     SCREEN_TITLES,
     WINDOW_TITLE,
     AccountState,
@@ -88,7 +91,12 @@ from coin_report_trader.core.texts import (
 )
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.account_screen import AccountScreen
-from coin_report_trader.ui.dialogs import ask_confirm, ask_live_confirm
+from coin_report_trader.ui.dialogs import (
+    ask_confirm,
+    ask_live_confirm,
+    ask_uninstall,
+    ask_uninstall_blocked,
+)
 from coin_report_trader.ui.guide_screen import GuideScreen
 from coin_report_trader.ui.help import HelpWindow, guide_path
 from coin_report_trader.ui.history_screen import HistoryScreen, history_day_of
@@ -143,6 +151,7 @@ from coin_report_trader.ui.texts import (
     STATUS_BEFORE_SETUP_MIDDLE,
     STATUS_PAUSED_MIDDLE,
     TRAY_TOOLTIP_NAME,
+    UNINSTALL_BLOCK_TEXTS,
     WEBHOOK_DELETE_TITLE,
     alert_clear_body,
     below_stop_body,
@@ -257,6 +266,7 @@ class MainWindow(QMainWindow):
         # 조립이 보낸 것을 모아 둔 값. 화면은 이 값에서 매번 새로 그린다.
         self._phase = Phase.READY if self._actions is None else Phase.WAITING
         self._saved: SettingsView | None = None
+        self._uninstall_message: Message | None = None
         self._first_settings_handled = False
         self._markets: MarketsView | None = None
         self._coin_views: dict[str, CoinView] = {}
@@ -422,6 +432,7 @@ class MainWindow(QMainWindow):
             lambda: select_screen(self, ScreenId.SETTINGS)
         )
         self._settings.save_requested.connect(self._on_settings_save)
+        self._settings.uninstall_requested.connect(self._on_uninstall)
         self._paper.form.retry_requested.connect(self._retry_markets)
         self._live.set_form.retry_requested.connect(self._retry_markets)
         self._paper.save_requested.connect(self._on_paper_save)
@@ -821,6 +832,9 @@ class MainWindow(QMainWindow):
                 self._restart_message = None
             self._update()
             return
+        if result.target == SAVE_TARGET_UNINSTALL:
+            self._on_uninstall_result(result)
+            return
         if result.target != SAVE_TARGET_SETTINGS:
             return
         if self._pending_saves:
@@ -884,6 +898,37 @@ class MainWindow(QMainWindow):
     def _on_setup_key(self, access: str, secret: str, created: date) -> None:
         """S8의 "키 넣기": 키 받기로만 넘긴다(3.7. 화면에 남기지 않는다)."""
         self._on_key_chosen(access, secret, created)
+
+    def _on_uninstall(self) -> None:
+        """"프로그램 지우기…"를 눌렀다(프로그램 지우기 명세 3.6): 막힘이 있으면 "지금은 지울 수
+        없습니다" 창, 없으면 확인 창. 확인 창의 "지우기"만 `start_uninstall`을 부른다."""
+        saved = self._saved
+        if self._actions is None or saved is None or self._phase is not Phase.READY:
+            return
+        self._uninstall_message = None
+        block = saved.uninstall_block
+        if block is not None:
+            ask_uninstall_blocked(self, UNINSTALL_BLOCK_TEXTS[block])
+            self._update()
+            return
+        program_dir = os.path.dirname(os.path.abspath(sys.executable))
+        delete_data = ask_uninstall(self, program_dir, self._context.data_dir_display)
+        self._update()
+        if delete_data is not None:
+            self._actions.start_uninstall(delete_data)
+
+    def _on_uninstall_result(self, result: SaveResult) -> None:
+        """지우기를 시작하지 못했다. 막힘 글이면 "지금은 지울 수 없습니다" 창, 그 밖의 글은 단추
+        아래에 보인다."""
+        text = result.message
+        if result.ok or not text:
+            self._uninstall_message = None
+        elif text in UNINSTALL_BLOCK_TEXTS.values():
+            self._uninstall_message = None
+            ask_uninstall_blocked(self, text)
+        else:
+            self._uninstall_message = Message(text, Tone.WARNING)
+        self._update()
 
     def _on_settings_save(self, days: int, autostart: bool | None, backup_days: int) -> None:
         """설정 화면의 "저장": 공통 값(알림 보관 기간, DB 백업, 윈도우 시작 시 실행)만 바꾸고
@@ -1780,7 +1825,13 @@ class MainWindow(QMainWindow):
         user_paused = status is not None and status.user_paused
         usable = self._phase is Phase.READY and done
         live_mode = self._settings_mode()
-        self._settings.render(phase=self._phase, done=done, message=self._settings_message())
+        self._settings.render(
+            phase=self._phase,
+            done=done,
+            message=self._settings_message(),
+            uninstall_block=self._saved.uninstall_block if self._saved is not None else None,
+            uninstall_message=self._uninstall_message,
+        )
         self._live.set_live_state(
             mode=live_mode,
             live_status=self._live_status,
@@ -1958,6 +2009,25 @@ def create_main_window(context: UiContext) -> MainWindow:
       쓸 수 없으면 둘째 줄이 더해져 두 줄이 "• "로 시작), 결과 글 `settingsAutostartMessage`
       (`SettingsView.autostart_error`가 있을 때만 보이고 `tone`이 "warning"). 쓸 수 없으면
       (`autostart_supported`가 거짓) 확인란은 흐리고 "저장"이 `autostart`를 넘기지 않는다.
+
+    프로그램 지우기(`ui/uninstall_group.py`, `ui/dialogs.py`. 프로그램 지우기 명세 3.2, 3.5, 3.6)의
+    `objectName`:
+
+    - 설정 자리의 묶음 `settingsUninstall`(안에 제목 `settingsUninstallTitle`, 안내 글
+      `settingsUninstallInfo`, 단추 `settingsUninstallButton`("프로그램 지우기…"), 막혔을 때만
+      보이는 글 `settingsUninstallReason`, 지우기를 시작하지 못했을 때의 '오류' 색 글
+      `settingsUninstallMessage`). 저장·되돌리기와 상관없다. 설정을 읽지 못함(`Phase.UNREADABLE`)과
+      `SettingsView.uninstall_block`이 `SETTINGS_UNREADABLE`, `NO_UNINSTALLER`이면 단추가 흐리고
+      그 글이 보인다. `LIVE_ON`, `LIVE_ORDERS_OPEN`이면 단추는 켜져 있고 글이 보이며, 누르면 확인
+      창 대신 "지금은 지울 수 없습니다" 창이 뜬다.
+    - 확인 창 SCR-06-14(`ask_uninstall`. 시험은 `ui.main_window.ask_uninstall`을 바꿔 건다): 창
+      `uninstallBox`, 줄 `uninstallRemoved`·`uninstallKept`·`uninstallNotice`, 칸
+      `uninstallDataCheck`(처음 값은 꺼짐), 칸을 켰을 때만 보이는 줄 `uninstallDataExtra`, 단추
+      `uninstallConfirm`("지우기")와 `uninstallCancel`("취소". 기본). "지우기"를 누르면
+      `UiActions.start_uninstall(delete_data)`를 부르고 취소하면 부르지 않는다.
+    - "지금은 지울 수 없습니다" 창(`ask_uninstall_blocked`): 창 `uninstallBlocked`, 단추
+      `uninstallBlockedOk`("확인"). `SaveResult.target`이 "uninstall"이고 글이 막힘 글이면 이 창이
+      뜨고, 그 밖의 글은 `settingsUninstallMessage`에 보인다.
 
     현황 자리(`screen_status`)의 `objectName`(`<m>`은 마켓 코드, 자세한 것은 `status_screen.py`):
 
