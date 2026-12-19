@@ -81,7 +81,7 @@ def _stats(market: str, **changes) -> BarStats:
 
 
 FIRST_SETUP_CARDS = 12
-SETTINGS_CARDS = 3
+SETTINGS_CARDS = 4
 
 
 def _filled(window):
@@ -258,8 +258,7 @@ def test_the_first_setup_and_settings_cards_are_the_counted_ones(window):
     # S2~S8의 카드 일곱, S7의 곁 카드 둘, S9의 요약, 꼭 읽을 글 둘(S9와 처음 설정을 마친 뒤)
     assert len(cards) == FIRST_SETUP_CARDS
     settings = screen_widget(window, ScreenId.SETTINGS)
-    # S2~S7의 카드 여섯(S1은 카드가 아니다), S7의 곁 카드 둘(업비트 키, 실거래 설정, 모드는
-    # 메뉴 나누기에서 매매(실거래) 화면으로 옮겼다)
+    # 공통 값 카드 셋(알림 보관, DB 백업, 그 밖)과 "프로그램 지우기" 카드 하나
     assert len(settings.findChildren(Card)) == SETTINGS_CARDS
     status = _filled(window) and screen_widget(window, ScreenId.STATUS)
     # 오늘 요약, 코인 카드 둘, 지금 회차, 모의 성적, 봉 통계 카드, 알림센터 카드(M3 명세 3.17.2).

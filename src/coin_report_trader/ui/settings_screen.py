@@ -13,6 +13,7 @@ from coin_report_trader.core import (
     SCREEN_TITLES,
     ScreenId,
     SettingsView,
+    UninstallBlock,
 )
 from coin_report_trader.core.texts import SETTINGS_SAVED
 from coin_report_trader.ui import theme
@@ -29,6 +30,7 @@ from coin_report_trader.ui.texts import (
     SAVE_TEXT,
     SETTINGS_INTRO,
 )
+from coin_report_trader.ui.uninstall_group import UninstallGroup
 from coin_report_trader.ui.widgets import make_label, set_dim, set_role, show_message
 
 PREFIX = "settings"
@@ -111,6 +113,7 @@ class SettingsScreen(QWidget):
     """
 
     save_requested = Signal(int, object, int)
+    uninstall_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -166,6 +169,9 @@ class SettingsScreen(QWidget):
         save_row.addWidget(self._revert)
         save_row.addWidget(self._save)
         layout.addLayout(save_row)
+        self._uninstall = UninstallGroup()  # 저장·되돌리기와 상관없는 묶음(3.6)
+        self._uninstall.requested.connect(self.uninstall_requested)
+        layout.addWidget(self._uninstall)
         layout.addStretch(1)
 
         self.values.changed.connect(self._update_save)
@@ -197,7 +203,17 @@ class SettingsScreen(QWidget):
     def set_confirm_handler(self, handler: Callable[[str, str, str], bool] | None) -> None:
         self.other_step.confirm_handler = handler
 
-    def render(self, *, phase: Phase, done: bool, message: Message | None) -> None:
+    def render(
+        self,
+        *,
+        phase: Phase,
+        done: bool,
+        message: Message | None,
+        uninstall_block: UninstallBlock | None = None,
+        uninstall_message: Message | None = None,
+    ) -> None:
+        """`uninstall_block`은 마지막으로 받은 `SettingsView`의 값이다. 설정을 읽지 못했으면
+        (`Phase.UNREADABLE`) 막힘 판정을 못 하므로 `SETTINGS_UNREADABLE`로 본다."""
         self._phase = phase
         self._done = done
         active = phase is Phase.READY and done
@@ -218,6 +234,11 @@ class SettingsScreen(QWidget):
         self._message.style().unpolish(self._message)
         self._message.style().polish(self._message)
         self._update_save()
+        if phase is Phase.UNREADABLE:
+            uninstall_block = UninstallBlock.SETTINGS_UNREADABLE
+        self._uninstall.render(
+            ready=phase is Phase.READY, block=uninstall_block, message=uninstall_message
+        )
 
     # --- 안쪽 ---
 
