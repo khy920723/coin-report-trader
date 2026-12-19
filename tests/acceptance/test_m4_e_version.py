@@ -77,6 +77,12 @@ def names(root: Path) -> list[str]:
     return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
 
 
+def copy_names(root: Path) -> list[str]:
+    """`backups`의 판 사본과 스키마 사본(`before-…`)의 이름. 날마다 백업(`app-…db`)은 자료 스레드가
+    만들고 쓰는 중에는 `.part` 파일이 보이므로, 사본이 늘지 않는지 볼 때는 세지 않는다."""
+    return [name for name in names(root) if name.startswith("before-")]
+
+
 def stored_version(db: Path) -> str | None:
     conn = open_database(db)
     try:
@@ -131,9 +137,9 @@ def test_e15_the_first_start_of_a_new_version_makes_one_copy_and_a_restart_makes
     assert len(version_copies(root)) == 1  # `backups\before-v0.6.0-…db`가 하나 생긴다
     assert stored_version(db) == NEW_VERSION  # 그 뒤 `last_app_version`은 "0.6.0"이다
     assert schema_copies(root) == []  # 스키마는 그대로라 스키마 사본은 없다
-    first = names(root)
+    first = copy_names(root)
     assert start(qapp) == 0  # 다시 켬
-    assert names(root) == first  # 사본이 더 생기지 않는다
+    assert copy_names(root) == first  # 사본이 더 생기지 않는다
     assert stored_version(db) == NEW_VERSION
 
 
@@ -172,9 +178,9 @@ def test_e15_a_start_that_raises_the_schema_and_is_a_new_version_makes_only_the_
     assert schema_copies(root) == [OLD_SCHEMA_COPY]  # 새 `before-schema-4-…db`는 없다
     assert old.read_bytes() == b"before"  # 이미 있던 사본은 그대로다
     assert stored_version(db) == NEW_VERSION
-    after = names(root)
+    after = copy_names(root)
     assert start(qapp) == 0  # 다시 켬
-    assert names(root) == after  # 사본이 더 늘지 않는다
+    assert copy_names(root) == after  # 사본이 더 늘지 않는다
     assert len(version_copies(root)) == 1
     assert schema_copies(root) == [OLD_SCHEMA_COPY]
     copy = open_database(root / "backups" / version_copies(root)[0])
