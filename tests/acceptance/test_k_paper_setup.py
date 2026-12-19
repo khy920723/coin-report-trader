@@ -456,8 +456,9 @@ def test_k7_after_the_restart_live_is_locked_and_finishing_the_setup_starts_a_ne
     live.select(ScreenId.PAPER)
     restart(live, Confirm(True))
     live.select(ScreenId.LIVE)
-    # 단계 화면을 마치기 전에는 K1의 "처음 설정을 마치면 …" 글이 보인다
-    assert has_text(live, ScreenId.LIVE, "처음 설정을 마치면 실거래를 켤 수 있습니다.")
+    # 단계 화면을 마치기 전에도 다시 시작 뒤 상태가 보인다: 흐린 사이드바, 잠금 글, 코인마다 0/N
+    assert nav_item_is_dim(live, ScreenId.LIVE)
+    assert lock_lines(live) == [LOCK_TEXT.format(30), "AAA 0/30회"]
     live.select(ScreenId.PAPER)
     setup = screen_widget(live.window, ScreenId.PAPER).setup
     fill_trade_fields(setup)
@@ -508,6 +509,23 @@ def test_k8_an_order_that_cannot_be_cancelled_stops_the_restart_and_nothing_is_c
     for name, rows in cells.items():
         assert live.rig.query(f"SELECT * FROM {name}") == rows, name
     assert view(live).first_setup_done is True
+    # 이 다시 시작이 건 사용자 멈춤은 풀린다
+    assert live.rig.query("SELECT COUNT(*) FROM pauses WHERE released_utc IS NULL") == [(0,)]
+
+
+@pytest.mark.scenario("K8")
+def test_k8_a_stopped_restart_keeps_a_pause_the_user_set_before(
+    build: Callable[..., LiveWindow],
+) -> None:
+    live = build(paused=False, seed=open_orders_seed())
+    live.rig.worker._cancel_order = lambda order: None  # type: ignore[method-assign]
+    live.select(ScreenId.PAPER)
+    live.click("paperPause")  # 사용자가 먼저 건 멈춤
+    before = live.rig.query("SELECT * FROM pauses WHERE released_utc IS NULL")
+    assert len(before) == 1
+    restart(live, Confirm(True))
+    assert live.rig.query("SELECT * FROM pauses WHERE released_utc IS NULL") == before
+    assert live.rig.sink.of(TradeStatusView)[-1].user_paused is True
 
 
 @pytest.mark.scenario("K9")

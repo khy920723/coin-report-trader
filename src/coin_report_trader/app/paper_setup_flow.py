@@ -377,6 +377,7 @@ class PaperSetupMixin:
             or not current.first_setup_done
         ):
             return
+        user_paused_before = self._pause.user  # 앞서 사용자가 건 멈춤은 건드리지 않는다
         self._do_pause(sell_all=False)  # type: ignore[attr-defined]
         try:
             stopped = pause_paper_for_live(  # 거래 쪽의 모의 정지: 남은 주문을 다시 취소해 본다
@@ -389,6 +390,9 @@ class PaperSetupMixin:
             self._restart_failed(exc)
             return
         if stopped.uncanceled:
+            if not user_paused_before:
+                self._release_restart_pause()  # 이 다시 시작이 건 멈춤만 푼다(K8)
+                self._post_pause_views()  # type: ignore[attr-defined]
             self._post_result(False, TEXT_RESTART_OPEN_ORDERS, target=SAVE_TARGET_PAPER_RESTART)
             return
         try:
@@ -402,6 +406,7 @@ class PaperSetupMixin:
         self._rules.a29_succeeded(STAGE_SETTINGS_SAVE, None)  # type: ignore[attr-defined]
         self._post(self._settings)  # type: ignore[attr-defined]
         self._post_pause_views()  # type: ignore[attr-defined]
+        self._post_live_status(after_restart=True)  # type: ignore[attr-defined]  # 단계 화면 전에도 새 잠금 모습(K7)
 
     def _restart_failed(self, exc: Exception) -> None:
         self._post_result(False, TEXT_RESTART_FAILED, target=SAVE_TARGET_PAPER_RESTART)

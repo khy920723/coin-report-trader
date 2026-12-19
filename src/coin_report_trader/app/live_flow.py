@@ -566,8 +566,12 @@ class LiveMixin:
                 texts.append(block.value)
         return tuple(texts), counts, rounds_n, sold
 
-    def _post_live_status(self, extra: tuple[str, ...] = ()) -> None:
-        if not self._trade_active() or self._conn is None:
+    def _post_live_status(
+        self, extra: tuple[str, ...] = (), *, after_restart: bool = False
+    ) -> None:
+        """`after_restart`: 처음부터 다시 시작한 직후에는 처음 설정을 마치기 전에도 보낸다(저장된
+        매매 칸이 남아 있다). 그 밖에 처음 설정 전에는 보내지 않는다."""
+        if self._conn is None or not (self._trade_active() or after_restart):
             return
         texts, counts, rounds_n, sold = self._live_block_texts(fill_budget=True)
         coins = self._trade_coins()

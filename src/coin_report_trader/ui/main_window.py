@@ -1784,6 +1784,9 @@ class MainWindow(QMainWindow):
         if self._phase is Phase.UNREADABLE:
             return Message(SETTINGS_UNREADABLE, Tone.WARNING)
         if not self._first_setup_done():
+            status = self._live_status
+            if status is not None and status.menu_locked:
+                return None  # 처음부터 다시 시작한 뒤: 단계 화면 전에도 잠금 글과 0/N이 보인다
             return Message(LIVE_BEFORE_FIRST_SETUP)
         return None
 
