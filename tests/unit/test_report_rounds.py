@@ -881,3 +881,31 @@ def test_the_default_runner_is_the_real_one_and_is_not_called_while_slots_are_no
     )
     assert isinstance(worker._runner, ClaudeCodeRunner)
     assert worker._sessions_root == tmp_path / report_round.SESSIONS_FOLDER
+
+
+def test_a_round_skipped_by_the_user_pause_says_the_pause_not_the_startup_check(
+    build: Callable[..., Rig], caplog: pytest.LogCaptureFixture
+) -> None:
+    rig = build()
+    rig.start()
+    rig.worker.pause()
+    rig.settle()
+    with caplog.at_level("INFO", logger="coin_report_trader"):
+        rig.round()
+    texts = [record.getMessage() for record in caplog.records]
+    assert "멈춤 동안 회차를 돌리지 않습니다" in texts
+    assert not any("소급 판정" in text for text in texts)
+    assert rig.rows("SELECT count(*) FROM rounds") == [(0,)]
+
+
+def test_a_round_skipped_before_the_startup_check_ends_keeps_the_startup_text(
+    build: Callable[..., Rig], caplog: pytest.LogCaptureFixture
+) -> None:
+    rig = build()
+    rig.start()
+    rig.worker._trade_ready = False
+    with caplog.at_level("INFO", logger="coin_report_trader"):
+        rig.round()
+    texts = [record.getMessage() for record in caplog.records]
+    assert any("소급 판정" in text for text in texts)
+    assert "멈춤 동안 회차를 돌리지 않습니다" not in texts
