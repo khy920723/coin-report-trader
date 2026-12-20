@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from .single_instance import Started
     from .uninstall_flow import UninstallHooks
 
+from .boot_trace import trace as _boot
 from .crash_dump import CrashDump
 from .services import Services, resolve_clock
 from .startup_errors import append_line, startup_line
@@ -75,11 +76,19 @@ def run_gui(
 
 
 def _run_gui(argv: Sequence[str] | None, services: Services | None, app_version: str) -> int:
+    _boot("켜기 시작", app_version)
     instance = _claim_instance(argv)
-    if instance is not None and instance.later:
+    if instance is None:
+        _boot("한 번 더 켜기 차례를 건너뜀", app_version)
+    elif instance.later:
+        # 먼저 켠 쪽에 알린 켜기는 자료 폴더에 아무것도 만들지 않는다(3.8.1). 그래서 '창은 떴는데
+        # 기록이 없다'로 보였다. 흔적은 임시 폴더의 켜기 흔적에만 남긴다.
+        _boot("먼저 켠 쪽에 알림" if not instance.note else "먼저 켠 쪽에 붙지 못함", app_version)
         if instance.note:
             _log_ended_start(instance.note)  # 먼저 켠 쪽에 붙지 못한 때만 까닭을 남긴다
         return 0  # 먼저 켠 쪽에 알렸다. DB와 창을 만들지 않는다.
+    else:
+        _boot("잠금을 잡음" + (" (메모 있음)" if instance.note else ""), app_version)
     try:
         return _run(argv, services, instance, app_version)
     finally:
@@ -160,8 +169,10 @@ def _run(
         paths.ensure()
         handler = configure_logging(paths.log_file)
     except Exception as exc:
+        _boot(f"자료 폴더·로그 열기 실패({type(exc).__name__})", app_version)
         _note_early_failure(exc)
         raise
+    _boot("로그를 열었음", app_version)
     clock = resolve_clock(services)
     code = 1
     crash = CrashDump()
@@ -172,12 +183,16 @@ def _run(
             log.warning("%s", instance.note)  # 그대로 켠다(한 번 더 켜기만 막지 못한다)
         try:
             _check_database(paths)
+            _boot("DB를 열어 확인했음", app_version)
             _migrate_database(paths, clock, app_version)
+            _boot("판 비교와 스키마 올리기를 마쳤음", app_version)
         except Exception as exc:
+            _boot(f"DB 단계 실패({type(exc).__name__})", app_version)
             _record_startup_error(paths, clock, exc)
             raise
         log.info("자료 확인을 마쳤습니다. 창을 만듭니다")
         code = _run_window(paths, argv, services, clock, instance)
+        _boot(f"종료 코드 {code}", app_version)
         return code
     except Exception as exc:
         log.error("오류: %s", describe_error(exc))
@@ -344,6 +359,7 @@ def _run_window(
             instance.set_window(window)
         log.info("창을 만들었습니다")
         window.show()
+        _boot("창을 띄움", __version__)
     except Exception as exc:
         if bridge is not None:
             bridge.release()

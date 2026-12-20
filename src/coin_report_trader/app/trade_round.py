@@ -979,6 +979,10 @@ class TradeMixin:
         켤 때의 소급 판정과 손절 점검이 끝나기 전에도 시작하지 않는다."""
         return self._trade() is not None and self._trade_ready and may_run_round(self._pause)
 
+    def _round_paused(self) -> bool:
+        """멈춤(사용자 멈춤이나 오류 멈춤)이라 회차를 시작하지 않는 때."""
+        return not may_run_round(self._pause)
+
     def _set_stage(self, round_id: int, stage: RoundStage, number: int | None = None) -> None:
         if number is not None:
             self._round_number = number

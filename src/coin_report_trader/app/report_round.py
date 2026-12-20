@@ -155,6 +155,7 @@ class ReportRoundMixin:
     # `TradeMixin`(trade_round)이 채우는 이름
     _sold_canceled: Any
     _round_may_trade: Callable[[], bool]
+    _round_paused: Callable[[], bool]
     _round_cleanup: Callable[..., None]
     _set_stage: Callable[..., None]
     _mark_method: Callable[[int, str], None]
@@ -340,7 +341,10 @@ class ReportRoundMixin:
         if self._conn is None or self._stop.is_set():
             return
         if not self._round_may_trade():
-            log.info("켤 때의 소급 판정과 손절 점검이 끝나지 않아 이번 회차를 건너뜁니다")
+            if self._round_paused():
+                log.info("멈춤 동안 회차를 돌리지 않습니다")
+            else:
+                log.info("켤 때의 소급 판정과 손절 점검이 끝나지 않아 이번 회차를 건너뜁니다")
             return
         try:
             if self._active_round is not None and report_store.has_running_report(

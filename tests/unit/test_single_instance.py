@@ -631,3 +631,65 @@ def test_a_failure_before_the_log_exists_is_written_to_a_plain_file(
         run_gui([], services=services())
     text = (env / "startup-failure.log").read_text(encoding="utf-8")
     assert "시작 준비 실패" in text
+
+
+@pytest.fixture
+def trace_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    folder = tmp_path / "temp"
+    folder.mkdir()
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(folder))
+    return folder
+
+
+def trace_lines(folder: Path) -> list[str]:
+    path = folder / "coin-report-trader-boot.log"
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def test_a_start_that_hands_off_leaves_a_trace_in_the_temp_folder_only(
+    env: Path, trace_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(single_instance, "start", lambda root: single_instance.Started(later=True))
+    assert run_gui([], services=services()) == 0
+    lines = trace_lines(trace_dir)
+    assert any("켜기 시작" in line for line in lines)
+    assert any("먼저 켠 쪽에 알림" in line for line in lines)
+    assert not (env / "logs").exists()  # 자료 폴더에는 아무것도 만들지 않는다(3.8.1)
+
+
+def test_the_trace_names_each_step_of_a_normal_start(env: Path, trace_dir: Path) -> None:
+    QTimer.singleShot(0, QApplication.quit)
+    assert run_gui([], services=services()) == 0
+    text = "\n".join(trace_lines(trace_dir))
+    for step in ("켜기 시작", "잠금을 잡음", "로그를 열었음", "DB를 열어 확인했음", "창을 띄움"):
+        assert step in text, step
+    assert "종료 코드 0" in text
+    assert str(env.parent) not in text  # 경로를 쓰지 않는다
+
+
+def test_a_log_that_cannot_be_opened_is_traced_noted_and_opens_no_window(
+    env: Path, trace_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(log_file: Path) -> object:
+        raise PermissionError("시험")
+
+    monkeypatch.setattr(application, "configure_logging", refuse)
+    with pytest.raises(PermissionError):
+        run_gui([], services=services())
+    assert any("로그 열기 실패(PermissionError)" in line for line in trace_lines(trace_dir))
+    assert "시작 준비 실패" in (env / "startup-failure.log").read_text(encoding="utf-8")
+    assert [w for w in QApplication.topLevelWidgets() if w.objectName() == "mainWindow"] == []
+
+
+def test_a_database_that_cannot_be_opened_is_traced_recorded_and_opens_no_window(
+    env: Path, trace_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: Path) -> object:
+        raise OSError("db-시험")
+
+    monkeypatch.setattr(application, "open_database", refuse)
+    with pytest.raises(OSError, match="db-시험"):
+        run_gui([], services=services())
+    assert any("DB 단계 실패(OSError)" in line for line in trace_lines(trace_dir))
+    assert (env / "logs" / "startup-errors.jsonl").exists()
+    assert [w for w in QApplication.topLevelWidgets() if w.objectName() == "mainWindow"] == []
