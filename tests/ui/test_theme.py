@@ -115,3 +115,117 @@ def test_the_window_uses_the_style_sheet_and_the_dark_background(qapp):
 @pytest.mark.parametrize("role", ["title", "big", "group", "sub"])
 def test_label_roles_are_picked_by_the_dynamic_property(role):
     assert f'[{theme.ROLE_PROPERTY}="{role}"]' in theme.app_stylesheet()
+
+
+# --- 판 1.3.0의 색 두 벌(화면 개편 명세 2절 C, S3. 화면 설계서 20.3) ---
+
+DESIGN_TABLE = {
+    # 쓰임: (다크, 밝은). 화면 설계서 20.3의 표 그대로다.
+    "bg": ("#121417", "#EDEFF2"),
+    "surface": ("#1F2329", "#FFFFFF"),
+    "border": ("#3A414B", "#BCC4CF"),
+    "divider": ("#343A43", "#DADFE6"),
+    "text": ("#F1F3F5", "#16191D"),
+    "text_sub": ("#C3CAD2", "#3A424D"),
+    "text_name": ("#A6AFB9", "#525B67"),
+    "text_group": ("#98A2AD", "#4A535F"),
+    "accent": ("#A9C7FF", "#1F4FA8"),
+    "accent_on": ("#121417", "#FFFFFF"),
+    "progress": ("#8AB4FF", "#2660C4"),
+    "progress_track": ("#3A414B", "#D8DEE7"),
+    "rise": ("#FF8080", "#B3161F"),
+    "fall": ("#86B6FF", "#1657B8"),
+    "danger_bg": ("#33191C", "#FCE9EB"),
+    "danger_border": ("#FF7B82", "#B3161F"),
+    "danger_text": ("#FF9AA0", "#8F0E18"),
+    "button_bg": ("#272C33", "#FFFFFF"),
+    "button_border": ("#4A525D", "#8E98A6"),
+}
+
+MODES = ["dark", "light"]
+
+
+def _luminance(color: str) -> float:
+    """WCAG 2.1의 상대 휘도."""
+    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast(fore: str, back: str) -> float:
+    light, dark = sorted((_luminance(fore), _luminance(back)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_the_contrast_formula_matches_known_values():
+    assert _contrast("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert _contrast("#FFFFFF", "#FFFFFF") == pytest.approx(1.0)
+    assert _contrast("#767676", "#FFFFFF") == pytest.approx(4.54, abs=0.01)
+
+
+@pytest.mark.parametrize(("index", "mode"), list(enumerate(MODES)))
+def test_the_two_palettes_have_the_design_table_values(index, mode):
+    chosen = theme.palette(mode)
+    for name, values in DESIGN_TABLE.items():
+        assert getattr(chosen, name) == values[index], (mode, name)
+
+
+def test_the_app_mode_picks_the_palette():
+    assert theme.palette("dark") is theme.DARK
+    assert theme.palette("light") is theme.LIGHT
+    assert theme.DARK != theme.LIGHT
+    with pytest.raises(ValueError, match="blue"):
+        theme.palette("blue")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize(
+    ("name", "minimum"),
+    [
+        ("text", 7.0),  # 본문 7:1
+        ("text_sub", 4.5),  # 보조 4.5:1
+        ("text_name", 4.5),  # 이름 4.5:1
+        ("text_group", 4.5),
+        ("rise", 4.5),  # 오름 4.5:1
+        ("fall", 4.5),  # 내림 4.5:1
+        ("accent_text", 4.5),
+        ("ok", 4.5),
+        ("caution", 4.5),
+        ("error", 4.5),
+    ],
+)
+def test_text_colors_meet_the_contrast_on_the_background_and_the_tile(mode, name, minimum):
+    chosen = theme.palette(mode)
+    fore = getattr(chosen, name)
+    for back in (chosen.bg, chosen.surface):
+        assert _contrast(fore, back) >= minimum, (mode, name, back, round(_contrast(fore, back), 2))
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_text_on_filled_backgrounds_meets_the_contrast(mode):
+    chosen = theme.palette(mode)
+    assert _contrast(chosen.accent_on, chosen.accent) >= 4.5  # 고른 메뉴 글, 주 단추 글
+    assert _contrast(chosen.danger_text, chosen.danger_bg) >= 4.5  # 위험 단추 글
+    assert _contrast(chosen.text, chosen.button_bg) >= 7.0  # 보통 단추 위 본문
+    assert _contrast(chosen.text, chosen.selected) >= 7.0  # 고른 줄 위 본문
+    assert _contrast(chosen.accent_text, chosen.selected) >= 4.5  # 보통 단추 글
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_the_style_sheet_of_a_mode_uses_only_that_palette(mode):
+    chosen = theme.palette(mode)
+    sheet = theme.app_stylesheet(mode)
+    colors = {c.upper() for c in re.findall(r"#[0-9A-Fa-f]{6}", sheet)}
+    assert colors <= {v.upper() for v in chosen.as_dict().values()}
+    for value in (chosen.bg, chosen.surface, chosen.text, chosen.text_sub, chosen.accent):
+        assert value in sheet
+    other = theme.palette("light" if mode == "dark" else "dark")
+    assert other.bg not in sheet
+    assert other.text not in sheet
+
+
+def test_without_a_mode_the_style_sheet_keeps_the_current_look():
+    # 판 1.3.0의 새 틀로 바꾸기 전까지 지금 화면은 판 1.2.x의 색이다.
+    assert theme.app_stylesheet() == theme.app_stylesheet(None)
+    assert theme.LEGACY.as_dict().items() >= TOKENS.items()
+    assert theme.DARK.bg not in theme.app_stylesheet()
