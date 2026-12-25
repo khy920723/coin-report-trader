@@ -278,6 +278,7 @@ def test_the_views_have_the_fields_of_the_spec_in_order_with_the_defaults() -> N
     ]  # fmt: skip
     assert names(TodayView) == [
         "realized_pnl", "daily_loss_limit", "used", "budget", "paper_krw", "limit_reached", "as_of",
+        "recent_fills",
     ]  # fmt: skip
     assert names(RoundNowView) == ["round_number", "stage", "next_round_utc", "paused", "as_of"]
     assert names(PerformanceRow) == [
@@ -297,9 +298,11 @@ def test_the_views_have_the_fields_of_the_spec_in_order_with_the_defaults() -> N
     assert HistoryRow("k", ("a",), (("이름", "값"),), None).market is None
     assert names(HistoryView) == ["tab", "market", "day", "columns", "rows", "state"]
     assert names(BelowStopView) == ["market", "avg_price", "price", "stop_line"]
-    for cls in (TodayView, RoundNowView, PerformanceView, CoinTradeView):
+    for cls in (RoundNowView, PerformanceView, CoinTradeView):
         assert dataclasses.fields(cls)[-1].name == "as_of"
         assert dataclasses.fields(cls)[-1].default is None
+    assert dataclasses.fields(TodayView)[-2].name == "as_of"  # 1.3.0: 읽기 필드가 끝에 붙는다
+    assert dataclasses.fields(TodayView)[-1].name == "recent_fills"
 
 
 def test_the_new_views_are_ui_updates_and_the_helper_rows_are_not() -> None:

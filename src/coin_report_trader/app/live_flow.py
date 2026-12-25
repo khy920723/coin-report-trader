@@ -24,6 +24,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 from coin_report_trader.core import (
+    CANDLE_UNIT_LENGTHS,
     SAVE_TARGET_SETTINGS,
     ErrorPauseCause,
     Mode,
@@ -37,6 +38,7 @@ from coin_report_trader.core import (
     TradeSettings,
     coin_label,
 )
+from coin_report_trader.core.ai import Verdict
 from coin_report_trader.core.clock import KST
 from coin_report_trader.core.errors import ExchangeError, QuoteError
 from coin_report_trader.core.exchange import (
@@ -61,7 +63,12 @@ from coin_report_trader.core.texts import (
     STAGE_STARTUP,
     text_save_failed,
 )
-from coin_report_trader.core.views import BelowStopView, LiveStatusView, UpbitKeyView
+from coin_report_trader.core.views import (
+    BelowStopView,
+    CoinLiveProgress,
+    LiveStatusView,
+    UpbitKeyView,
+)
 from coin_report_trader.storage import trading as trade_store
 from coin_report_trader.storage.settings import (
     delete_key_created,
@@ -591,8 +598,51 @@ class LiveMixin:
                 live_values_editable=values_editable,
                 live_budget_editable=budget_editable,
                 live_settings_saved=self._live_saved(),
+                progress=self._live_progress(coins, counts, rounds_n),
             )
         )
+
+    def _live_progress(
+        self, coins: tuple[str, ...], counts: Mapping[str, int], rounds_n: int
+    ) -> tuple[CoinLiveProgress, ...]:
+        """코인마다 '실거래까지'(판 1.3.0 B1): 센 수와 N은 켜는 조건(`LiveBlock`)과 같은 셈이고,
+        예상 때는 지금 + 남은 횟수 × 회차 주기(봉 단위의 길이)다. 방향 맞춘 비율은 모의 성적의
+        맞음과 셀 수 있는 수와 같다. 읽지 못하면 맞춘 수는 0이다(화면은 읽기만 한다)."""
+        if not coins:
+            return ()
+        chosen = self._chosen()  # type: ignore[attr-defined]
+        period = None if chosen is None else CANDLE_UNIT_LENGTHS[chosen[0]]
+        now = self._clock.now()
+        hits: dict[str, int] = {}
+        countable: dict[str, int] = {}
+        try:
+            for item in self._judgments(None, None, None, Mode.PAPER):  # type: ignore[attr-defined]
+                result = item.result
+                if result is None or item.row.market not in coins:
+                    continue
+                if result.hit in (Verdict.HIT, Verdict.MISS):
+                    market = item.row.market
+                    countable[market] = countable.get(market, 0) + 1
+                    hits[market] = hits.get(market, 0) + (result.hit is Verdict.HIT)
+        except Exception as exc:  # 값 몇 개를 못 채워도 실거래 상태는 보낸다
+            log.warning("방향 맞춘 비율을 셈하지 못했습니다: %s", type(exc).__name__)
+        rows = []
+        for coin in coins:
+            count = counts.get(coin, 0)
+            remaining = max(0, rounds_n - count)
+            expected = None if remaining == 0 or period is None else now + remaining * period
+            rows.append(
+                CoinLiveProgress(
+                    market=coin,
+                    count=count,
+                    target=rounds_n,
+                    remaining=remaining,
+                    expected_utc=expected,
+                    hits=hits.get(coin, 0),
+                    countable=countable.get(coin, 0),
+                )
+            )
+        return tuple(rows)
 
     # --- 실거래 켜기(3.7.2) ----------------------------------------------------------------------
 

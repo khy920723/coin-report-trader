@@ -142,6 +142,7 @@ from .coin_values import coin_candle_count, coin_rows_for_legacy_save
 from .live_engine import LiveEngineMixin
 from .live_flow import KeyTask, LiveMixin, LiveTask
 from .memory_alerts import MemoryAlert, MemoryAlerts
+from .overview_flow import OverviewMixin, todo_items
 from .paper_setup_flow import PaperSetupMixin, RestartPaperTask, SaveLiveTask
 from .pause_flow import TRADE_WRITE_STAGES, PauseMixin
 from .problem_report import (
@@ -372,6 +373,7 @@ class DataWorker(
     UninstallMixin,
     LiveEngineMixin,
     AccountMixin,
+    OverviewMixin,
 ):
     """자료 스레드와 그 동작 큐. `UiActions`를 지킨다(주 스레드에서 부른다)."""
 
@@ -1822,7 +1824,9 @@ class DataWorker(
         views.sort(key=lambda view: (view.created_at, view.id), reverse=True)
         for category, count in self._memory.unseen().items():
             unseen[category] = unseen.get(category, 0) + count
-        return AlertsView(tuple(views), MappingProxyType(unseen))
+        return AlertsView(
+            tuple(views), MappingProxyType(unseen), todos=todo_items(views, self._mode)
+        )
 
     def _mark_seen(self, task: _Seen) -> None:
         """줄이 이미 지워졌으면 아무것도 바꾸지 않고 `AlertsView`만 다시 보낸다."""

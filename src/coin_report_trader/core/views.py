@@ -27,6 +27,7 @@ from coin_report_trader.core.trade import (
     CoinTradeSettings,
     ErrorPauseCause,
     OrderRecord,
+    OrderSide,
     PaperHolding,
     RoundStage,
     StartupStep,
@@ -167,6 +168,30 @@ class AlertView:
     """A-26이 가리키는 보고서의 `reports.id`. 다른 알림은 `None`(M2 명세 3.4, 3.10)."""
 
 
+@dataclass(frozen=True)
+class RecentFill:
+    """최근 체결 한 건(판 1.3.0 명세 3.1의 B2)."""
+
+    filled_utc: datetime
+    market: str
+    side: OrderSide
+    qty: Decimal
+    price: Decimal
+
+
+@dataclass(frozen=True)
+class TodoItem:
+    """해야 할 일 한 줄(B3): 행동이 필요한 알림의 글, 시각, '가 보기' 대상."""
+
+    alert_id: int
+    created_at: datetime
+    code: str
+    category: AlertCategory
+    coin: str | None
+    text: str
+    report_id: int | None = None
+
+
 def _no_counts() -> Mapping[AlertCategory, int]:
     return MappingProxyType({})
 
@@ -178,6 +203,8 @@ class AlertsView:
     unseen: Mapping[AlertCategory, int] = field(default_factory=_no_counts)
     """분류마다 아직 보지 않은 알림의 수."""
     state: LoadState = LoadState.READY
+    todos: tuple[TodoItem, ...] = ()
+    """해야 할 일(판 1.3.0 B3): 지금 모드의 안 본 오류 분류 알림. 새것이 앞이고 없으면 빈 목록."""
 
 
 @dataclass(frozen=True)
@@ -377,6 +404,9 @@ class TodayView:
     paper_krw: Decimal
     limit_reached: bool
     as_of: datetime | None = None
+    recent_fills: tuple[RecentFill, ...] = ()
+    """최근 체결 3건(판 1.3.0 B2): 지금 모드의 체결 가운데 가장 늦은 3건이 늦은 순서다. 없으면
+    빈 목록."""
 
 
 @dataclass(frozen=True)
@@ -522,6 +552,26 @@ class AccountView:
 
 
 @dataclass(frozen=True)
+class CoinLiveProgress:
+    """코인 하나의 '실거래까지'(판 1.3.0 명세 3.1의 B1). 실거래를 켜는 조건의 셈(`LiveBlock`)과
+    같은 센 수와 N을 쓴다. 읽기 전용이다."""
+
+    market: str
+    count: int
+    """지금까지 센 모의 예측 횟수."""
+    target: int
+    """채울 횟수 N."""
+    remaining: int
+    """남은 횟수(`max(0, target - count)`)."""
+    expected_utc: datetime | None
+    """예상 날짜와 때: 지금 + 남은 횟수 × 회차 주기. 다 채웠거나 주기를 모르면 `None`."""
+    hits: int
+    """방향을 맞춘 수."""
+    countable: int
+    """맞았는지 셀 수 있는 수(방향 맞춘 비율은 hits ÷ countable)."""
+
+
+@dataclass(frozen=True)
 class LiveStatusView:
     mode: Mode
     allowed: bool
@@ -542,6 +592,8 @@ class LiveStatusView:
     """실거래 예산과 코인별 투자 비율을 고칠 수 있는지(3.8)."""
     live_settings_saved: bool = False
     """실거래 매매 설정이 저장되어 있는지(`live_trade_saved`. 3.9)."""
+    progress: tuple[CoinLiveProgress, ...] = ()
+    """코인마다 '실거래까지'(판 1.3.0 B1). 고른 코인의 차례다. 값은 `app`이 채운다."""
 
 
 @dataclass(frozen=True)

@@ -489,7 +489,7 @@ class PauseMixin:
                 stop_loss_off=stop_loss_off(state, trade.pause_stop_loss),
                 starting_step=self._starting_step,
                 starting_retry=self._starting_retry,
-                next_round_utc=self._next_due,
+                next_round_utc=self._next_round_shown(),  # type: ignore[attr-defined]
                 blocked_until=self._blocked_until if exchange else None,
                 uncanceled=self._uncanceled_orders() if state.error else (),
                 as_of=now,

@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from coin_report_trader.core.ai import (
     AiChoice,
@@ -346,6 +346,19 @@ class UpbitTransport(Protocol):
     ) -> TransportResponse:
         """요청 하나. `query`는 `?` 없이 보낼 쿼리 글이고 비어 있으면 붙이지 않는다. 응답을 받지
         못하면 `TransportError`를 낸다. 상태 코드가 무엇이든 응답을 받았으면 돌려준다."""
+        ...
+
+
+AppMode = Literal["light", "dark"]
+"""Windows 앱 모드(밝게/어둡게)."""
+
+
+class AppearancePort(Protocol):
+    """Windows 앱 모드를 읽는 포트(판 1.3.0 명세 3.1의 B5). 진짜는 `app/appearance.py`, 가짜는
+    `tests/fakes/appearance.py`다. 읽기만 하고 쓰지 않는다."""
+
+    def read(self) -> AppMode:
+        """지금 앱 모드. 읽지 못하면 `"dark"`다(어떤 오류도 밖으로 내지 않는다)."""
         ...
 
 
