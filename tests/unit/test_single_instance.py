@@ -693,3 +693,21 @@ def test_a_database_that_cannot_be_opened_is_traced_recorded_and_opens_no_window
     assert any("DB 단계 실패(OSError)" in line for line in trace_lines(trace_dir))
     assert (env / "logs" / "startup-errors.jsonl").exists()
     assert [w for w in QApplication.topLevelWidgets() if w.objectName() == "mainWindow"] == []
+
+
+def test_run_gui_collects_garbage_only_on_the_main_thread_and_restores_it_at_the_end(
+    env: Path,
+) -> None:
+    import gc
+
+    assert gc.isenabled()
+    seen: dict[str, bool] = {}
+
+    def look() -> None:
+        seen["enabled"] = gc.isenabled()
+        QApplication.quit()
+
+    QTimer.singleShot(0, look)
+    assert run_gui([], services=services()) == 0
+    assert seen == {"enabled": False}  # 도는 동안은 자동 수집이 꺼져 주 스레드의 타이머가 맡는다
+    assert gc.isenabled()  # 끝나면 되돌린다
