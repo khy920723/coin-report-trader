@@ -1079,3 +1079,45 @@ def test_an_ok_report_kept_after_the_pause_shows_the_reason_for_no_order(window)
     screen = _show_report(window, _report(no_order_reason="멈춤으로 버림"))
     assert _visible_label(screen, "reportOrder") == "주문하지 않은 까닭: 멈춤으로 버림"
     assert not _find(screen, QWidget, "reportDecision").isHidden()
+
+
+# --- 계산한 가격의 보임(1.2.2): 자리가 끝없이 긴 값은 호가 단위 자리로 반올림해 보인다 ---
+
+LONG = Decimal("1234567.891234567890123456")
+
+
+def test_the_calculated_prices_of_a_coin_card_are_rounded_to_the_tick_places(window):
+    _done(window)
+    status = _status(window)
+    window.apply(
+        _coin(holding=_holding(avg=str(LONG)), stop_line=LONG * Decimal("0.95"))
+    )
+    assert _coin_text(status, "statusCoinAvg_") == "평균 매수가 1,234,568원"
+    assert _coin_text(status, "statusCoinStop_") == "손절선 1,172,839원"
+    window.apply(_coin(holding=_holding(avg="12.3456789012345678"), stop_line=Decimal("11.72839")))
+    assert _coin_text(status, "statusCoinAvg_") == "평균 매수가 12.35원"
+    assert _coin_text(status, "statusCoinStop_") == "손절선 11.73원"
+    window.apply(_coin(holding=_holding(avg="0.123456789012345678"), stop_line=Decimal("0.1")))
+    assert _coin_text(status, "statusCoinAvg_") == "평균 매수가 0.1235원"
+
+
+def test_a_price_read_from_the_exchange_is_shown_as_it_is(window):
+    _done(window)
+    status = _status(window)
+    window.apply(_coin(price=Decimal("1234567.5"), open_orders=()))
+    assert _coin_text(status, "statusCoinPrice_") == "현재가 1,234,567.5원"
+
+
+# --- 상태 줄의 다음 예정 시각은 현황 카드의 "다음 회차"와 같이 바뀐다(1.2.2) ---
+
+
+def test_the_status_line_follows_the_next_round_of_the_round_card(window):
+    _done(window)
+    window.apply(_view())  # 12:00(켤 때 온 값)
+    assert "다음 예정 시각 12:00" in window._status_label.text()
+    later = NOW + timedelta(hours=3, minutes=30)  # 한국 시간 14:00
+    window.apply(RoundNowView(None, None, later, False, NOW))
+    assert "다음 예정 시각 14:00" in window._status_label.text()
+    assert _text(_status(window), "statusRoundNow") == "다음 회차 14:00"
+    window.apply(_view(user_paused=True))  # 멈춤 동안의 글은 그대로다
+    assert "멈춤 동안 회차를 돌리지 않음" in window._status_label.text()

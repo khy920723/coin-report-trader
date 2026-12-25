@@ -6,7 +6,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
 from types import MappingProxyType
 from typing import Final
 
@@ -54,6 +54,31 @@ def format_price(value: Decimal) -> str:
         sign = ""
     grouped = f"{int(integer):,}"
     return f"{sign}{grouped}.{fraction}" if fraction else f"{sign}{grouped}"
+
+
+_PRICE_PLACES: tuple[tuple[Decimal, int], ...] = (
+    (Decimal(100), 0),
+    (Decimal(10), 2),
+    (Decimal(1), 3),
+    (Decimal("0.1"), 4),
+)
+_PRICE_PLACES_SMALL = 8
+
+
+def format_calc_price(value: Decimal) -> str:
+    """앱이 계산한 가격(평균 매수가, 손절선)의 보이는 글. 계산 값은 자리가 끝없이 길 수 있어
+    원화 시장의 호가 단위의 자리에 맞춰 반올림해 보인다(`ROUND_HALF_UP`): 100원 이상은 정수,
+    10원 이상 100원 미만은 소수 둘째 자리, 1원 이상은 셋째, 0.1원 이상은 넷째, 그 아래는 여덟째
+    자리까지다. 보이는 글만 바꾼다(계산·저장·주문 가격은 그대로다). 거래소에서 받은 가격은
+    `format_price`로 그대로 보인다. 유한하지 않은 값이면 `ValueError`다."""
+    if not value.is_finite():
+        raise ValueError("유한하지 않은 값은 가격 글로 바꿀 수 없다")
+    size = abs(value)
+    places = next((n for low, n in _PRICE_PLACES if size >= low), _PRICE_PLACES_SMALL)
+    with localcontext() as ctx:
+        ctx.prec = 80  # 자리가 긴 값도 `InvalidOperation` 없이 맞춘다
+        rounded = value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return format_price(rounded)
 
 
 @dataclass(frozen=True)

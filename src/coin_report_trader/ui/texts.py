@@ -13,6 +13,7 @@ from coin_report_trader.core import (
     CandleUnit,
     HistoryTab,
     UninstallBlock,
+    format_calc_price,
 )
 from coin_report_trader.core import texts as core_texts
 
@@ -472,6 +473,11 @@ def buy_amounts_text(first: str | None, add: str | None) -> str:
 def price_text(value: Decimal) -> str:
     """가격: 쉼표를 붙이고 뒤의 0은 뗀다(예: 1,000, 0.0012)."""
     return format(value.normalize(), ",f")
+
+
+def calc_price_text(value: Decimal) -> str:
+    """앱이 계산한 가격(평균 매수가, 손절선): 호가 단위 자리로 반올림해 쉼표를 붙인다."""
+    return format_calc_price(value)
 
 
 # --- 3단계: 상태 띠, 긴급 정지 두 단추, SCR-06-7, 상태 줄(M3 명세 3.17.1) ---
