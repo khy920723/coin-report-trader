@@ -69,10 +69,13 @@ def run_gui(
     `app_version`은 판 비교(M4 명세 3.8.2)에 쓰는 판의 글이다. 없으면 `__version__`이다(시험이
     새 판을 처음 켜는 길을 보려고 넣는다. 명령줄 옵션과 환경 변수는 두지 않는다).
     """
+    gc_was_enabled = gc.isenabled()  # 창이 도는 동안 `MainThreadGc`가 끈다
     try:
         return _run_gui(argv, services, __version__ if app_version is None else app_version)
     finally:
         _release_qt_objects()  # `_run_gui`의 지역 변수(한 번 더 켜기의 창 참조 포함)가 이미 없다
+        if gc_was_enabled:
+            gc.enable()
 
 
 def _run_gui(argv: Sequence[str] | None, services: Services | None, app_version: str) -> int:
@@ -303,6 +306,7 @@ def _run_window(
     instance: "Started | None" = None,
 ) -> int:
     bridge = None
+    gc_guard = None
     try:
         from PySide6.QtWidgets import QApplication
 
@@ -311,6 +315,7 @@ def _run_window(
         from .actions import AppActions
         from .bridge import UiBridge
         from .data_thread import DataWorker
+        from .gc_guard import MainThreadGc
         from .report_round import SESSIONS_FOLDER
         from .send_thread import SendWorker
 
@@ -320,6 +325,8 @@ def _run_window(
         app.setQuitOnLastWindowClosed(True)  # 창을 닫으면 프로그램이 끝난다.
         app.setApplicationName(APP_ID)
         app.setApplicationVersion(__version__)
+        gc_guard = MainThreadGc(app)
+        gc_guard.start()  # Qt 순환 쓰레기는 주 스레드에서만 지운다(자료 스레드의 자동 수집을 끈다)
         bridge = UiBridge()
         sender = SendWorker(
             webhook=None if services is None else services.webhook,
@@ -363,9 +370,12 @@ def _run_window(
     except Exception as exc:
         if bridge is not None:
             bridge.release()
+        if gc_guard is not None:
+            gc_guard.stop()
         _record_startup_error(paths, clock, exc)
         raise
     log.info("자료 스레드를 시작합니다")
+    assert gc_guard is not None
     worker.start()
     sender.start()
     try:
@@ -379,3 +389,4 @@ def _run_window(
         worker.join(JOIN_SECONDS)
         sender.join(JOIN_SECONDS)
         bridge.release()
+        gc_guard.stop()
