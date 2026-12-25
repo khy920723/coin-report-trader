@@ -46,6 +46,7 @@ from coin_report_trader.core import (
     RoundStage,
     TodayView,
     TradeStatusView,
+    format_calc_price,
     format_percent,
     format_price,
 )
@@ -356,10 +357,10 @@ class CoinTradeBox(QWidget):
             if avg is None or avg == 0:
                 self._show(self._avg, AVG_PRICE_NONE, theme.ERROR)
             else:
-                self._show(self._avg, f"평균 매수가 {format_price(avg)}원")
+                self._show(self._avg, f"평균 매수가 {format_calc_price(avg)}원")
             value = f"평가 금액 {won(view.value)}원" if view.value is not None else "평가 금액 -"
             self._show(self._value, value)
-            stop = f"손절선 {format_price(view.stop_line)}원" if view.stop_line else "손절선 -"
+            stop = f"손절선 {format_calc_price(view.stop_line)}원" if view.stop_line else "손절선 -"
             self._show(self._stop, stop)
             self._show(self._dust, DUST_TEXT if view.dust else None)
             self._holding.setStyleSheet("")

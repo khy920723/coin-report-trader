@@ -155,6 +155,7 @@ from coin_report_trader.ui.texts import (
     WEBHOOK_DELETE_TITLE,
     alert_clear_body,
     below_stop_body,
+    calc_price_text,
     holding_remove_body,
     price_text,
     retention_shrink_body,
@@ -229,12 +230,18 @@ def _scroll_page(screen_id: ScreenId, screen: QWidget) -> QScrollArea:
 
 
 def status_line_text(
-    context: UiContext, status: TradeStatusView | None = None, *, before_setup: bool = False
+    context: UiContext,
+    status: TradeStatusView | None = None,
+    *,
+    before_setup: bool = False,
+    round_now: RoundNowView | None = None,
 ) -> str:
     """상태 줄(SCR-00-2. M3 명세 3.17.1): "판 v{판} · 다음 예정 시각 {시각} · 자료 폴더 {경로}".
 
     멈춤이나 오류 멈춤이면 가운데가 "멈춤 동안 회차를 돌리지 않음", 처음 설정 전이면 "처음 설정
-    전"이다. 값이 오기 전의 시각은 "-"다.
+    전"이다. 값이 오기 전의 시각은 "-"다. 다음 예정 시각은 현황 카드의 "다음 회차"와 같은 값
+    (`RoundNowView`)이 있으면 그것을 쓴다(회차가 끝날 때마다 바뀐다. `TradeStatusView`의 값은
+    멈춤이 바뀔 때만 와서 옛 값이 남았다).
     """
     if before_setup:
         middle = STATUS_BEFORE_SETUP_MIDDLE
@@ -242,9 +249,10 @@ def status_line_text(
         middle = STATUS_PAUSED_MIDDLE
     else:
         when = None
-        if status is not None and status.next_round_utc is not None:
+        source = round_now if round_now is not None else status
+        if source is not None and source.next_round_utc is not None:
             try:
-                when = kst_when_text(status.next_round_utc, status.as_of)
+                when = kst_when_text(source.next_round_utc, source.as_of)
             except ValueError:
                 when = None
         middle = status_next_round_middle(when)
@@ -1091,9 +1099,9 @@ class MainWindow(QMainWindow):
             return
         body = below_stop_body(
             coin_label(view.market),
-            price_text(view.avg_price),
+            calc_price_text(view.avg_price),
             price_text(view.price),
-            price_text(view.stop_line),
+            calc_price_text(view.stop_line),
         )
         if not self._ask_confirm(BELOW_STOP_TITLE, body):
             if self._pending_saves:
@@ -1117,9 +1125,9 @@ class MainWindow(QMainWindow):
     def _below_stop_text(self, view: BelowStopView) -> str:
         return below_stop_body(
             coin_label(view.market),
-            price_text(view.avg_price),
+            calc_price_text(view.avg_price),
             price_text(view.price),
-            price_text(view.stop_line),
+            calc_price_text(view.stop_line),
         )
 
     # --- 업비트 키와 모드(M5 명세 3.8, 3.11) ---
@@ -1888,7 +1896,12 @@ class MainWindow(QMainWindow):
         )
         before_setup = self._saved is not None and not done
         self._status_label.setText(
-            status_line_text(self._context, self._trade_status, before_setup=before_setup)
+            status_line_text(
+                self._context,
+                self._trade_status,
+                before_setup=before_setup,
+                round_now=self._round_now,
+            )
         )
         active = current_screen(self) is ScreenId.STATUS
         pressed = bool(QApplication.mouseButtons() & Qt.MouseButton.LeftButton)

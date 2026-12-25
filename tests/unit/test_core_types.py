@@ -589,3 +589,24 @@ def test_every_exported_name_exists() -> None:
         "UiContext",
     ):
         assert name in core.__all__
+
+
+def test_format_calc_price_rounds_to_the_tick_places() -> None:
+    from coin_report_trader.core import format_calc_price
+
+    assert format_calc_price(Decimal("1234567.891234567890123456")) == "1,234,568"
+    assert format_calc_price(Decimal("1234567.5")) == "1,234,568"  # 반올림(절반은 올림)
+    assert format_calc_price(Decimal("100.4999")) == "100"
+    assert format_calc_price(Decimal("99.999999999999999999")) == "100"  # 올림이 윗단으로 간다
+    assert format_calc_price(Decimal("12.3456789012")) == "12.35"
+    assert format_calc_price(Decimal("1.23456789")) == "1.235"
+    assert format_calc_price(Decimal("0.123456789")) == "0.1235"
+    assert format_calc_price(Decimal("0.0123456789012")) == "0.01234568"
+    assert format_calc_price(Decimal("0")) == "0"
+    assert format_calc_price(Decimal("1000")) == "1,000"
+    with pytest.raises(ValueError, match="유한"):
+        format_calc_price(Decimal("NaN"))
+
+
+def test_format_price_still_shows_received_prices_as_they_are() -> None:
+    assert format_price(Decimal("1234567.891234567890123456")) == "1,234,567.891234567890123456"

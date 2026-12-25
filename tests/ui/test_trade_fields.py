@@ -394,3 +394,16 @@ FIELD_KEYS = {
     "coin_ratio:KRW-CCC": "CoinRatio_KRW-CCC",
     "coin_ratios": "CoinRatioSum",
 }
+
+
+LONG = Decimal("1234567.891234567890123456")
+
+
+def test_the_below_stop_confirm_shows_the_calculated_prices_rounded(window, actions):
+    settings = _settings(window, make_trade())
+    _find(settings, QPushButton, "paperSetSave").click()
+    confirm = Confirm(True)
+    window.set_confirm_handler(confirm)
+    window.apply(BelowStopView("KRW-BBB", LONG, Decimal(900), LONG * Decimal("0.95")))
+    body = confirm.asked[0][1]
+    assert "평균 매수가 1,234,568원, 현재가 900원, 손절선 1,172,839원" in body
