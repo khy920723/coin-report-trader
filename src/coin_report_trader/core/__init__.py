@@ -105,6 +105,7 @@ from coin_report_trader.core.stats import (
     INSUFFICIENT_TEXT,
     BarStats,
     empty_bar_stats,
+    format_calc_price,
     format_percent,
     format_price,
 )
@@ -386,6 +387,7 @@ __all__ = [
     "WebhookView",
     "coin_label",
     "empty_bar_stats",
+    "format_calc_price",
     "format_percent",
     "format_price",
     "is_webhook_url",
