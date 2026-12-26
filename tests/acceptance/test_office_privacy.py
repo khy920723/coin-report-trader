@@ -49,15 +49,25 @@ def repo_files() -> list[str]:
     return [name for name in names if (REPO / name).is_file()]
 
 
+@pytest.fixture(scope="module")
+def template(tmp_path_factory: pytest.TempPathFactory, repo_files: list[str]) -> Path:
+    """손대지 않은 저장소 사본(`git init`까지 한 것). 모듈에서 한 번만 만들고 고치지 않는다."""
+    copy = tmp_path_factory.mktemp("template") / "repo"
+    for relative in repo_files:
+        target = copy / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / relative, target)
+    _git("-c", "init.defaultBranch=main", "init", "-q", cwd=copy)
+    return copy
+
+
 @pytest.fixture
-def make_copy(tmp_path: Path, repo_files: list[str]) -> Callable[[str], Path]:
+def make_copy(tmp_path: Path, template: Path) -> Callable[[str], Path]:
+    """시험마다 `template`을 통째로 복사한 새 사본(고쳐도 다른 시험과 섞이지 않는다)."""
+
     def factory(name: str) -> Path:
         copy = tmp_path / name
-        for relative in repo_files:
-            target = copy / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(REPO / relative, target)
-        _git("-c", "init.defaultBranch=main", "init", "-q", cwd=copy)
+        shutil.copytree(template, copy)
         return copy
 
     return factory
