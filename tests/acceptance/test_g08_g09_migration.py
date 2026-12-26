@@ -97,7 +97,7 @@ def test_g8_the_first_setup_is_not_shown_again_and_the_settings_screen_has_the_o
     view = opened.rig.sink.of(SettingsView)[-1]
     assert view.first_setup_done is True
     assert (
-        current_screen(opened.window) is not ScreenId.FIRST_SETUP
+        current_screen(opened.window) is not ScreenId.HELP
     )  # 처음 설정이 다시 보이지 않는다
     first = screen_widget(opened.window, ScreenId.PAPER).setup
     assert first.flow.isHidden()  # 단계 화면은 숨고 끝 글만 있다
@@ -267,7 +267,7 @@ def test_g9_the_app_turned_on_without_coin_keys_uses_the_old_values(
     opened = windows(again)
     view = opened.rig.sink.of(SettingsView)[-1]
     assert view.first_setup_done is True
-    assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
+    assert current_screen(opened.window) is not ScreenId.HELP
     assert_old_values(view)  # 옛 값이 그대로 쓰인다
     assert global_keys(db) == before  # 전체 하나 키는 지워지지 않았다
     assert coin_keys(db) == moved  # 켤 때 옛 값으로 다시 옮겼다(개수와 값이 처음 옮긴 것과 같다)
@@ -312,7 +312,7 @@ def test_g9_the_app_continues_with_the_read_fallback_when_the_move_cannot_write(
     view = opened.rig.sink.of(SettingsView)[-1]
     assert coin_keys(db) == {}  # 다시 옮기지 못했다
     assert view.first_setup_done is True
-    assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
+    assert current_screen(opened.window) is not ScreenId.HELP
     assert_old_values(view)  # 그래도 옛 값이 그대로 쓰인다
     assert global_keys(db) == before
     answer(again, AAA, direction="오를 것", buy_price="990")

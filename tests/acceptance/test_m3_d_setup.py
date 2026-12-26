@@ -220,7 +220,7 @@ def test_d27_a_correct_start_saves_the_new_level_and_creates_the_virtual_account
     assert settings_rows(rig)["first_setup_level"] == FIRST_SETUP_LEVEL_COIN
     ((funds, krw),) = rig.rows("SELECT funds, krw FROM paper_accounts")
     assert (D(funds), D(krw)) == (D(1_000_000), D(1_000_000))  # 가상 계정이 생긴다
-    assert current_screen(window) is not ScreenId.FIRST_SETUP
+    assert current_screen(window) is not ScreenId.HELP
     assert rig.sink.of(SettingsView)[-1].first_setup_done is True
 
 

@@ -325,7 +325,8 @@ def test_ctrl_1_to_8_open_the_screens_in_the_list_order(window):
         for shortcut in window.findChildren(QShortcut)
         if shortcut.key().toString().startswith("Ctrl+")  # F1(도움말)은 test_help.py가 본다
     }
-    # 현황 다음이 모의매매, 매매(실거래), 계정이라 여덟이다(메뉴 나누기 명세 3.5).
+    # 메뉴 줄의 차례(판 1.3.0 명세 2절 A): 현황, 모의매매, 매매(실거래), 보고서, 기록, 계정,
+    # 설정, 도움말.
     assert sorted(shortcuts) == [f"Ctrl+{n}" for n in range(1, 9)]
     for number, screen_id in enumerate(ScreenId, start=1):
         select_screen(

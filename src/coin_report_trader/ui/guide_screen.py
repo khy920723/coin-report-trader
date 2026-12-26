@@ -1,4 +1,7 @@
-"""사용 안내 화면(`ScreenId.GUIDE`, SCR-01을 대신한다. 설정 위치 명세 3.14).
+"""사용 안내 카드(SCR-01을 대신한다. 설정 위치 명세 3.14). 판 1.3.0부터 도움말 화면 맨 위에 있다.
+
+화면 개편 명세 3.3: 옛 '사용 안내' 화면(`ScreenId.GUIDE`)은 없어지고 이 카드가 도움말 화면
+(`screen_help`) 안으로 옮겨 갔다. 객체 이름 `guide*`는 그대로다.
 
 처음 쓰는 사람이 단계별로 읽는 사용 설명서다. 읽기 전용이고 값을 넣는 칸도, 저장하는 값도 없다.
 값은 모의매매 화면의 단계 화면에서 넣는다. 이 화면은 동작을 부르지 않고 신호만 낸다.
@@ -9,7 +12,8 @@
 - `go_requested(메뉴)`: 단계 글의 가는 단추(`guideGo{메뉴}`)를 눌렀다. 메뉴는 "Paper", "Live",
   "Status", "Settings".
 
-객체 이름: 화면 `screen_guide`, 제목 `screenTitle`, 단계 표시 `guideProgress`("{n}/9 · 이름"),
+객체 이름: 카드 `guideCard`, 제목 `guideTitle`("사용 안내"), 단계 표시 `guideProgress`
+("{n}/9 · 이름"),
 단계 글 자리 `guideStep{n}`(글 줄마다 `guideStep{n}Text{i}`), "이전" `guideBack`(1단계에는 없다),
 "다음" `guideNext`(마지막 단계에는 없고 `guideStart`가 대신한다), "건너뛰기" `guideSkip`(처음
 설정을 마친 뒤에는 글이 "닫기"다). 단계를 나갔다 다시 오면 1단계부터 보인다(`reset`).
@@ -18,10 +22,9 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
-from coin_report_trader.core import SCREEN_TITLES, ScreenId
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.cards import Card
-from coin_report_trader.ui.screens import TITLE_NAME, screen_object_name, title_label
+from coin_report_trader.ui.screens import title_label
 from coin_report_trader.ui.texts import (
     GUIDE_BACK_TEXT,
     GUIDE_CLOSE_TEXT,
@@ -33,9 +36,13 @@ from coin_report_trader.ui.texts import (
     GUIDE_STEP_COUNT,
     GUIDE_STEP_NAMES,
     GUIDE_STEPS,
+    GUIDE_TITLE_TEXT,
     guide_progress_text,
 )
 from coin_report_trader.ui.widgets import make_label, set_role
+
+GUIDE_CARD_NAME = "guideCard"
+GUIDE_TITLE_NAME = "guideTitle"
 
 
 def _button(text: str, name: str) -> QPushButton:
@@ -52,13 +59,13 @@ class GuideScreen(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setObjectName(screen_object_name(ScreenId.GUIDE))
+        self.setObjectName(GUIDE_CARD_NAME)
         self._index = 0
         self._done = False
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(*(theme.SCREEN_PADDING,) * 4)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(theme.CARD_GAP)
-        layout.addWidget(title_label(SCREEN_TITLES[ScreenId.GUIDE], TITLE_NAME))
+        layout.addWidget(title_label(GUIDE_TITLE_TEXT, GUIDE_TITLE_NAME))
         self.progress = make_label("", "guideProgress")
         set_role(self.progress, theme.ROLE_GROUP)
         layout.addWidget(self.progress)
@@ -82,7 +89,6 @@ class GuideScreen(QWidget):
         foot.addWidget(self.next)
         foot.addWidget(self.start)
         layout.addLayout(foot)
-        layout.addStretch(1)
 
         self.back.clicked.connect(self.go_back)
         self.next.clicked.connect(self.go_next)
@@ -141,4 +147,4 @@ class GuideScreen(QWidget):
         self.start.setVisible(last)
 
 
-__all__ = ["GuideScreen"]
+__all__ = ["GUIDE_CARD_NAME", "GuideScreen"]

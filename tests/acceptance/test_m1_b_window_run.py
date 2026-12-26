@@ -43,7 +43,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QLabel,
-    QListWidget,
     QWidget,
 )
 
@@ -295,8 +294,8 @@ def test_b18_seen_alerts_stay_seen_after_a_restart_and_threads_keep_to_their_wor
     def look(app: App) -> bool:
         if not app.idle():
             return False
-        nav = find(app.window, QListWidget, "screenNav")
-        assert nav.item(list(ScreenId).index(ScreenId.STATUS)).text() == "현황"  # " ({n})"은 없다
+        menu = find(app.window, QAbstractButton, "menu_status")
+        assert menu.text() == "현황"  # " ({n})"은 없다
         # 보지 않은 알림의 수는 상태 띠의 "알림 {n}건"이다(M3 명세 3.17.1). 자료 스레드가 쉬어도
         # `AlertsView`가 주 스레드에 닿기 전일 수 있어 보일 때까지 본다.
         chip = find(app.window, QAbstractButton, "tradeBandAlerts")
@@ -336,8 +335,7 @@ def test_b19_an_error_before_the_window_is_shown_next_time_and_never_sent(
         rows = read("SELECT id, code, stage, error_name, discord_state FROM alerts")
         (row,) = rows
         seen["row"] = row
-        nav = find(app.window, QListWidget, "screenNav")
-        nav.setCurrentRow(list(ScreenId).index(ScreenId.STATUS))  # 현황 화면의 알림센터
+        find(app.window, QAbstractButton, "menu_status").click()  # 현황 화면의 알림센터
         find(app.window, QAbstractButton, "alertTab_error").click()
         return True
 

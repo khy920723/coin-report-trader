@@ -94,12 +94,16 @@ def paper_rows(conn: sqlite3.Connection) -> dict[str, str]:
     return {k: v for k, v in settings_rows(conn).items() if not k.startswith("live_")}
 
 
-def test_the_screen_list_has_a_guide_first_and_keeps_eight_screens() -> None:
+def test_the_screen_list_ends_with_help_and_keeps_eight_screens() -> None:
+    # 판 1.3.0(화면 개편 명세 2절 A, 3.3): 사용 안내 화면(`GUIDE`, 옛 이름 `FIRST_SETUP`)은 없어지고
+    # 그 카드는 도움말 화면 맨 위로 옮겼다. 메뉴 차례는 현황이 처음, 도움말이 끝이다.
     order = list(ScreenId)
-    assert order[0] is ScreenId.GUIDE
+    assert order[0] is ScreenId.STATUS
+    assert order[-1] is ScreenId.HELP
     assert len(order) == 8
-    assert ScreenId.FIRST_SETUP is ScreenId.GUIDE  # 옛 이름은 같은 화면이다
-    assert SCREEN_TITLES[ScreenId.GUIDE] == "사용 안내"
+    assert not hasattr(ScreenId, "GUIDE")
+    assert not hasattr(ScreenId, "FIRST_SETUP")
+    assert SCREEN_TITLES[ScreenId.HELP] == "도움말"
 
 
 def test_new_view_fields_start_closed() -> None:

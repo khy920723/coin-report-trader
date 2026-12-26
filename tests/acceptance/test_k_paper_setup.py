@@ -28,12 +28,11 @@ from fakes.live_rig import AAA, BBB
 from fakes.release_dbs import build as build_release_db
 from fakes.trade_rig import holding_seed, order_seed, seeds
 from fakes.upbit import Reply
-from PySide6.QtGui import QColor, QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QLineEdit,
-    QListWidget,
     QPushButton,
     QRadioButton,
 )
@@ -61,13 +60,13 @@ from coin_report_trader.ui import (
     current_screen,
     screen_widget,
     select_screen,
-    theme,
 )
 from coin_report_trader.ui.texts import AUTOSTART_LABEL, RESTART_CONFIRM_TITLE
 
 D = Decimal
 LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있습니다."
-TITLES = ["사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
+# 판 1.3.0(화면 개편 명세 2절 A): 사용 안내 화면은 도움말 화면 맨 위 카드로 옮겼다.
+TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
 CONNECT = "업비트에 연결하지 못했습니다({}). 키, 허용 IP, 권한을 확인하세요."
 COUNTED = ("orders", "fills", "rounds", "reports", "pauses", "setting_events")
 FUNDS = "paperSetPaperFunds"
@@ -187,9 +186,10 @@ def fresh(tmp_path: Path, qapp: Any) -> Iterator[Callable[[], tuple[Rig, Any]]]:
 
 
 def nav_titles(window: Any) -> list[str]:
-    nav = window.findChild(QListWidget, "screenNav")
-    assert nav is not None
-    return [nav.item(i).text() for i in range(nav.count())]
+    """메뉴 줄(`screenMenu`)의 메뉴 글. 판 1.3.0부터 사이드바 대신이다."""
+    buttons = [window.findChild(QPushButton, f"menu_{screen.value}") for screen in ScreenId]
+    assert None not in buttons
+    return [button.text() for button in buttons]
 
 
 @pytest.mark.scenario("K1")
@@ -197,17 +197,17 @@ def test_k1_the_guide_comes_first_and_the_other_screens_point_to_the_paper_scree
     fresh: Callable[[], tuple[Rig, Any]],
 ) -> None:
     _rig, window = fresh()
-    assert current_screen(window) is ScreenId.GUIDE
+    assert current_screen(window) is ScreenId.HELP  # 도움말 화면 맨 위가 사용 안내다
     progress = window.findChild(QLabel, "guideProgress")
     assert progress is not None
     assert progress.text().startswith("1/9")  # 사용 안내 1/9가 먼저 보인다
-    assert nav_titles(window)[0] == "사용 안내"
     assert nav_titles(window) == TITLES
-    wanted = QKeySequence("Ctrl+1").toString()
     shortcuts = {s.key().toString(): s for s in window.findChildren(QShortcut)}
-    shortcuts[wanted].activated.emit()
-    QApplication.processEvents()
-    assert current_screen(window) is ScreenId.GUIDE  # Ctrl+1이 그 화면이다
+    for key in ("F1", "Ctrl+8"):
+        select_screen(window, ScreenId.SETTINGS)
+        shortcuts[QKeySequence(key).toString()].activated.emit()
+        QApplication.processEvents()
+        assert current_screen(window) is ScreenId.HELP, key  # F1과 Ctrl+8이 그 화면이다
     for screen in (ScreenId.STATUS, ScreenId.LIVE):
         select_screen(window, screen)
         QApplication.processEvents()
@@ -228,7 +228,7 @@ def test_k1_skip_goes_to_the_first_step_screen_of_the_paper_screen(
     fresh: Callable[[], tuple[Rig, Any]],
 ) -> None:
     _rig, window = fresh()
-    select_screen(window, ScreenId.GUIDE)
+    select_screen(window, ScreenId.HELP)
     skip = window.findChild(QPushButton, "guideSkip")
     assert skip is not None
     assert skip.text() == "건너뛰기"
@@ -428,9 +428,9 @@ def test_k6_cancel_changes_nothing_and_restart_clears_the_account_but_keeps_the_
 
 
 def nav_item_is_dim(live: LiveWindow, screen: ScreenId) -> bool:
-    nav = live.find(QListWidget, "screenNav")
-    item = nav.item(list(ScreenId).index(screen))
-    return bool(item.foreground().color().name() == QColor(theme.TEXT_DISABLED).name())
+    """메뉴 줄의 그 메뉴가 흐린가(동적 속성 `locked`, 글 색은 `theme.TEXT_DISABLED`)."""
+    item = live.find(QPushButton, f"menu_{screen.value}")
+    return bool(item.property("locked"))
 
 
 def lock_lines(live: LiveWindow) -> list[str]:

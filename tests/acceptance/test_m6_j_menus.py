@@ -14,8 +14,14 @@ import pytest
 from acceptance.m5_f_support import LiveWindow, live_window_builder, tree_texts
 from fakes.live_rig import AAA, BBB, LIVE
 from fakes.stage3 import stage3_trade
-from PySide6.QtGui import QColor, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QComboBox, QListWidget, QScrollArea, QWidget
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QPushButton,
+    QScrollArea,
+    QWidget,
+)
 
 from coin_report_trader.core import (
     SCREEN_TITLES,
@@ -27,10 +33,11 @@ from coin_report_trader.core import (
     SettingsView,
     TradeMethod,
 )
-from coin_report_trader.ui import current_screen, theme
+from coin_report_trader.ui import current_screen
 
 LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있습니다."
-TITLES = ["사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
+# 메뉴 줄의 차례(판 1.3.0 화면 개편 명세 2절 A). 사용 안내는 도움말 화면 맨 위로 옮겼다.
+TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
 TODAY = datetime(2026, 1, 5, tzinfo=UTC).date()
 
 
@@ -51,14 +58,14 @@ def ctrl(live: LiveWindow, number: int) -> None:
     raise AssertionError(f"Ctrl+{number}이 없다")
 
 
-def nav(live: LiveWindow) -> QListWidget:
-    return live.find(QListWidget, "screenNav")  # type: ignore[no-any-return]
+def menu_titles(live: LiveWindow) -> list[str]:
+    """메뉴 줄(`screenMenu`)의 메뉴 글. 판 1.3.0부터 사이드바 대신이다."""
+    return [live.find(QPushButton, f"menu_{screen.value}").text() for screen in ScreenId]
 
 
 def live_item_is_dim(live: LiveWindow) -> bool:
-    """"매매(실거래)" 줄의 글이 흐린 글 색 토큰이다."""
-    item = nav(live).item(list(ScreenId).index(ScreenId.LIVE))
-    return bool(item.foreground().color().name() == QColor(theme.TEXT_DISABLED).name())
+    """메뉴 줄의 "매매(실거래)"가 흐리다(동적 속성 `locked`, 글 색은 `theme.TEXT_DISABLED`)."""
+    return bool(live.find(QPushButton, "menu_live").property("locked"))
 
 
 def lock_lines(live: LiveWindow) -> list[str]:
@@ -80,7 +87,7 @@ def test_j3_a_short_coin_dims_the_item_but_it_can_be_chosen_and_shows_the_lock(
 ) -> None:
     live = build(rounds=29)
     assert live_item_is_dim(live)  # 흐리다
-    ctrl(live, 4)  # 그래도 고를 수 있다
+    ctrl(live, 3)  # 그래도 고를 수 있다
     assert current_screen(live.window) is ScreenId.LIVE
     assert lock_lines(live) == [LOCK_TEXT.format(30), "AAA 29/30회"]  # 잠금 글과 센 수/N
     assert not live.button("liveOn").isEnabled()
@@ -92,7 +99,7 @@ def test_j3_filled_coins_do_not_dim_the_item_and_have_no_lock_text(
 ) -> None:
     live = build(rounds=30)
     assert not live_item_is_dim(live)
-    ctrl(live, 4)
+    ctrl(live, 3)
     assert current_screen(live.window) is ScreenId.LIVE
     assert lock_lines(live) == []
     assert not live.shown("liveLock")
@@ -109,7 +116,7 @@ def test_j3_a_new_coin_after_filling_dims_the_item_again(build: Callable[..., Li
     live.rig.worker.save_settings((AAA, BBB), 30, first_setup=False, trade=trade)
     live.settle()
     assert live_item_is_dim(live)  # 새 코인은 0회라 다시 흐리다
-    ctrl(live, 4)
+    ctrl(live, 3)
     assert lock_lines(live) == [LOCK_TEXT.format(30), "AAA 30/30회", "BBB 0/30회"]
 
 
@@ -117,13 +124,13 @@ def test_j3_a_new_coin_after_filling_dims_the_item_again(build: Callable[..., Li
 def test_j3_a_bigger_n_after_filling_dims_the_item_again(build: Callable[..., LiveWindow]) -> None:
     live = build(rounds=30)
     assert not live_item_is_dim(live)
-    ctrl(live, 3)  # 모의매매 화면의 N 고르기
+    ctrl(live, 2)  # 모의매매 화면의 N 고르기
     combo = live.find(QComboBox, "paperRoundsN")
     combo.setCurrentIndex(combo.findData(100))
     combo.activated.emit(combo.currentIndex())
     live.settle()
     assert live_item_is_dim(live)  # N을 바꾸면 0부터 다시 세어 0/100이라 흐리다
-    ctrl(live, 4)
+    ctrl(live, 3)
     assert lock_lines(live) == [LOCK_TEXT.format(100), "AAA 0/100회"]
 
 
@@ -133,7 +140,7 @@ def test_j3_while_live_runs_the_item_is_not_dim_even_with_short_rounds(
 ) -> None:
     live = build(mode=Mode.LIVE, rounds=29)
     assert not live_item_is_dim(live)
-    ctrl(live, 4)
+    ctrl(live, 3)
     assert lock_lines(live) == []
 
 
@@ -235,17 +242,17 @@ def test_j6_saving_the_live_settings_leaves_the_paper_values_of_the_settings_scr
 @pytest.mark.scenario("J7")
 def test_j7_the_screen_list_and_ctrl_1_to_8(build: Callable[..., LiveWindow]) -> None:
     live = build()
-    assert [nav(live).item(i).text() for i in range(nav(live).count())] == TITLES
+    assert menu_titles(live) == TITLES
     assert list(SCREEN_TITLES.values()) == TITLES
     for number, screen in enumerate(ScreenId, start=1):
         ctrl(live, number)
         assert current_screen(live.window) is screen, number
+    ctrl(live, 2)
+    assert current_screen(live.window) is ScreenId.PAPER  # Ctrl+2 모의매매
     ctrl(live, 3)
-    assert current_screen(live.window) is ScreenId.PAPER  # Ctrl+3 모의매매
-    ctrl(live, 4)
-    assert current_screen(live.window) is ScreenId.LIVE  # Ctrl+4 매매(실거래)
-    ctrl(live, 5)
-    assert current_screen(live.window) is ScreenId.ACCOUNT  # Ctrl+5 계정
+    assert current_screen(live.window) is ScreenId.LIVE  # Ctrl+3 매매(실거래)
+    ctrl(live, 6)
+    assert current_screen(live.window) is ScreenId.ACCOUNT  # Ctrl+6 계정
 
 
 @pytest.mark.scenario("J7")
@@ -292,7 +299,7 @@ def test_j7_the_no_key_button_goes_to_the_key_group_of_the_live_screen(
     build: Callable[..., LiveWindow],
 ) -> None:
     live = build(key=False)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert current_screen(live.window) is ScreenId.ACCOUNT
     live.click("accountGoKey")
     assert current_screen(live.window) is ScreenId.LIVE

@@ -104,7 +104,7 @@ def test_run_gui_shows_the_window_and_logs_start_and_stop(env: Any) -> None:
     seen = _finish(seen)
     assert seen["visible"] is True
     assert seen["title"] == "Coin Report Trader"
-    assert seen["status"].startswith("판 v1.2.2 · 다음 예정 시각 - · 자료 폴더 ")
+    assert seen["status"].startswith("판 v1.2.2 · 자료 폴더 ")  # 다음 회차는 상태 머리(판 1.3.0)
     assert seen["status"].endswith(
         f"{ROOT_TOKEN}{'\\' if sys.platform == 'win32' else '/'}coin-report-trader"
     )

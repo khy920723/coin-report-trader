@@ -3,7 +3,7 @@
 import os
 
 import pytest
-from PySide6.QtWidgets import QLabel, QListWidget, QMainWindow
+from PySide6.QtWidgets import QLabel, QMainWindow, QPushButton
 
 from coin_report_trader.core import SCREEN_TITLES, WINDOW_TITLE, ScreenId, UiContext
 from coin_report_trader.ui import (
@@ -46,14 +46,14 @@ def test_window_basics(window):
 def test_eight_screens_in_order_with_object_names(window):
     assert screen_order(window) == tuple(ScreenId)
     assert [s.value for s in ScreenId] == [
-        "guide",
         "status",
         "paper",
         "live",
-        "account",
         "reports",
         "history",
+        "account",
         "settings",
+        "help",
     ]
     for screen_id in ScreenId:
         assert screen_widget(window, screen_id).objectName() == f"screen_{screen_id.value}"
@@ -95,31 +95,34 @@ def test_only_first_setup_shows_advice_notice(window):
             assert info is None
 
 
-def test_first_screen_is_first_setup(window):
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+def test_first_screen_is_the_help_screen_with_the_guide(window):
+    # 판 1.3.0(명세 2절 A, S8): 처음 설정 전에 켜면 도움말의 사용 안내가 먼저 보인다.
+    assert current_screen(window) is ScreenId.HELP
 
 
-def test_nav_lists_titles_in_order_and_switches_screen(window):
-    nav = window.findChild(QListWidget, "screenNav")
-    assert [nav.item(i).text() for i in range(nav.count())] == [
-        "사용 안내",
+def test_menu_lists_titles_in_order_and_switches_screen(window):
+    buttons = [window.findChild(QPushButton, f"menu_{s.value}") for s in ScreenId]
+    assert [b.text() for b in buttons] == [
         "현황",
         "모의매매",
         "매매(실거래)",
-        "계정",
         "보고서",
         "기록",
+        "계정",
         "설정",
+        "도움말",
     ]
-    for row, screen_id in enumerate(ScreenId):
-        nav.setCurrentRow(row)
+    for button, screen_id in zip(buttons, ScreenId, strict=True):
+        button.click()
         assert current_screen(window) is screen_id
+        assert [b.isChecked() for b in buttons] == [b is button for b in buttons]
     select_screen(window, ScreenId.HISTORY)
     assert current_screen(window) is ScreenId.HISTORY
+    assert window.findChild(QPushButton, "menu_history").isChecked()
 
 
 def test_status_line(window):
-    expected = "판 v0.0.1 · 다음 예정 시각 - · 자료 폴더 X"
+    expected = "판 v0.0.1 · 자료 폴더 X"  # 다음 예정 시각은 상태 머리에만 있다(판 1.3.0)
     assert status_line_text(CONTEXT) == expected
     assert _text(window, "statusLine") == expected
 
@@ -128,7 +131,7 @@ def test_status_line_keeps_display_path_as_is(qapp):
     context = UiContext("1.2.3", "%LOCALAPPDATA%\\coin-report-trader")
     made = create_main_window(context)
     assert _text(made, "statusLine") == (
-        "판 v1.2.3 · 다음 예정 시각 - · 자료 폴더 %LOCALAPPDATA%\\coin-report-trader"
+        "판 v1.2.3 · 자료 폴더 %LOCALAPPDATA%\\coin-report-trader"
     )
     made.deleteLater()
 
@@ -137,7 +140,7 @@ def test_status_line_writes_the_version_with_a_v_and_never_the_old_base_text(qap
     """M1 명세 3.15: "판 v{판} · …"의 {판}은 `UiContext.version` 그대로이고 앞에 `v`만 붙는다."""
     for version in ("0.1.0", "12.34.56"):
         context = UiContext(version, "경로")
-        expected = f"판 v{version} · 다음 예정 시각 - · 자료 폴더 경로"
+        expected = f"판 v{version} · 자료 폴더 경로"
         assert status_line_text(context) == expected
         made = create_main_window(context)
         assert _text(made, "statusLine") == expected

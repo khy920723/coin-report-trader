@@ -8,13 +8,12 @@
 from datetime import UTC, datetime
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QLineEdit,
-    QListWidget,
     QPushButton,
     QWidget,
 )
@@ -340,12 +339,15 @@ def test_only_the_chosen_tabs_alerts_are_listed_newest_first(make_window):
     assert screen.findChild(QWidget, "alertRow_5") is None
 
 
-# --- 화면 이름 목록에는 " ({n})"이 없고 상태 띠의 "알림 {n}건"이다(M3 명세 3.17.1) ---
+# --- 메뉴 줄에는 " ({n})"이 없고 상태 머리의 "알림 {n}건"이다(M3 명세 3.17.1, 판 1.3.0) ---
+
+
+def _status_menu(window: MainWindow) -> QPushButton:
+    return _find(window, QPushButton, "menu_status")
 
 
 def _nav_text(window: MainWindow) -> str:
-    nav = _find(window, QListWidget, "screenNav")
-    return nav.item(list(ScreenId).index(ScreenId.STATUS)).text()
+    return _status_menu(window).text()
 
 
 def _chip(window: MainWindow) -> QPushButton:
@@ -365,16 +367,15 @@ def test_the_total_unseen_count_is_in_the_band_and_not_in_the_status_name(make_w
     assert _chip(window).isHidden()
     window.apply(_view(unseen={AlertCategory.TRADE: 0}))
     assert _chip(window).isHidden()
-    nav = _find(window, QListWidget, "screenNav")
-    assert [nav.item(i).text() for i in range(8)] == [
-        "사용 안내",
+    assert [_find(window, QPushButton, f"menu_{s.value}").text() for s in ScreenId] == [
         "현황",
         "모의매매",
         "매매(실거래)",
-        "계정",
         "보고서",
         "기록",
+        "계정",
         "설정",
+        "도움말",
     ]
 
 
@@ -400,32 +401,29 @@ def test_a_click_on_the_status_name_opens_the_first_tab_with_unseen_alerts(make_
             _alert(2, AlertCategory.ERROR, seen=False),
         ),
     )
-    nav = _find(window, QListWidget, "screenNav")
-    item = nav.item(list(ScreenId).index(ScreenId.STATUS))
+    item = _status_menu(window)
     # 켤 때처럼 `select_screen`으로 현황을 고른 때는 "매매 알림" 탭을 그대로 둔다.
     select_screen(window, ScreenId.SETTINGS)
     select_screen(window, ScreenId.STATUS)
     assert _tab(screen, AlertCategory.TRADE).font().underline()
     # 사용자가 누르면 보지 않은 알림이 있는 맨 앞 탭(오류 알림)이 열린다.
-    nav.itemClicked.emit(item)
+    item.click()
     assert _tab(screen, AlertCategory.ERROR).font().underline()
     assert _rows(screen) == [2]
     # 이미 현황이 보일 때 다시 눌러도 같은 규칙이다.
     _tab(screen, AlertCategory.TRADE).click()
-    nav.itemClicked.emit(item)
+    item.click()
     assert _tab(screen, AlertCategory.ERROR).font().underline()
 
 
 def _click_nav(window: MainWindow, screen_id: ScreenId, *, release: bool = True) -> None:
-    """화면 이름 목록의 줄을 실제 마우스 이벤트로 누른다(누르면 줄이 바뀌고, 떼면 `itemClicked`)."""
-    nav = _find(window, QListWidget, "screenNav")
-    item = nav.item(list(ScreenId).index(screen_id))
-    pos = nav.visualItemRect(item).center()
-    viewport = nav.viewport()
+    """메뉴 줄의 메뉴를 실제 마우스 이벤트로 누른다(단추라서 손을 뗄 때 화면이 바뀐다)."""
+    button = _find(window, QPushButton, f"menu_{screen_id.value}")
+    pos = button.rect().center()
     if release:
-        QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
     else:
-        QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        QTest.mousePress(button, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
 
 
 def test_a_real_click_on_the_status_name_marks_only_the_tab_it_opens(make_window, actions):
@@ -450,39 +448,28 @@ def test_a_real_click_on_the_status_name_marks_only_the_tab_it_opens(make_window
     assert [c for c in actions.calls if c[0] == "mark_seen"] == [("mark_seen", (2,))]
 
 
-def test_a_press_that_ends_elsewhere_still_marks_the_shown_tab_later(make_window, actions):
-    window = make_window(actions)
-    window.apply(SettingsView(("KRW-AAA",), 30, True))
-    select_screen(window, ScreenId.SETTINGS)
-    window.apply(_view(_alert(1, seen=False)))
-    _click_nav(window, ScreenId.STATUS, release=False)  # 누르고 아직 떼지 않았다.
-    assert actions.count("mark_seen") == 0
-    # 다른 곳에서 손을 떼면 `itemClicked`가 오지 않는다. 손을 뗀 뒤의 다음 값에서 알린다.
-    QTest.mouseRelease(
-        _find(window, QListWidget, "screenNav").viewport(), Qt.MouseButton.LeftButton
-    )
-    window.apply(_view(_alert(1, seen=False)))
-    assert [c for c in actions.calls if c[0] == "mark_seen"] == [("mark_seen", (1,))]
-
-
-def test_a_tab_opened_after_a_press_that_ended_elsewhere_marks_its_lines(make_window, actions):
+def test_a_press_that_ends_elsewhere_opens_nothing_and_marks_nothing(make_window, actions):
+    # 판 1.3.0: 메뉴 줄은 단추라서 누르는 동안 화면이 바뀌지 않고, 다른 곳에서 손을 떼면 열리지
+    # 않는다(옛 목록은 누르면 줄이 바뀌었다). 그 뒤 제대로 누르면 열린 탭의 줄만 본 알림이 된다.
     window = make_window(actions)
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     select_screen(window, ScreenId.SETTINGS)
     window.apply(_view(_alert(1, AlertCategory.ERROR, seen=False)))
-    _click_nav(window, ScreenId.STATUS, release=False)
-    nav = _find(window, QListWidget, "screenNav")
-    # 목록의 빈 곳에서 손을 뗀다. `itemClicked`는 오지 않는다.
+    _click_nav(window, ScreenId.STATUS, release=False)  # 누르고 아직 떼지 않았다.
+    assert current_screen(window) is ScreenId.SETTINGS
+    button = _status_menu(window)
     QTest.mouseRelease(
-        nav.viewport(),
+        button,
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
-        nav.viewport().rect().bottomRight(),
+        button.rect().bottomRight() + QPoint(40, 40),  # 단추 밖에서 손을 뗀다.
     )
-    assert current_screen(window) is ScreenId.STATUS
+    window.apply(_view(_alert(1, AlertCategory.ERROR, seen=False)))
+    assert current_screen(window) is ScreenId.SETTINGS
     assert actions.count("mark_seen") == 0
-    # 사용자가 탭 단추를 눌러 연 탭의 줄은 바로 본 알림이 된다.
-    QTest.mouseClick(_tab(_status(window), AlertCategory.ERROR), Qt.MouseButton.LeftButton)
+    _click_nav(window, ScreenId.STATUS)
+    assert current_screen(window) is ScreenId.STATUS
+    assert _tab(_status(window), AlertCategory.ERROR).font().underline()
     assert [c for c in actions.calls if c[0] == "mark_seen"] == [("mark_seen", (1,))]
 
 
@@ -490,8 +477,7 @@ def test_a_click_without_unseen_alerts_keeps_the_chosen_tab(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _view(_alert(1, AlertCategory.ERROR)))
     _tab(screen, AlertCategory.ERROR).click()
-    nav = _find(window, QListWidget, "screenNav")
-    nav.itemClicked.emit(nav.item(list(ScreenId).index(ScreenId.STATUS)))
+    _status_menu(window).click()
     assert _tab(screen, AlertCategory.ERROR).font().underline()
 
 

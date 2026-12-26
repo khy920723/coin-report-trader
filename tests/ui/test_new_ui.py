@@ -12,7 +12,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
-    QListWidget,
     QPushButton,
     QWidget,
 )
@@ -103,7 +102,7 @@ def _visible_label_texts(window) -> list[str]:
 
 def test_moved_texts_are_in_no_label_and_are_in_an_info_icon(window):
     _filled(window)
-    guide = screen_widget(window, ScreenId.GUIDE)  # 사용 안내 1단계는 이 글을 글줄로 보인다(3.14)
+    guide = window.findChild(QWidget, "guideCard")  # 사용 안내 1단계는 이 글을 글줄로 보인다(3.14)
     inside = {id(label) for label in guide.findChildren(QLabel)}
     labels = [
         label.text() for label in window.findChildren(QLabel) if id(label) not in inside
@@ -362,32 +361,39 @@ def test_the_element_rows_keep_their_text_and_draw_name_left_and_value_right(win
     assert not image.isNull()
 
 
-# --- 화면 이름 목록 ---
+# --- 메뉴 줄(판 1.3.0 명세 2절 A: 사이드바 대신) ---
 
 
-def test_the_screen_list_has_line_icons_and_the_same_texts_and_order(window):
-    nav = window.findChild(QListWidget, "screenNav")
-    assert nav is not None
-    assert [nav.item(i).text() for i in range(nav.count())] == [
-        "사용 안내",
+def test_the_menu_has_three_groups_the_same_texts_and_order_and_a_pill_for_the_chosen(window):
+    assert window.findChild(QWidget, "screenNav") is None
+    assert window.findChild(QWidget, "screenLeft") is None
+    menu = window.findChild(QWidget, "screenMenu")
+    assert menu is not None
+    assert [window.findChild(QLabel, f"menuGroup_{n}").text() for n in range(3)] == [
+        "운영",
+        "살펴보기",
+        "관리",
+    ]
+    assert len([w for w in menu.findChildren(QWidget) if w.property("menuDivider")]) == 2
+    buttons = [w for w in menu.findChildren(QPushButton) if w.property("menuItem")]
+    assert [b.text() for b in buttons] == [
         "현황",
         "모의매매",
         "매매(실거래)",
-        "계정",
         "보고서",
         "기록",
+        "계정",
         "설정",
+        "도움말",
     ]
-    assert nav.iconSize().width() == nav.iconSize().height() == theme.ICON_SIZE
-    for row in range(nav.count()):
-        icon = nav.item(row).icon()
-        assert not icon.isNull()
-        normal = icon.pixmap(16, 16).toImage()
-        selected = icon.pixmap(16, 16, mode=icon.Mode.Selected).toImage()
-        assert normal != selected  # 고른 칸은 글 색, 나머지는 보조 글 색
-    assert f"QListWidget#screenNav::item:selected {{ background: {theme.SELECTED}" in (
-        theme.app_stylesheet()
-    )
+    x = menu.layout().indexOf  # 한 줄(QHBoxLayout)의 왼쪽부터의 차례
+    groups = [window.findChild(QLabel, f"menuGroup_{n}") for n in range(3)]
+    assert x(groups[0]) < x(buttons[0]) < x(groups[1]) < x(buttons[3]) < x(groups[2])
+    assert x(groups[2]) < x(buttons[5])
+    assert [b.isChecked() for b in buttons].count(True) == 1
+    style = menu.styleSheet()
+    assert f"border-radius: {theme.TAG_RADIUS + 4}px" in style  # 알약 모양
+    assert ":checked {" in style
 
 
 def test_the_alert_tabs_mark_the_chosen_one_for_the_accent_underline(window):

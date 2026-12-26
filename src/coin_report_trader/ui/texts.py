@@ -507,16 +507,42 @@ def resume_wait_text(when: str) -> str:
     return f"{when} 뒤에 풀 수 있습니다."
 
 
-def status_line(version: str, middle: str, data_dir: str) -> str:
-    return f"판 v{version} · {middle} · 자료 폴더 {data_dir}"
+def status_line(version: str, data_dir: str) -> str:
+    """아래 상태 줄. 판 1.3.0부터 다음 예정 시각은 상태 머리에만 있다(명세 2절 A)."""
+    return f"판 v{version} · 자료 폴더 {data_dir}"
 
 
-STATUS_PAUSED_MIDDLE: Final = "멈춤 동안 회차를 돌리지 않음"
-STATUS_BEFORE_SETUP_MIDDLE: Final = "처음 설정 전"
+# --- 판 1.3.0의 상태 머리와 메뉴 줄(화면 개편 명세 2절 A, S1) ---
+HEAD_RUNNING: Final = "● 돌고 있어요"
+HEAD_PAUSED: Final = "‖ 멈춰 있어요"
 
 
-def status_next_round_middle(when: str | None) -> str:
-    return f"다음 예정 시각 {when if when is not None else '-'}"
+def head_next_round_text(when: str | None, minutes: int | None) -> str:
+    """상태 머리의 "다음 회차 18:00 · 23분 뒤". 모르거나 멈춤이면 "다음 회차 -"다.
+
+    `minutes`는 남은 분(올림)이다. 60분 이상이면 "1시간 5분 뒤", 0 이하면 "곧"이다.
+    """
+    if when is None:
+        return "다음 회차 -"
+    if minutes is None:
+        return f"다음 회차 {when}"
+    if minutes <= 0:
+        left = "곧"
+    elif minutes < 60:
+        left = f"{minutes}분 뒤"
+    else:
+        hours, rest = divmod(minutes, 60)
+        left = f"{hours}시간 {rest}분 뒤" if rest else f"{hours}시간 뒤"
+    return f"다음 회차 {when} · {left}"
+
+
+MENU_GROUPS: Final = (
+    ("운영", ("status", "paper", "live")),
+    ("살펴보기", ("reports", "history")),
+    ("관리", ("account", "settings", "help")),
+)
+"""메뉴 줄의 세 묶음: (작은 회색 제목, 그 묶음의 `ScreenId` 값들)."""
+HELP_SHOW_ALL_TEXT: Final = "전체 안내 보기"
 
 
 # --- 3단계: 현황(M3 명세 3.17.2) ---

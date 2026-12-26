@@ -9,8 +9,6 @@ from typing import Any
 
 import pytest
 from fakes.tray import FakeTray
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QPushButton, QWidget
 
@@ -173,53 +171,40 @@ def _done(window, coins=COINS, live: LiveSettings | None = None) -> None:
     window.apply(SettingsView(coins, 30, True, live=live))
 
 
-# --- 사이드바 ---
+# --- 메뉴 줄(판 1.3.0: 사이드바 대신) ---
 
 
-def test_the_sidebar_has_eight_screens_in_order(window):
-    nav = _find(window, QWidget, "screenNav")
-    assert [nav.item(i).text() for i in range(nav.count())] == [
-        "사용 안내",
-        "현황",
-        "모의매매",
-        "매매(실거래)",
-        "계정",
-        "보고서",
-        "기록",
-        "설정",
-    ]
-    assert [current_screen(window)] == [ScreenId.FIRST_SETUP]
+def test_the_operate_group_of_the_menu_has_the_status_paper_and_live(window):
+    buttons = [_find(window, QPushButton, f"menu_{s.value}") for s in ScreenId]
+    assert [b.text() for b in buttons[:3]] == ["현황", "모의매매", "매매(실거래)"]
+    assert _find(window, QLabel, "menuGroup_0").text() == "운영"
+    assert [current_screen(window)] == [ScreenId.HELP]
     assert _paper(window).objectName() == "screen_paper"
     assert _live(window).objectName() == "screen_live"
-    for index in (2, 3):
-        assert not nav.item(index).icon().isNull()
 
 
-def _live_item(window):
-    nav = _find(window, QWidget, "screenNav")
-    return nav.item(list(ScreenId).index(ScreenId.LIVE))
+def _live_item(window) -> QPushButton:
+    return _find(window, QPushButton, "menu_live")
 
 
 def test_the_live_item_is_dim_only_while_the_menu_is_locked_and_still_selectable(window):
     _done(window)
     item = _live_item(window)
-    default = item.foreground().color().name()
+    assert not item.property("locked")
     window.apply(
         _live_status(blocks=(LiveBlock.NOT_ENOUGH_ROUNDS.value,), counts=(("KRW-AAA", 3, 30),),
                      locked=True)
     )
-    assert item.foreground().color() == QColor(theme.TEXT_DISABLED)  # 색 토큰이다
-    assert item.flags() & Qt.ItemFlag.ItemIsSelectable
-    assert item.flags() & Qt.ItemFlag.ItemIsEnabled
-    nav = _find(window, QWidget, "screenNav")
-    nav.setCurrentRow(list(ScreenId).index(ScreenId.LIVE))  # 흐려도 고를 수 있다
+    assert item.property("locked") is True
+    dim = f'[locked="true"] {{ color: {theme.TEXT_DISABLED}; }}'
+    assert dim in item.parentWidget().styleSheet()
+    assert item.isEnabled()
+    item.click()  # 흐려도 고를 수 있다
     assert current_screen(window) is ScreenId.LIVE
     window.apply(_live_status(counts=(("KRW-AAA", 30, 30),), locked=False))
-    assert item.foreground().color().name() != QColor(theme.TEXT_DISABLED).name()
-    assert item.foreground().color().name() == default
-    # 다른 줄은 흐리지 않다.
-    other = nav.item(list(ScreenId).index(ScreenId.PAPER))
-    assert other.foreground().color().name() == default
+    assert item.property("locked") is False
+    # 다른 메뉴는 흐리지 않다.
+    assert not _find(window, QPushButton, "menu_paper").property("locked")
 
 
 def test_the_dim_item_stays_dim_after_other_values_arrive(window):
@@ -228,7 +213,7 @@ def test_the_dim_item_stays_dim_after_other_values_arrive(window):
     window.apply(locked)
     window.apply(_status())
     window.apply(_today())
-    assert _live_item(window).foreground().color() == QColor(theme.TEXT_DISABLED)
+    assert _live_item(window).property("locked") is True
 
 
 def test_the_remembered_screen_after_the_tray_includes_the_two_new_screens(window):

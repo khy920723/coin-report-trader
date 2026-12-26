@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QLineEdit,
-    QListWidget,
     QWidget,
 )
 
@@ -129,7 +128,7 @@ def click(window: Any, name: str) -> None:
 
 
 def go(window: Any, screen: ScreenId) -> None:
-    find(window, QListWidget, "screenNav").setCurrentRow(list(ScreenId).index(screen))
+    find(window, QAbstractButton, f"menu_{screen.value}").click()  # 메뉴 줄(판 1.3.0)
 
 
 def first_setup(window: Any) -> Any:

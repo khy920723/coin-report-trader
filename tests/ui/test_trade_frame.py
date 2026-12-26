@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QLabel,
     QListWidget,
     QPushButton,
@@ -319,9 +320,20 @@ def test_the_pause_button_calls_pause_at_once_and_is_off_while_the_user_pause_st
     _find(window, QPushButton, "pauseButton").click()
     assert actions.calls == ["pause"]
     window.apply(_view(user_paused=True))
-    assert not _find(window, QPushButton, "pauseButton").isEnabled()
+    # 판 1.3.0(S1): 사용자 멈춤 중에는 "멈춤" 자리에 "멈춤 풀기"가 보인다.
+    pause = _find(window, QPushButton, "pauseButton")
+    resume = _find(window, QPushButton, "resumeUserButton")
+    assert pause.isHidden()
+    assert not pause.isEnabled()
+    assert not resume.isHidden()
+    assert resume.text() == "멈춤 풀기"
+    row = _find(window, QWidget, "tradeBand").layout()
+    assert row.indexOf(resume) == row.indexOf(pause) + 1  # 바로 그 자리(숨은 "멈춤" 다음)
+    assert row.indexOf(resume) < row.indexOf(_find(window, QPushButton, "sellAllButton"))
     window.apply(_view(error_paused=True, error_cause=ErrorPauseCause.SAVE))
-    assert _find(window, QPushButton, "pauseButton").isEnabled()  # 오류 멈춤만이면 누를 수 있다
+    assert pause.isEnabled()  # 오류 멈춤만이면 누를 수 있다
+    assert not pause.isHidden()
+    assert resume.isHidden()
 
 
 def test_sell_all_asks_scr_06_7_and_calls_only_when_confirmed(window, actions):
@@ -381,7 +393,7 @@ def test_the_alert_chip_counts_unseen_alerts_and_opens_the_alert_center(window):
     assert current_screen(window) is ScreenId.STATUS
 
 
-def test_the_nav_names_have_no_count_and_the_band_is_the_only_place_for_it(window):
+def test_the_menu_names_have_no_count_and_the_band_is_the_only_place_for_it(window):
     _done(window)
     window.apply(
         AlertsView(
@@ -394,51 +406,77 @@ def test_the_nav_names_have_no_count_and_the_band_is_the_only_place_for_it(windo
             LoadState.READY,
         )
     )
-    nav = _find(window, QListWidget, "screenNav")
-    assert [nav.item(i).text() for i in range(nav.count())] == [
-        "사용 안내",
+    assert [_find(window, QPushButton, f"menu_{s.value}").text() for s in ScreenId] == [
         "현황",
         "모의매매",
         "매매(실거래)",
-        "계정",
         "보고서",
         "기록",
+        "계정",
         "설정",
+        "도움말",
     ]
 
 
-# --- 상태 줄 ---
+# --- 상태 줄과 상태 머리의 다음 회차(판 1.3.0 S1) ---
 
 
-def test_the_status_line_variants(window):
+def test_the_status_line_has_only_the_version_and_the_data_folder(window):
     context = UiContext("0.1.4", "경로")
-    assert status_line_text(context) == "판 v0.1.4 · 다음 예정 시각 - · 자료 폴더 경로"
-    running = _view()
-    assert status_line_text(context, running) == (
-        "판 v0.1.4 · 다음 예정 시각 12:00 · 자료 폴더 경로"
-    )
-    far = _view(next_round_utc=NOW + timedelta(days=1))
-    assert "다음 예정 시각 2026-01-03 10:30" in status_line_text(context, far)
-    for paused in (_view(user_paused=True), _view(error_paused=True)):
-        assert status_line_text(context, paused) == (
-            "판 v0.1.4 · 멈춤 동안 회차를 돌리지 않음 · 자료 폴더 경로"
-        )
-    assert status_line_text(context, running, before_setup=True) == (
-        "판 v0.1.4 · 처음 설정 전 · 자료 폴더 경로"
-    )
-
-
-def test_the_status_line_of_the_window_follows_the_state(window):
+    assert status_line_text(context) == "판 v0.1.4 · 자료 폴더 경로"
     line = lambda: _text(window, "statusLine")  # noqa: E731
-    assert line() == "판 v0.0.1 · 다음 예정 시각 - · 자료 폴더 X"
+    assert line() == "판 v0.0.1 · 자료 폴더 X"
     window.apply(SettingsView())
-    assert line() == "판 v0.0.1 · 처음 설정 전 · 자료 폴더 X"
     _done(window)
-    assert line() == "판 v0.0.1 · 다음 예정 시각 - · 자료 폴더 X"
     window.apply(_view())
-    assert line() == "판 v0.0.1 · 다음 예정 시각 12:00 · 자료 폴더 X"
+    assert line() == "판 v0.0.1 · 자료 폴더 X"  # 다음 예정 시각은 상태 머리에만 있다
     window.apply(_view(user_paused=True))
-    assert line() == "판 v0.0.1 · 멈춤 동안 회차를 돌리지 않음 · 자료 폴더 X"
+    assert line() == "판 v0.0.1 · 자료 폴더 X"
+
+
+def test_the_head_shows_the_state_chip_and_the_next_round(window):
+    _find(window, QFrame, "tradeBand").set_clock(lambda: NOW)  # 남은 분은 화면의 지금 시각으로 센다
+    state = lambda: _find(window, QLabel, "tradeBandState")  # noqa: E731
+    head_next = lambda: _text(window, "tradeBandNext")  # noqa: E731
+    assert head_next() == "다음 회차 -"
+    assert state().isHidden()  # 값이 오기 전
+    window.apply(SettingsView())
+    window.apply(_view())
+    assert head_next() == "다음 회차 -"  # 처음 설정 전
+    assert state().isHidden()
+    _done(window)
+    assert not state().isHidden()
+    assert state().text() == "● 돌고 있어요"
+    assert head_next() == "다음 회차 12:00 · 1시간 30분 뒤"
+    window.apply(_view(next_round_utc=NOW + timedelta(minutes=22, seconds=10)))
+    assert head_next() == "다음 회차 10:52 · 23분 뒤"  # 남은 22분 10초는 올려 23분이다
+    far = _view(next_round_utc=NOW + timedelta(days=1))
+    window.apply(far)
+    assert head_next() == "다음 회차 2026-01-03 10:30 · 24시간 뒤"
+    for paused in (
+        _view(user_paused=True),
+        _view(error_paused=True, error_cause=ErrorPauseCause.SAVE),
+    ):
+        window.apply(paused)
+        assert state().text() == "‖ 멈춰 있어요"
+        assert head_next() == "다음 회차 -"  # 멈춤이면 "다음 회차 -"(명세 7절 2)
+    window.apply(_view(next_round_utc=None))
+    assert state().text() == "● 돌고 있어요"
+    assert head_next() == "다음 회차 -"
+
+
+def test_the_head_sits_above_the_menu_and_the_menu_above_the_screens(window):
+    band = _find(window, QWidget, "tradeBand")
+    menu = _find(window, QWidget, "screenMenu")
+    stack = _find(window, QWidget, "screenStack")
+    y = lambda w: w.mapTo(window, QPoint(0, 0)).y()  # noqa: E731
+    assert y(band) < y(menu) < y(stack)
+    row = band.layout()
+    order = [
+        row.indexOf(_find(window, QWidget, name))
+        for name in ("tradeBandMode", "tradeBandState", "tradeBandNext", "pauseButton")
+    ]
+    assert order == sorted(order)
 
 
 # --- ▲▼ ---
@@ -1108,16 +1146,17 @@ def test_a_price_read_from_the_exchange_is_shown_as_it_is(window):
     assert _coin_text(status, "statusCoinPrice_") == "현재가 1,234,567.5원"
 
 
-# --- 상태 줄의 다음 예정 시각은 현황 카드의 "다음 회차"와 같이 바뀐다(1.2.2) ---
+# --- 상태 머리의 다음 회차는 현황 카드의 "다음 회차"와 같이 바뀐다(1.2.2, 판 1.3.0 S1) ---
 
 
-def test_the_status_line_follows_the_next_round_of_the_round_card(window):
+def test_the_head_follows_the_next_round_of_the_round_card(window):
+    _find(window, QFrame, "tradeBand").set_clock(lambda: NOW)
     _done(window)
     window.apply(_view())  # 12:00(켤 때 온 값)
-    assert "다음 예정 시각 12:00" in window._status_label.text()
+    assert _text(window, "tradeBandNext").startswith("다음 회차 12:00")
     later = NOW + timedelta(hours=3, minutes=30)  # 한국 시간 14:00
     window.apply(RoundNowView(None, None, later, False, NOW))
-    assert "다음 예정 시각 14:00" in window._status_label.text()
+    assert _text(window, "tradeBandNext") == "다음 회차 14:00 · 3시간 30분 뒤"
     assert _text(_status(window), "statusRoundNow") == "다음 회차 14:00"
-    window.apply(_view(user_paused=True))  # 멈춤 동안의 글은 그대로다
-    assert "멈춤 동안 회차를 돌리지 않음" in window._status_label.text()
+    window.apply(_view(user_paused=True))
+    assert _text(window, "tradeBandNext") == "다음 회차 -"

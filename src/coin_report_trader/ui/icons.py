@@ -64,14 +64,14 @@ def _swap(p: QPainter) -> None:
 
 
 _SHAPES = {
-    ScreenId.GUIDE: _flag,
     ScreenId.STATUS: _chart,
     ScreenId.PAPER: _document,
     ScreenId.LIVE: _swap,
-    ScreenId.ACCOUNT: _wallet,
     ScreenId.REPORTS: _document,
     ScreenId.HISTORY: _clock,
+    ScreenId.ACCOUNT: _wallet,
     ScreenId.SETTINGS: _gear,
+    ScreenId.HELP: _flag,
 }
 
 

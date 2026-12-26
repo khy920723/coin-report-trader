@@ -127,12 +127,19 @@ def _live_status(mode: Mode = Mode.PAPER, **changes: Any) -> LiveStatusView:
     return LiveStatusView(mode, True, (), (), True, NOW, **changes)
 
 
-# --- 사용 안내(3.14) ---
+# --- 사용 안내(3.14). 판 1.3.0부터 도움말 화면 맨 위의 카드다(화면 개편 명세 2절 A, S8) ---
+
+
+def _guide(window) -> QWidget:
+    """도움말 화면(`screen_help`) 맨 위의 사용 안내 카드(`guideCard`)."""
+    card = screen_widget(window, ScreenId.HELP).findChild(QWidget, "guideCard")
+    assert card is not None
+    return card
 
 
 def test_the_guide_walks_through_nine_steps_with_back_and_next(window):
-    guide = screen_widget(window, ScreenId.GUIDE)
-    assert current_screen(window) is ScreenId.GUIDE
+    guide = _guide(window)
+    assert current_screen(window) is ScreenId.HELP
     assert _text(guide, "guideProgress") == f"1/{GUIDE_STEP_COUNT} · {GUIDE_STEP_NAMES[0]}"
     back = guide.findChild(QPushButton, "guideBack")
     assert back is None or not back.isVisible()
@@ -151,11 +158,11 @@ def test_the_guide_walks_through_nine_steps_with_back_and_next(window):
 
 def test_the_guide_start_and_skip_go_to_the_paper_screen_before_the_first_setup(window):
     window.apply(SettingsView())
-    guide = screen_widget(window, ScreenId.GUIDE)
+    guide = _guide(window)
     assert _find(guide, QPushButton, "guideSkip").text() == "건너뛰기"
     _find(guide, QPushButton, "guideSkip").click()
     assert current_screen(window) is ScreenId.PAPER
-    select_screen(window, ScreenId.GUIDE)
+    select_screen(window, ScreenId.HELP)
     for _ in range(GUIDE_STEP_COUNT - 1):
         _find(guide, QPushButton, "guideNext").click()
     _find(guide, QPushButton, "guideStart").click()
@@ -164,25 +171,25 @@ def test_the_guide_start_and_skip_go_to_the_paper_screen_before_the_first_setup(
 
 def test_after_the_first_setup_the_guide_skip_reads_close_and_goes_to_the_status(window):
     _done(window)
-    select_screen(window, ScreenId.GUIDE)
-    guide = screen_widget(window, ScreenId.GUIDE)
+    select_screen(window, ScreenId.HELP)
+    guide = _guide(window)
     assert _find(guide, QPushButton, "guideSkip").text() == "닫기"
     _find(guide, QPushButton, "guideSkip").click()
     assert current_screen(window) is ScreenId.STATUS
 
 
 def test_leaving_the_guide_and_coming_back_starts_at_step_one(window):
-    guide = screen_widget(window, ScreenId.GUIDE)
+    guide = _guide(window)
     _find(guide, QPushButton, "guideNext").click()
     _find(guide, QPushButton, "guideNext").click()
     assert guide.current_number() == 3
     select_screen(window, ScreenId.STATUS)
-    select_screen(window, ScreenId.GUIDE)
+    select_screen(window, ScreenId.HELP)
     assert guide.current_number() == 1
 
 
 def test_the_guide_has_no_input_fields_and_calls_nothing(window, actions):
-    guide = screen_widget(window, ScreenId.GUIDE)
+    guide = _guide(window)
     assert guide.findChildren(QLineEdit) == []
     for _ in range(GUIDE_STEP_COUNT - 1):
         _find(guide, QPushButton, "guideNext").click()
@@ -190,7 +197,7 @@ def test_the_guide_has_no_input_fields_and_calls_nothing(window, actions):
 
 
 def test_the_guide_go_buttons_open_their_menus(window):
-    guide = screen_widget(window, ScreenId.GUIDE)
+    guide = _guide(window)
     targets = {
         "guideGoPaper": ScreenId.PAPER,
         "guideGoLive": ScreenId.LIVE,
@@ -198,7 +205,7 @@ def test_the_guide_go_buttons_open_their_menus(window):
         "guideGoSettings": ScreenId.SETTINGS,
     }
     for name, screen in targets.items():
-        select_screen(window, ScreenId.GUIDE)
+        select_screen(window, ScreenId.HELP)
         for _ in range(GUIDE_STEP_COUNT - 1):  # 그 단추가 있는 단계를 찾는다
             button = guide.findChild(QPushButton, name)
             if button is not None and button.isVisible():
