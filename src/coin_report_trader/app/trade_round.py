@@ -1407,6 +1407,7 @@ class TradeMixin:
                 paper_krw=account.krw,
                 limit_reached=reached,
                 as_of=now,
+                recent_fills=self._recent_fills(),  # type: ignore[attr-defined]
             )
         )
         self._post_round_now()
@@ -1457,6 +1458,11 @@ class TradeMixin:
             as_of=now,
         )
 
+    def _next_round_shown(self) -> datetime | None:
+        """화면에 보이는 다음 회차의 때. 멈춤(사용자 멈춤이나 오류 멈춤)이면 돌지 않으므로 없음이다
+        (판 1.3.0 명세 3.1의 4: 상태 머리가 "다음 회차 -"로 보인다)."""
+        return self._next_due if may_run_round(self._pause) else None
+
     def _post_round_now(self) -> None:
         if self._trade() is None:
             return
@@ -1465,7 +1471,7 @@ class TradeMixin:
             RoundNowView(
                 round_number=self._round_number if running else None,
                 stage=self._round_stage if running else None,
-                next_round_utc=self._next_due,
+                next_round_utc=self._next_round_shown(),
                 paused=not may_run_round(self._pause),
                 as_of=self._clock.now(),
             )
