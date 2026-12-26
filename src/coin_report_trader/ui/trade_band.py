@@ -1,21 +1,31 @@
-"""상태 띠와 긴급 정지 두 단추(M3 명세 3.17.1, 설계서 2.2~2.3, PPT 5-0 판 4의 28~30장).
+"""상태 머리와 긴급 정지 두 단추(판 1.3.0 화면 개편 명세 2절 A, S1. M3 명세 3.17.1을 잇는다).
 
-화면 자리 위의 한 줄이고 화면 자리와 함께 넘기지 않는다. 칸은 왼쪽부터 모드, 멈춤(과 풀기 단추),
-손절, 켜는 중, 알림이고 해당하지 않는 칸은 보이지 않는다(모드는 늘 보인다). 오른쪽 끝에 "멈춤"과
-"멈추고 전량 매도"가 있다. 이 모듈은 동작을 직접 부르지 않고 신호만 낸다(창이 부른다).
+창 위쪽 첫 줄이고 화면 자리와 함께 넘기지 않는다. 칸은 왼쪽부터 모드 칩, 상태 칩("● 돌고 있어요" /
+"‖ 멈춰 있어요"), 다음 회차("다음 회차 18:00 · 23분 뒤", 멈춤이면 "다음 회차 -"), 그 곁 글(어느
+멈춤인지, 오류 멈춤 풀기, 손절 동작 안 함, 켜는 중, 알림)이고 해당하지 않는 칸은 보이지 않는다.
+오른쪽 끝에 "멈춤"(사용자 멈춤 중에는 그 자리에 "멈춤 풀기")과 "멈추고 전량 매도"가 있다. 이 모듈은
+동작을 직접 부르지 않고 신호만 낸다(창이 부른다).
 
-객체 이름: 띠 `tradeBand`, 칸 `tradeBandMode`, `tradeBandPause`, `tradeBandStopOff`,
-`tradeBandStarting`, `tradeBandAlerts`(누르는 칸), 단추 `pauseButton`, `sellAllButton`,
-`resumeUserButton`, `resumeErrorButton`, 곁의 글 `tradeBandResumeNote`
+객체 이름: 머리 `tradeBand`, 칸 `tradeBandMode`, `tradeBandState`, `tradeBandNext`,
+`tradeBandPause`, `tradeBandStopOff`, `tradeBandStarting`, `tradeBandAlerts`(누르는 칸), 단추
+`pauseButton`, `resumeUserButton`(사용자 멈춤 중에만 보이고 `pauseButton` 자리에 놓인다),
+`sellAllButton`, `resumeErrorButton`, 곁의 글 `tradeBandResumeNote`
 ("{시각} 뒤에 풀 수 있습니다.")와 `tradeBandSellAllNote`("오류 멈춤을 푼 뒤 누를 수 있습니다.").
 """
 
+import math
 from datetime import UTC, datetime
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
-from coin_report_trader.core import ErrorPauseCause, Mode, StartupStep, TradeStatusView
+from coin_report_trader.core import (
+    ErrorPauseCause,
+    Mode,
+    RoundNowView,
+    StartupStep,
+    TradeStatusView,
+)
 from coin_report_trader.core.texts import kst_when_text, startup_step_text
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.texts import (
@@ -25,12 +35,15 @@ from coin_report_trader.ui.texts import (
     BAND_PAUSE_ERROR,
     BAND_PAUSE_USER,
     BAND_STOP_OFF,
+    HEAD_PAUSED,
+    HEAD_RUNNING,
     PAUSE_TEXT,
     RESUME_ERROR_TEXT,
     RESUME_USER_TEXT,
     SELL_ALL_BLOCKED_NOTE,
     SELL_ALL_TEXT,
     band_alerts_text,
+    head_next_round_text,
     resume_wait_text,
 )
 from coin_report_trader.ui.widgets import live_border_style
@@ -79,6 +92,9 @@ class TradeBand(QFrame):
         row.setSpacing(theme.FIELD_GAP)
 
         self._mode = self._tag("tradeBandMode", BAND_MODE_PAPER, theme.TEXT)
+        self._state = self._tag("tradeBandState", HEAD_RUNNING, theme.OK, bold=True)
+        self._next = QLabel(head_next_round_text(None, None))
+        self._next.setObjectName("tradeBandNext")
         self._pause = self._tag("tradeBandPause", "", theme.CAUTION, bold=True)
         self._resume_user = QPushButton(RESUME_USER_TEXT)
         self._resume_user.setObjectName("resumeUserButton")
@@ -97,8 +113,9 @@ class TradeBand(QFrame):
         self._alerts.clicked.connect(self.alerts_requested)
         for widget in (
             self._mode,
+            self._state,
+            self._next,
             self._pause,
-            self._resume_user,
             self._resume_error,
             self._resume_note,
             self._stop_off,
@@ -120,6 +137,7 @@ class TradeBand(QFrame):
         self._sell_all_button.setStyleSheet(danger_button_style("sellAllButton"))
         self._sell_all_button.clicked.connect(self.sell_all_requested)
         row.addWidget(self._pause_button)
+        row.addWidget(self._resume_user)  # 사용자 멈춤 중에는 "멈춤" 자리에 "멈춤 풀기"
         row.addWidget(self._sell_all_button)
         self.render(None, setup_done=False, unseen=0)
 
@@ -131,24 +149,40 @@ class TradeBand(QFrame):
         return label
 
     def render(
-        self, status: TradeStatusView | None, *, setup_done: bool, unseen: int
+        self,
+        status: TradeStatusView | None,
+        *,
+        setup_done: bool,
+        unseen: int,
+        round_now: RoundNowView | None = None,
     ) -> None:
-        """값을 그린다. `status`가 `None`이면(값이 오기 전) 모드 칸만 보인다."""
+        """값을 그린다. `status`가 `None`이면(값이 오기 전) 모드 칸과 "다음 회차 -"만 보인다.
+
+        다음 회차는 현황 카드의 "다음 회차"와 같은 값(`RoundNowView`)이 있으면 그것을 쓴다(회차가
+        끝날 때마다 바뀐다. `TradeStatusView`의 값은 멈춤이 바뀔 때만 와서 옛 값이 남는다).
+        """
         user = status is not None and status.user_paused
         error = status is not None and status.error_paused
         mode = status.mode if status is not None else Mode.PAPER
         live = mode is Mode.LIVE
         self._mode.setText(BAND_MODE_LIVE if live else BAND_MODE_PAPER)
         # 실거래이면 띠 전체에 `error` 2px 테두리, 모드 글은 `error` 굵게(M5 명세 3.11).
-        self._mode.setStyleSheet(
-            _tag_style(theme.ERROR if live else theme.TEXT, bold=live)
-        )
+        self._mode.setStyleSheet(_tag_style(theme.ERROR if live else theme.TEXT, bold=live))
         self.setStyleSheet(live_border_style(BAND_NAME) if live else "")
-        pause_text = BAND_PAUSE_BOTH if user and error else BAND_PAUSE_USER if user else (
-            BAND_PAUSE_ERROR if error else ""
+        pause_text = (
+            BAND_PAUSE_BOTH
+            if user and error
+            else BAND_PAUSE_USER
+            if user
+            else (BAND_PAUSE_ERROR if error else "")
         )
         self._pause.setText(pause_text)
         self._pause.setVisible(bool(pause_text))
+        paused = user or error
+        self._state.setText(HEAD_PAUSED if paused else HEAD_RUNNING)
+        self._state.setStyleSheet(_tag_style(theme.CAUTION if paused else theme.OK, bold=True))
+        self._state.setVisible(setup_done and status is not None)
+        self._next.setText(self._next_text(status, round_now, setup_done=setup_done))
         self._resume_user.setVisible(user)
         self._resume_error.setVisible(error)
         blocked = self._blocked_text(status) if error and status is not None else None
@@ -170,8 +204,29 @@ class TradeBand(QFrame):
         # 처음 설정 전에는 두 단추 모두 누를 수 없다. 사용자 멈춤 동안 "멈춤"은 달라지지 않으므로
         # 흐리고, 오류 멈춤 동안 "멈추고 전량 매도"는 흐리며 곁에 까닭이 보인다(설계서 2.3, 3.10.3).
         self._pause_button.setEnabled(setup_done and not user)
+        self._pause_button.setVisible(not user)
         self._sell_all_button.setEnabled(setup_done and not error)
         self._sell_all_note.setVisible(setup_done and error)
+
+    @staticmethod
+    def _next_text(
+        status: TradeStatusView | None, round_now: RoundNowView | None, *, setup_done: bool
+    ) -> str:
+        """ "다음 회차 18:00 · 23분 뒤". 처음 설정 전, 멈춤, 값이 없으면 "다음 회차 -"다."""
+        if not setup_done or (status is not None and (status.user_paused or status.error_paused)):
+            return head_next_round_text(None, None)
+        source = round_now if round_now is not None else status
+        if source is None or source.next_round_utc is None:
+            return head_next_round_text(None, None)
+        try:
+            when = kst_when_text(source.next_round_utc, source.as_of)
+        except ValueError:
+            return head_next_round_text(None, None)
+        minutes = None
+        if source.as_of is not None:
+            seconds = (source.next_round_utc - source.as_of).total_seconds()
+            minutes = math.ceil(seconds / 60)
+        return head_next_round_text(when, minutes)
 
     @staticmethod
     def _blocked_text(status: TradeStatusView) -> str | None:
@@ -185,5 +240,5 @@ class TradeBand(QFrame):
         return resume_wait_text(kst_when_text(until, status.as_of))
 
     def buttons(self) -> tuple[QWidget, ...]:
-        """시험이 쓰는 두 긴급 정지 단추."""
+        """시험이 쓰는 두 긴급 정지 단추("멈춤"과 "멈추고 전량 매도")."""
         return (self._pause_button, self._sell_all_button)

@@ -161,7 +161,7 @@ def test_the_window_shows_the_step_screen_before_the_first_setup(window) -> None
     assert screen.flow.current_number() == 1
     assert find(screen, QWidget, "firstSetupDonePanel").isHidden()
     window.apply(SettingsView((A,), 30, True))  # 마친 뒤에는 단계 화면이 숨는다
-    select_screen(window, ScreenId.FIRST_SETUP)
+    select_screen(window, ScreenId.HELP)
     assert screen.flow.isHidden()
     assert not find(screen, QWidget, "firstSetupDonePanel").isHidden()
 

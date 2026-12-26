@@ -297,16 +297,16 @@ def test_create_main_window_returns_a_main_window_with_apply(make_window, qapp):
     assert window.objectName() == "mainWindow"
     assert window.windowTitle() == "Coin Report Trader"
     assert not window.isVisible()
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
 
 
 def test_fake_actions_follow_the_protocol():
     assert isinstance(FakeActions(), UiActions)
 
 
-def test_without_actions_nothing_is_called_and_the_first_screen_is_first_setup(make_window):
+def test_without_actions_nothing_is_called_and_the_first_screen_is_the_help_guide(make_window):
     window = make_window(None)
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
     first = _first(window)
     assert _shown_text(first, "firstSetupMessage") is None
     assert _coin_step(first).isEnabled()
@@ -315,7 +315,7 @@ def test_without_actions_nothing_is_called_and_the_first_screen_is_first_setup(m
     window.apply(MarketsView(LoadState.READY, ALL))
     _fill_and_start(first, "KRW-AAA")
     window.apply(MarketsView(LoadState.FAILED, error_name="시간 초과"))
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
 
 
 # --- 켜는 순서 ---
@@ -332,14 +332,14 @@ def test_before_the_first_settings_view_the_form_is_dim_and_says_loading(make_wi
     assert not _coin_step(_paper(window)).isEnabled()
     assert not _start_button(_first(window)).isEnabled()
     assert not _button(_settings(window), "settingsSave").isEnabled()
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
     assert actions.calls == []
 
 
 def test_first_settings_view_without_first_setup_stays_and_asks_for_markets(make_window, actions):
     window = make_window(actions)
     window.apply(SettingsView())
-    assert current_screen(window) is ScreenId.FIRST_SETUP  # 사용 안내가 먼저 보인다
+    assert current_screen(window) is ScreenId.HELP  # 사용 안내가 먼저 보인다
     assert actions.calls == [("refresh_markets",)]  # 사용 안내가 보여도 목록은 미리 받는다
     select_screen(window, ScreenId.PAPER)
     assert actions.calls == [("refresh_markets",)]  # 단계 화면을 열어도 또 부르지 않는다
@@ -367,7 +367,7 @@ def test_first_settings_view_with_first_setup_done_goes_to_status_without_asking
 def test_unreadable_settings_keep_both_screens_dim_and_call_nothing(make_window, actions):
     window = make_window(actions)
     window.apply(SettingsView(state=LoadState.FAILED))
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
     for screen, _prefix, message in (
         (_first(window), "firstSetup", "firstSetupMessage"),
         (_settings(window), "settings", "settingsMessage"),
@@ -400,7 +400,7 @@ def test_a_ready_settings_view_after_unreadable_counts_as_the_first_one(make_win
     other = make_window(FakeActions())
     other.apply(SettingsView(state=LoadState.FAILED))
     other.apply(SettingsView())
-    assert current_screen(other) is ScreenId.FIRST_SETUP
+    assert current_screen(other) is ScreenId.HELP
     select_screen(other, ScreenId.PAPER)
     assert other._actions.calls == [("refresh_markets",)]
     assert _coin_step(_first(other)).isEnabled()
@@ -422,7 +422,7 @@ def test_refresh_is_called_when_the_picker_is_opened_and_by_retry(make_window, a
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     assert actions.count("refresh_markets") == 2
     # 처음 설정을 마친 뒤의 처음 설정 화면은 코인 고르기가 없어 부르지 않는다.
-    select_screen(window, ScreenId.FIRST_SETUP)
+    select_screen(window, ScreenId.HELP)
     assert actions.count("refresh_markets") == 2
     # "다시 시도"는 받지 못함에서도 일시 차단 중에서도 부른다.
     select_screen(window, ScreenId.PAPER)
@@ -574,7 +574,7 @@ def test_first_setup_start_calls_save_settings_and_goes_to_status_when_saved(mak
     _fill_and_start(first, "KRW-CCC", "KRW-AAA")
     assert actions.last("save_settings") == ("save_settings", ("KRW-CCC", "KRW-AAA"), 30, True)
     assert confirm.asked == []  # 처음 설정에는 확인 창이 없다
-    assert current_screen(window) is ScreenId.FIRST_SETUP  # 결과가 오기 전
+    assert current_screen(window) is ScreenId.HELP  # 결과가 오기 전
     window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
     assert current_screen(window) is ScreenId.STATUS
     window.apply(SettingsView(("KRW-CCC", "KRW-AAA"), 30, True))
@@ -610,7 +610,7 @@ def test_first_setup_failed_save_stays_and_shows_the_message_in_warning_color(
     start.click()
     assert actions.count("save_settings") == 1
     window.apply(SaveResult("settings", ok=False, message=message))
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
     assert _shown_text(first, "firstSetupMessage") == message
     assert _tone(first, "firstSetupMessage") == "warning"
     # 고른 값은 칸에 남고, 오류이면 다시 누를 수 있다.
@@ -626,7 +626,7 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
     window = make_window(actions)
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     first = _first(window)
-    select_screen(window, ScreenId.FIRST_SETUP)
+    select_screen(window, ScreenId.HELP)
     assert first.flow.isHidden()  # 단계 화면은 보이지 않는다
     assert not _find(first, QWidget, "firstSetupDonePanel").isHidden()
     assert (

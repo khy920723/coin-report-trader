@@ -234,7 +234,7 @@ def test_g16_it_starts_without_a_key_and_the_mode_is_paper(
     assert "upbit_key_created" not in rows
     assert rig.vault.values == {}
     assert rig.upbit.requests == []
-    assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
+    assert current_screen(opened.window) is not ScreenId.HELP
 
 
 @pytest.mark.scenario("G16")

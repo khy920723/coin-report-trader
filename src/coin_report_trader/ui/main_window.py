@@ -1,4 +1,8 @@
-"""창 하나와 여덟 화면의 자리, 그리고 조립(`app`)과의 연결점(`MainWindow.apply`)."""
+"""창 하나와 여덟 화면의 자리, 그리고 조립(`app`)과의 연결점(`MainWindow.apply`).
+
+판 1.3.0 화면 개편(명세 2절 A, S1·S8, 3.3): 왼쪽 사이드바 대신 창 위쪽에 상태 머리(`tradeBand`)와
+메뉴 줄(`screenMenu`)의 두 줄이 있다. 도움말은 따로 뜨는 창이 아니라 여덟째 화면(`screen_help`)이다.
+"""
 
 import dataclasses
 import os
@@ -7,15 +11,12 @@ from collections.abc import Callable
 from datetime import date, datetime
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
-from PySide6.QtGui import QBrush, QCloseEvent, QColor, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
     QFileDialog,
-    QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QPushButton,
     QScrollArea,
@@ -33,7 +34,6 @@ from coin_report_trader.core import (
     SAVE_TARGET_REPORT,
     SAVE_TARGET_SETTINGS,
     SAVE_TARGET_UNINSTALL,
-    SCREEN_TITLES,
     WINDOW_TITLE,
     AccountState,
     AccountView,
@@ -97,12 +97,13 @@ from coin_report_trader.ui.dialogs import (
     ask_uninstall,
     ask_uninstall_blocked,
 )
-from coin_report_trader.ui.guide_screen import GuideScreen
-from coin_report_trader.ui.help import HelpWindow, guide_path
+from coin_report_trader.ui.help import guide_path
+from coin_report_trader.ui.help_screen import HelpScreen
 from coin_report_trader.ui.history_screen import HistoryScreen, history_day_of
-from coin_report_trader.ui.icons import app_icon, screen_icon
+from coin_report_trader.ui.icons import app_icon
 from coin_report_trader.ui.live_cards import UpbitKeyDialog
 from coin_report_trader.ui.live_screen import LiveScreen
+from coin_report_trader.ui.menu_bar import MENU_NAME, MenuBar
 from coin_report_trader.ui.paper_screen import PaperScreen
 from coin_report_trader.ui.report_screen import ReportScreen
 from coin_report_trader.ui.screens import build_screen, screen_object_name
@@ -148,8 +149,6 @@ from coin_report_trader.ui.texts import (
     SELL_ALL_TITLE,
     SETTINGS_BEFORE_FIRST_SETUP,
     STATUS_BEFORE_FIRST_SETUP,
-    STATUS_BEFORE_SETUP_MIDDLE,
-    STATUS_PAUSED_MIDDLE,
     TRAY_TOOLTIP_NAME,
     UNINSTALL_BLOCK_TEXTS,
     WEBHOOK_DELETE_TITLE,
@@ -160,17 +159,14 @@ from coin_report_trader.ui.texts import (
     price_text,
     retention_shrink_body,
     status_line,
-    status_next_round_middle,
     webhook_delete_body,
 )
 from coin_report_trader.ui.trade_band import TradeBand
 from coin_report_trader.ui.tray import TrayIcon
 
 WINDOW_NAME = "mainWindow"
-NAV_NAME = "screenNav"
-LEFT_NAME = "screenLeft"
-HELP_BUTTON_NAME = "helpButton"
-HELP_BUTTON_TEXT = "도움말"
+HEAD_NAME = "windowHead"
+"""상태 머리와 메뉴 줄을 담은 창 위쪽 두 줄."""
 HELP_KEY = "F1"
 STACK_NAME = "screenStack"
 STATUS_LINE_NAME = "statusLine"
@@ -229,34 +225,10 @@ def _scroll_page(screen_id: ScreenId, screen: QWidget) -> QScrollArea:
     return page
 
 
-def status_line_text(
-    context: UiContext,
-    status: TradeStatusView | None = None,
-    *,
-    before_setup: bool = False,
-    round_now: RoundNowView | None = None,
-) -> str:
-    """상태 줄(SCR-00-2. M3 명세 3.17.1): "판 v{판} · 다음 예정 시각 {시각} · 자료 폴더 {경로}".
-
-    멈춤이나 오류 멈춤이면 가운데가 "멈춤 동안 회차를 돌리지 않음", 처음 설정 전이면 "처음 설정
-    전"이다. 값이 오기 전의 시각은 "-"다. 다음 예정 시각은 현황 카드의 "다음 회차"와 같은 값
-    (`RoundNowView`)이 있으면 그것을 쓴다(회차가 끝날 때마다 바뀐다. `TradeStatusView`의 값은
-    멈춤이 바뀔 때만 와서 옛 값이 남았다).
-    """
-    if before_setup:
-        middle = STATUS_BEFORE_SETUP_MIDDLE
-    elif status is not None and (status.user_paused or status.error_paused):
-        middle = STATUS_PAUSED_MIDDLE
-    else:
-        when = None
-        source = round_now if round_now is not None else status
-        if source is not None and source.next_round_utc is not None:
-            try:
-                when = kst_when_text(source.next_round_utc, source.as_of)
-            except ValueError:
-                when = None
-        middle = status_next_round_middle(when)
-    return status_line(context.version, middle, context.data_dir_display)
+def status_line_text(context: UiContext) -> str:
+    """아래 상태 줄: "판 v{판} · 자료 폴더 {경로}". 판 1.3.0부터 다음 예정 시각과 멈춤·처음 설정 전
+    글은 상태 머리(`tradeBand`)에만 있다(화면 개편 명세 2절 A)."""
+    return status_line(context.version, context.data_dir_display)
 
 
 class MainWindow(QMainWindow):
@@ -283,6 +255,7 @@ class MainWindow(QMainWindow):
         self._delete_message: Message | None = None
         self._status_was_active = False
         self._hold_seen = False
+        self._opening_status = False  # 사용자가 현황을 여는 중(열 탭을 정하기 전)
         self._markets_loading = False
         self._pending_saves: list[str] = []
         self._messages: dict[str, Message] = {}
@@ -337,11 +310,10 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(app_icon())  # 창과 트레이가 같은 그림이다(M4 명세 3.2.1)
         self.setStyleSheet(theme.app_stylesheet())
 
-        nav = QListWidget()
-        nav.setObjectName(NAV_NAME)
         stack = QStackedWidget()
         stack.setObjectName(STACK_NAME)
-        self._guide = GuideScreen()
+        self._help_screen = HelpScreen(guide_path())
+        self._guide = self._help_screen.guide
         self._paper = PaperScreen(self._actions)
         self._first_setup = self._paper.setup  # 처음 설정의 단계 화면은 모의매매 화면 안에 있다
         self._settings = SettingsScreen()
@@ -350,66 +322,44 @@ class MainWindow(QMainWindow):
         self._reports = ReportScreen()
         self._history = HistoryScreen()
         self._account_screen = AccountScreen()
+        screens: dict[ScreenId, QWidget] = {
+            ScreenId.STATUS: self._status,
+            ScreenId.PAPER: self._paper,
+            ScreenId.LIVE: self._live,
+            ScreenId.REPORTS: self._reports,
+            ScreenId.HISTORY: self._history,
+            ScreenId.ACCOUNT: self._account_screen,
+            ScreenId.SETTINGS: self._settings,
+            ScreenId.HELP: self._help_screen,
+        }
         for screen_id in ScreenId:
-            nav.addItem(QListWidgetItem(screen_icon(screen_id), SCREEN_TITLES[screen_id]))
-            if screen_id is ScreenId.GUIDE:
-                stack.addWidget(_scroll_page(screen_id, self._guide))
-            elif screen_id is ScreenId.SETTINGS:
-                stack.addWidget(_scroll_page(screen_id, self._settings))
-            elif screen_id is ScreenId.STATUS:
-                stack.addWidget(_scroll_page(screen_id, self._status))
-            elif screen_id is ScreenId.PAPER:
-                stack.addWidget(_scroll_page(screen_id, self._paper))
-            elif screen_id is ScreenId.LIVE:
-                stack.addWidget(_scroll_page(screen_id, self._live))
-            elif screen_id is ScreenId.REPORTS:
-                stack.addWidget(_scroll_page(screen_id, self._reports))
-            elif screen_id is ScreenId.HISTORY:
-                stack.addWidget(_scroll_page(screen_id, self._history))
-            elif screen_id is ScreenId.ACCOUNT:
-                stack.addWidget(_scroll_page(screen_id, self._account_screen))
-            else:
-                stack.addWidget(_scroll_page(screen_id, build_screen(screen_id)))
-        nav.currentRowChanged.connect(stack.setCurrentIndex)
-        nav.itemClicked.connect(self._on_nav_clicked)
-        nav.setCurrentRow(0)
-        nav.setMaximumWidth(160)
-        nav.setIconSize(QSize(theme.ICON_SIZE, theme.ICON_SIZE))
-        nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self._nav = nav
+            screen = screens.get(screen_id) or build_screen(screen_id)
+            stack.addWidget(_scroll_page(screen_id, screen))
         self._stack = stack
 
-        # 왼쪽 자리: 화면 이름 목록과 그 아래의 "도움말" 단추(M2 명세 3.16). 단추는 목록의 줄이
-        # 아니다(여덟 화면에 더하지 않는다).
-        help_button = QPushButton(HELP_BUTTON_TEXT)
-        help_button.setObjectName(HELP_BUTTON_NAME)
-        help_button.clicked.connect(self._open_help)
-        left = QWidget()
-        left.setObjectName(LEFT_NAME)
-        left.setMaximumWidth(160)
-        left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 0, theme.FIELD_GAP)
-        left_layout.setSpacing(theme.FIELD_GAP)
-        left_layout.addWidget(nav, 1)
-        left_layout.addWidget(help_button)
-        self._help_button = help_button
-        self._help: HelpWindow | None = None
-
-        # 오른쪽: 상태 띠(화면 자리와 함께 넘기지 않고 늘 보인다) 아래에 화면 자리(M3 명세 3.17.1).
+        # 위쪽 두 줄(명세 2절 A): 1줄 상태 머리(화면 자리와 함께 넘기지 않고 늘 보인다), 2줄
+        # 메뉴 줄.
         self._band = TradeBand()
-        right = QWidget()
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(theme.FIELD_GAP)
-        right_layout.addWidget(self._band)
-        right_layout.addWidget(stack, 1)
+        self._menu = MenuBar()
+        self._menu.chosen.connect(self._on_menu_chosen)
+        # 켰을 때는 도움말(맨 위가 사용 안내 1단계)이다. 처음 설정을 마쳤으면 설정을 읽은 뒤
+        # 현황으로 간다.
+        stack.setCurrentIndex(list(ScreenId).index(ScreenId.HELP))
+        self._menu.set_current(ScreenId.HELP)
+        head = QWidget()
+        head.setObjectName(HEAD_NAME)
+        head_layout = QVBoxLayout(head)
+        head_layout.setContentsMargins(0, 0, 0, 0)
+        head_layout.setSpacing(theme.FIELD_GAP)
+        head_layout.addWidget(self._band)
+        head_layout.addWidget(self._menu)
 
         central = QWidget()
-        layout = QHBoxLayout(central)
-        layout.setContentsMargins(theme.FIELD_GAP, theme.FIELD_GAP, 0, 0)
-        layout.setSpacing(0)
-        layout.addWidget(left)
-        layout.addWidget(right, 1)
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(theme.FIELD_GAP, theme.FIELD_GAP, theme.FIELD_GAP, 0)
+        layout.setSpacing(theme.FIELD_GAP)
+        layout.addWidget(head)
+        layout.addWidget(stack, 1)
         self.setCentralWidget(central)
 
         self._context = context
@@ -449,7 +399,7 @@ class MainWindow(QMainWindow):
         self._paper.restart_requested.connect(self._on_restart)
         self._live.pause_requested.connect(self._on_pause)
         self._live.resume_requested.connect(self._on_resume_user)
-        self._guide.start_requested.connect(lambda: self._open_screen(ScreenId.PAPER))
+        self._help_screen.guide.start_requested.connect(lambda: self._open_screen(ScreenId.PAPER))
         self._guide.close_requested.connect(lambda: self._open_screen(ScreenId.STATUS))
         self._guide.go_requested.connect(self._on_guide_go)
         self._status.retry_requested.connect(self._retry_candles)
@@ -549,7 +499,7 @@ class MainWindow(QMainWindow):
         self._quitting = True
 
     def _refresh_tray_tooltip(self) -> None:
-        """"Coin Report Trader · {모드} · {멈춤 상태}". 멈춤이 없으면 멈춤 상태를 뺀다."""
+        """ "Coin Report Trader · {모드} · {멈춤 상태}". 멈춤이 없으면 멈춤 상태를 뺀다."""
         if self._tray is None:
             return
         status = self._trade_status
@@ -908,7 +858,7 @@ class MainWindow(QMainWindow):
         self._on_key_chosen(access, secret, created)
 
     def _on_uninstall(self) -> None:
-        """"프로그램 지우기…"를 눌렀다(프로그램 지우기 명세 3.6): 막힘이 있으면 "지금은 지울 수
+        """ "프로그램 지우기…"를 눌렀다(프로그램 지우기 명세 3.6): 막힘이 있으면 "지금은 지울 수
         없습니다" 창, 없으면 확인 창. 확인 창의 "지우기"만 `start_uninstall`을 부른다."""
         saved = self._saved
         if self._actions is None or saved is None or self._phase is not Phase.READY:
@@ -1248,12 +1198,9 @@ class MainWindow(QMainWindow):
         if self._actions is not None:
             self._actions.resume_error()
 
-    def _on_nav_clicked(self, item) -> None:
-        """사용자가 화면 이름 목록의 줄을 눌렀다. 현황이면 보지 않은 알림이 있는 맨 앞 탭을 연다."""
-        if self._nav.row(item) == list(ScreenId).index(ScreenId.STATUS):
-            # 누르는 동안 미룬 본 알림 알림은 열릴 탭이 정해진 뒤에 푼다.
-            self._hold_seen = False
-            self._status.alert_center.select_first_unseen_tab()
+    def _on_menu_chosen(self, screen_id: ScreenId) -> None:
+        """사용자가 메뉴 줄의 메뉴를 눌렀다. 현황이면 보지 않은 알림이 있는 맨 앞 탭을 연다."""
+        self._open_screen(screen_id)
 
     def _on_seen(self, ids: object) -> None:
         if self._actions is not None:
@@ -1321,7 +1268,8 @@ class MainWindow(QMainWindow):
         self._actions.refresh_markets()
 
     def _on_screen_changed(self, index: int) -> None:
-        if list(ScreenId)[index] is ScreenId.GUIDE:
+        self._menu.set_current(list(ScreenId)[index])
+        if list(ScreenId)[index] is ScreenId.HELP:
             self._guide.reset()  # 나갔다 다시 오면 1단계부터 보인다(설정 위치 명세 3.14)
         elif list(ScreenId)[index] is ScreenId.REPORTS:
             self._request_reports()  # 보고서 화면이 보일 때 부른다(M2 명세 3.12.1)
@@ -1556,14 +1504,19 @@ class MainWindow(QMainWindow):
         self._history.render(message=self._history_message(), view=self._history_view)
 
     def _open_help(self) -> None:
-        """ "도움말" 단추와 F1: 도움말 창을 연다(열려 있으면 앞으로 낸다). 처음 설정 전에도 된다."""
-        if self._help is None:
-            self._help = HelpWindow(guide_path(), self)
-        self._help.open_help()
+        """F1: 도움말 화면을 연다(따로 뜨는 창은 없다. 명세 2절 A). 처음 설정 전에도 된다."""
+        self._open_screen(ScreenId.HELP)
 
     def _open_screen(self, screen_id: ScreenId) -> None:
-        """Ctrl+1~8: 화면 이름 목록에서 그 줄을 누른 것과 같다."""
-        select_screen(self, screen_id)
+        """Ctrl+1~8과 메뉴 줄: 그 화면을 연다. 현황이면 보지 않은 알림이 있는 맨 앞 탭을 연다.
+
+        현황을 여는 동안은 이전에 고른 탭의 줄을 본 것으로 알리지 않는다(열 탭은 그 뒤에 정한다).
+        """
+        self._opening_status = screen_id is ScreenId.STATUS
+        try:
+            select_screen(self, screen_id)
+        finally:
+            self._opening_status = False
         if screen_id is ScreenId.STATUS:
             self._hold_seen = False
             self._status.alert_center.select_first_unseen_tab()
@@ -1691,14 +1644,10 @@ class MainWindow(QMainWindow):
     # --- 그리기 ---
 
     def _dim_live_menu(self) -> None:
-        """"매매(실거래)" 줄은 고른 코인이 모두 N회를 채우기 전(`menu_locked`)에 흐린 글 색으로
+        """ "매매(실거래)" 메뉴는 고른 코인이 모두 N회를 채우기 전(`menu_locked`)에 흐린 글 색으로
         보인다. 흐려도 고를 수 있다(메뉴 나누기 명세 3.5)."""
-        item = self._nav.item(list(ScreenId).index(ScreenId.LIVE))
         locked = self._live_status is not None and self._live_status.menu_locked
-        if locked:
-            item.setForeground(QBrush(QColor(theme.TEXT_DISABLED)))
-        else:
-            item.setData(Qt.ItemDataRole.ForegroundRole, None)
+        self._menu.set_locked(ScreenId.LIVE, locked)
 
     def _install_go_paper(self) -> None:
         """처음 설정 전의 "처음 설정을 마치면 …" 글 아래에 "모의매매로 가기"(`goPaper`)를 둔다
@@ -1887,37 +1836,31 @@ class MainWindow(QMainWindow):
             status=self._trade_status,
             live=self._mode() is Mode.LIVE,
         )
-        # 화면 이름 목록에는 " ({n})"이 없고, 보지 않은 알림의 수는 상태 띠의 "알림 {n}건"이다.
+        # 메뉴 줄에는 " ({n})"이 없고, 보지 않은 알림의 수는 상태 머리의 "알림 {n}건"이다.
         unseen = sum(self._alerts.unseen.values()) if self._alerts is not None else 0
-        self._band.render(self._trade_status, setup_done=done, unseen=unseen)
+        self._band.render(
+            self._trade_status, setup_done=done, unseen=unseen, round_now=self._round_now
+        )
         self._reports.set_paused(
             self._trade_status is not None
             and (self._trade_status.user_paused or self._trade_status.error_paused)
         )
-        before_setup = self._saved is not None and not done
-        self._status_label.setText(
-            status_line_text(
-                self._context,
-                self._trade_status,
-                before_setup=before_setup,
-                round_now=self._round_now,
-            )
-        )
+        self._status_label.setText(status_line_text(self._context))
         active = current_screen(self) is ScreenId.STATUS
         pressed = bool(QApplication.mouseButtons() & Qt.MouseButton.LeftButton)
         if active and not self._status_was_active and pressed:
-            # 사용자가 현황을 누르는 중이다. 손을 뗄 때(`itemClicked`) 열릴 탭이 정해지므로,
+            # 사용자가 현황을 누르는 중이다. 손을 뗄 때 열릴 탭이 정해지므로,
             # 그 전에 이전에 고른 탭의 줄을 본 것으로 알리지 않는다.
             self._hold_seen = True
         elif self._hold_seen and not pressed:
-            self._hold_seen = False  # 다른 곳에서 손을 뗐다(`itemClicked`가 오지 않는다).
+            self._hold_seen = False  # 다른 곳에서 손을 뗐다(누른 것으로 치지 않는다).
         self._status_was_active = active
         self._status.alert_center.render(
             alerts=self._alerts,
             webhooks=self._webhooks,
             active=active,
             delete_message=self._delete_message,
-            hold_seen=self._hold_seen,
+            hold_seen=self._hold_seen or self._opening_status,
         )
 
 
@@ -1935,9 +1878,26 @@ def create_main_window(context: UiContext) -> MainWindow:
     - 자리 위젯: `screen_widget(window, screen_id)`. `objectName`은 `screen_<ScreenId 값>`이다.
       여덟 자리 모두 제목 라벨 `screenTitle`(글은 `SCREEN_TITLES`)이 있다.
       빈 화면 문구 라벨 `screenBody`는 어느 자리에도 없다(여덟 자리 모두 채워졌다).
-    - 지금 보이는 자리: `current_screen(window)`. 켰을 때는 `ScreenId.GUIDE`다.
-      자리를 바꾸려면 `select_screen(window, screen_id)`나 `screenNav` 목록에서 고른다.
-      자리의 차례는 사용 안내, 현황, 모의매매, 매매(실거래), 계정, 보고서, 기록, 설정이다.
+    - 지금 보이는 자리: `current_screen(window)`. 켰을 때는 `ScreenId.HELP`(도움말. 맨 위가 사용
+      안내 1단계)이고, 처음 설정을 마쳤으면 설정을 읽은 뒤 현황으로 간다. 자리를 바꾸려면
+      `select_screen(window, screen_id)`나 메뉴 줄의 단추 `menu_<ScreenId 값>`을 누른다.
+      자리의 차례는 현황, 모의매매, 매매(실거래), 보고서, 기록, 계정, 설정, 도움말이다.
+
+    판 1.3.0 화면 개편에서 바뀐 이름(명세 3.3):
+
+    - 없어진 것: 사이드바 `screenLeft`와 화면 이름 목록 `screenNav`(`QListWidget`), 그 아래의
+      "도움말" 단추 `helpButton`, 따로 뜨던 도움말 창 `helpWindow`(`HelpWindow`), 사용 안내 자리
+      `screen_guide`와 `ScreenId.GUIDE`(옛 이름 `FIRST_SETUP`).
+    - 새로 생긴 것: 위쪽 두 줄의 묶음 `windowHead`, 메뉴 줄 `screenMenu`(`ui/menu_bar.py`. 단추
+      `menu_<ScreenId 값>`, 묶음 제목 `menuGroup_<0~2>`, 구분선 `menuDivider_<0~1>`), 상태 머리의 칸
+      `tradeBandState`("● 돌고 있어요" / "‖ 멈춰 있어요")와 `tradeBandNext`("다음 회차 18:00 · 23분
+      뒤", 처음 설정 전과 멈춤에는 "다음 회차 -"), 도움말 자리 `screen_help`(`ui/help_screen.py`).
+    - 옮긴 것: 사용 안내 단계 카드는 도움말 자리 맨 위의 `guideCard`(제목 `guideTitle`)이고 안의
+      `guide*` 이름은 그대로다. 안내 문서 전문의 글 칸(`helpGuide` 안의 `helpText`, `helpMessage`)은
+      도움말 자리의 '전체 안내 보기' `helpShowAll`을 누르면 보인다(누를 때마다 다시 읽는다).
+    - 바뀐 것: `ScreenId`와 단축키 차례(Ctrl+1 현황 … Ctrl+8 도움말), F1은 도움말 자리를 연다.
+      상태 줄은 "판 v{판} · 자료 폴더 {경로}"이고 다음 예정 시각은 상태 머리에만 있다. 사용자 멈춤
+      중에는 `pauseButton`이 숨고 그 자리에 `resumeUserButton`("멈춤 풀기")이 보인다.
     - 경고 색: 글 라벨의 동적 속성 `tone`("normal" 또는 "warning")으로 알아본다
       (`coin_report_trader.ui.widgets.TONE_PROPERTY`). 글이 없는 라벨은 숨겨져 있다(`isHidden()`).
     - 트레이(4단계. M4 명세 3.2): `UiContext.tray`가 있거나 시스템 트레이가 있으면 창을 닫을 때 숨고
@@ -1949,15 +1909,15 @@ def create_main_window(context: UiContext) -> MainWindow:
       `coin_report_trader.ui.dialogs.build_confirm_box`가 띄우지 않고 만들어 주며, 버튼은
       `confirmOk`("확인"), `confirmCancel`("취소", 기본 버튼)이다.
 
-    사용 안내 자리(`screen_guide`. `ui/guide_screen.py`의 `GuideScreen`. 설정 위치 명세 3.14)의
-    `objectName`: 읽기 전용이고 값을 넣는 칸이 없다.
+    도움말 자리 맨 위의 사용 안내 카드(`guideCard`. `ui/guide_screen.py`의 `GuideScreen`. 설정 위치
+    명세 3.14)의 `objectName`: 읽기 전용이고 값을 넣는 칸이 없다.
 
     - 단계 표시 `guideProgress`("{n}/9 · 단계 이름"), 단계 글 자리 `guideStep<1~9>`(글 줄
       `guideStep<n>Text<i>`), 단추 `guideBack`(1단계에는 없다), `guideNext`(마지막 단계에는 없다),
       `guideStart`("모의매매 설정 시작". 마지막 단계에만 있다), `guideSkip`("건너뛰기". 처음 설정을
       마친 뒤에는 "닫기"). 그 메뉴로 가는 단추 `guideGoPaper`, `guideGoLive`, `guideGoStatus`,
       `guideGoSettings`. 처음 설정 전에는 `guideStart`와 건너뛰기가 모의매매 화면으로, 마친 뒤의
-      "닫기"는 현황으로 간다. 이 자리를 나갔다 다시 열면 1단계부터 보인다.
+      "닫기"는 현황으로 간다. 도움말 자리를 나갔다 다시 열면 1단계부터 보인다.
     - 처음 설정 전의 다른 자리(현황, 매매(실거래), 계정, 보고서, 기록, 설정)의 "처음 설정을 마치면
       …"
       글 아래에 단추 `goPaper`("모의매매로 가기")가 보이고, 누르면 모의매매 자리로 간다.
@@ -2085,17 +2045,13 @@ def create_main_window(context: UiContext) -> MainWindow:
       연다). 칸의 빈 곳을 눌러도 같다.
     - 알림센터 2단계: "가 보기" `alertGo_<id>`(오류·기타 알림을 펼쳤을 때), 줄은 Tab으로 초점을
       받고 Enter·Space로 누른 것과 같다, 주소를 읽지 못함 `alertWebhookUnreadable`(경고 색).
-    - 화면 이름 목록의 현황 줄: `screenNav`의 `ScreenId` 차례의 줄(`item(1)`)의 글이 "현황"이나
-      "현황 ({n})"이다. 사용자가 그 줄을 누른 것은 `screenNav.itemClicked`로 알린다(시험은
-      `itemClicked.emit(item)`). `select_screen`은 누른 것이 아니라서 마지막에 고른 탭을
-      그대로 둔다.
-    - 왼쪽 자리 `screenLeft`(M2 명세 3.16): 화면 이름 목록 `screenNav`(줄은 여덟)과 그 아래의
-      "도움말" 단추 `helpButton`. 단추나 F1은 도움말 창(`ui/help.py`의 `HelpWindow`, 객체 이름
-      `helpWindow`, 글 칸 `helpText`, 못 읽음의 글 `helpMessage`)을 연다. 이미 열려 있으면 그 창을
-      앞으로 낸다. 글은 `guide_path()`의 파일이고, 창을 열 때마다 읽는다.
-    - Ctrl+1~8은 화면 이름 목록의 위에서 1~8째 줄을 누른 것과 같다(Ctrl+3 모의매매, Ctrl+4
-      매매(실거래), Ctrl+5 계정). `menu_locked`이면 "매매(실거래)" 줄의 글 색(`foreground`)이
-      `theme.TEXT_DISABLED`이고 그래도 고를 수 있다.
+    - 메뉴 줄의 현황 단추 `menu_status`의 글은 늘 "현황"이다(" ({n})"이 없다). 사용자가 그 단추를
+      누르면(`click()`) 보지 않은 알림이 있는 맨 앞 탭을 연다. `select_screen`은 누른 것이 아니라서
+      마지막에 고른 탭을 그대로 둔다.
+    - Ctrl+1~8은 메뉴 줄의 1~8째 메뉴를 누른 것과 같다(Ctrl+1 현황, Ctrl+2 모의매매, Ctrl+3
+      매매(실거래), Ctrl+4 보고서, Ctrl+5 기록, Ctrl+6 계정, Ctrl+7 설정, Ctrl+8 도움말). F1은
+      도움말 자리를 연다. `menu_locked`이면 `menu_live`의 동적 속성 `locked`가 참이고(흐린 글 색)
+      그래도 고를 수 있다.
     - 계정 자리(`screen_account`, M5 명세 3.15.3): "새로 고침" `accountRefresh`, 글
       `accountMessage`, `accountGoKey`, 묶음 `accountSummary`('ⓘ' `accountSummaryInfo`, 값
       `accountKrwAvailable`, `accountKrwLocked`, `accountHoldingsValue`, `accountTotalAssets`,
@@ -2107,11 +2063,12 @@ def create_main_window(context: UiContext) -> MainWindow:
       `reportAiMark`, 오른쪽 `reportDetailScroll`(`QScrollArea`)의 묶음 `reportLastResult`,
       `reportChecks`, `reportDecision`, `reportEvidence`, `reportSources`, `reportUsage`,
       `reportNotices`, 'ⓘ' `reportUsageInfo`, `reportNoticesInfo`(판단의 'ⓘ'는 3단계에서 없앴다).
-    - 3단계의 공통 틀(M3 명세 3.17.1): 화면 자리 위의 상태 띠 `tradeBand`(칸 `tradeBandMode`,
-      `tradeBandPause`, `tradeBandStopOff`, `tradeBandStarting`, 누르는 칸 `tradeBandAlerts`
-      "알림 {n}건"), 단추 `pauseButton`, `sellAllButton`(SCR-06-7 뒤에 `pause_and_sell_all`),
-      `resumeUserButton`, `resumeErrorButton`, 곁의 글 `tradeBandResumeNote`,
-      `tradeBandSellAllNote`. 화면 이름 목록에는 " ({n})"이 없다.
+    - 공통 틀(M3 명세 3.17.1, 판 1.3.0 S1): 창 위쪽 상태 머리 `tradeBand`(칸 `tradeBandMode`,
+      `tradeBandState`, `tradeBandNext`, `tradeBandPause`, `tradeBandStopOff`, `tradeBandStarting`,
+      누르는 칸 `tradeBandAlerts` "알림 {n}건"), 단추 `pauseButton`(사용자 멈춤 중에는 숨고 그
+      자리에 `resumeUserButton`), `sellAllButton`(SCR-06-7 뒤에 `pause_and_sell_all`),
+      `resumeErrorButton`, 곁의 글 `tradeBandResumeNote`, `tradeBandSellAllNote`. 메뉴 줄에는
+      " ({n})"이 없다.
     - 3단계의 현황(M3 명세 3.17.2): 제목 옆 'ⓘ' `statusIntroInfo`, 오류 멈춤의 줄
       `statusErrorPause`, 오늘 요약 `statusToday`, 코인 칸의 3단계 줄 `statusCoinTrade_<m>`,
       지금 회차 `statusRoundNow`, 모의 성적 `statusPerformance`와 'ⓘ' `statusPerformanceInfo`
@@ -2173,7 +2130,7 @@ def _stack(window: QMainWindow) -> QStackedWidget:
 def screen_order(window: QMainWindow) -> tuple[ScreenId, ...]:
     """자리의 순서. `objectName`을 읽어 `ScreenId`로 돌려준다."""
     stack = _stack(window)
-    prefix = screen_object_name(ScreenId.GUIDE).removesuffix(ScreenId.GUIDE.value)
+    prefix = screen_object_name(ScreenId.HELP).removesuffix(ScreenId.HELP.value)
     return tuple(
         ScreenId(_screen_of(stack.widget(i)).objectName().removeprefix(prefix))
         for i in range(stack.count())
@@ -2202,7 +2159,9 @@ def current_screen(window: QMainWindow) -> ScreenId:
 
 
 def select_screen(window: QMainWindow, screen_id: ScreenId) -> None:
-    nav = window.findChild(QListWidget, NAV_NAME)
-    if nav is None:
-        raise LookupError("화면 이름 목록이 없는 창이다")
-    nav.setCurrentRow(list(ScreenId).index(screen_id))
+    """그 화면을 고른다(메뉴를 누른 것이 아니라서 현황의 알림 탭은 그대로다)."""
+    menu = window.findChild(MenuBar, MENU_NAME)
+    if menu is None:
+        raise LookupError("메뉴 줄이 없는 창이다")
+    _stack(window).setCurrentIndex(list(ScreenId).index(screen_id))
+    menu.set_current(screen_id)

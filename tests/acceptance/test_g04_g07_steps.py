@@ -221,7 +221,7 @@ def test_g4_the_start_saves_the_defaults_per_coin_and_leaves_the_first_setup(
     ((funds, krw),) = opened.rig.rows("SELECT funds, krw FROM paper_accounts")  # 가상 계정
     assert (D(funds), D(krw)) == (D(1_000_000), D(1_000_000))
     assert opened.rig.sink.of(SettingsView)[-1].first_setup_done is True
-    assert current_screen(opened.window) is not ScreenId.FIRST_SETUP
+    assert current_screen(opened.window) is not ScreenId.HELP
 
 
 # --- G5 ---------------------------------------------------------------------------------------

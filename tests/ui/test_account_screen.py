@@ -9,7 +9,6 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
-    QListWidget,
     QPushButton,
     QScrollArea,
     QTableWidget,
@@ -213,28 +212,19 @@ def _cell(window, row: int, column: int) -> str:
 # --- 화면 목록과 단축키(3.15.1) ---
 
 
-def test_the_account_comes_right_after_the_status_in_the_screen_list(window):
+def test_the_account_opens_the_manage_group_of_the_menu(window):
+    # 판 1.3.0(명세 2절 A): 관리 묶음의 첫 메뉴다(계정, 설정, 도움말).
     order = list(ScreenId)
-    assert order[order.index(ScreenId.LIVE) + 1] is ScreenId.ACCOUNT
+    assert order[order.index(ScreenId.HISTORY) + 1] is ScreenId.ACCOUNT
     assert SCREEN_TITLES[ScreenId.ACCOUNT] == "계정"
-    nav = _find(window, QListWidget, "screenNav")
-    assert [nav.item(i).text() for i in range(nav.count())] == [
-        "사용 안내",
-        "현황",
-        "모의매매",
-        "매매(실거래)",
-        "계정",
-        "보고서",
-        "기록",
-        "설정",
-    ]
-    assert not nav.item(4).icon().isNull()
+    assert _find(window, QPushButton, "menu_account").text() == "계정"
+    assert _find(window, QLabel, "menuGroup_2").text() == "관리"
     assert not screen_icon(ScreenId.ACCOUNT).isNull()
     assert _account(window).objectName() == "screen_account"
     assert _text(window, "screenTitle") == "계정"
 
 
-def test_ctrl_5_opens_the_account_and_the_others_move_by_two(window):
+def test_ctrl_6_opens_the_account_and_the_others_follow_the_menu_order(window):
     shortcuts = {
         shortcut.key().toString(): shortcut
         for shortcut in window.findChildren(QShortcut)
@@ -242,14 +232,14 @@ def test_ctrl_5_opens_the_account_and_the_others_move_by_two(window):
     }
     assert sorted(shortcuts) == [f"Ctrl+{n}" for n in range(1, 9)]
     expected = {
-        1: ScreenId.FIRST_SETUP,
-        2: ScreenId.STATUS,
-        3: ScreenId.PAPER,
-        4: ScreenId.LIVE,
-        5: ScreenId.ACCOUNT,
-        6: ScreenId.REPORTS,
-        7: ScreenId.HISTORY,
-        8: ScreenId.SETTINGS,
+        1: ScreenId.STATUS,
+        2: ScreenId.PAPER,
+        3: ScreenId.LIVE,
+        4: ScreenId.REPORTS,
+        5: ScreenId.HISTORY,
+        6: ScreenId.ACCOUNT,
+        7: ScreenId.SETTINGS,
+        8: ScreenId.HELP,
     }
     for number, screen_id in expected.items():
         elsewhere = ScreenId.STATUS if screen_id is ScreenId.SETTINGS else ScreenId.SETTINGS

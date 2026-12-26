@@ -2,7 +2,8 @@
 
 진짜 창과 진짜 자료 스레드(`DataWorker`)를 잇고 바깥은 가짜(업비트, 시세, 실행기, 보관소, 시계)로
 둔다. 업비트, 진짜 `claude`, 진짜 `keyring`, 네트워크를 쓰지 않는다. 사람이 하는 일은 창의 단축키
-(Ctrl+5), 단추, 창의 최소화와 숨음으로 하고, 시간은 가짜 시계만 옮긴다. 값은 모두 만든 값이다.
+(Ctrl+6. 판 1.3.0 메뉴 차례), 단추, 창의 최소화와 숨음으로 하고, 시간은 가짜 시계만
+옮긴다. 값은 모두 만든 값이다.
 
 가짜 시계의 처음은 한국 시간 12:00이다(그래서 읽은 시각은 "12:00"이다).
 
@@ -198,7 +199,7 @@ def test_f26_without_a_key_it_says_so_and_the_button_goes_to_the_key_group(
 ) -> None:
     live = build(key=False)
     quotes = len(live.rig.quote.requests)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert current_screen(live.window) is ScreenId.ACCOUNT
     assert account_message(live) == NO_KEY
     assert live.button("accountGoKey").text() == "업비트 키 넣으러 가기"
@@ -238,7 +239,7 @@ def test_f26_before_the_first_setup_only_one_line_is_shown_and_nothing_is_reques
 ) -> None:
     live = build(seed=_undo_first_setup)  # 키는 있다. 막는 것은 처음 설정이다
     quotes = len(live.rig.quote.requests)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert current_screen(live.window) is ScreenId.ACCOUNT  # 설정 전에도 고를 수 있다
     assert account_message(live) == BEFORE_SETUP
     assert not live.shown("accountGoKey")  # 그 글 하나만 보인다
@@ -249,7 +250,7 @@ def test_f26_before_the_first_setup_only_one_line_is_shown_and_nothing_is_reques
     assert live.rig.quote.prices_requests() == []
     assert len(live.rig.quote.requests) == quotes
     ctrl(live, 2)  # 떠났다가 다시 골라도 요청이 없다
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert account_message(live) == BEFORE_SETUP
     assert live.rig.upbit.requests == []
     assert len(live.rig.quote.requests) == quotes
@@ -262,7 +263,7 @@ def test_f26_before_the_first_setup_only_one_line_is_shown_and_nothing_is_reques
 def test_f27_the_example_values_are_shown(build: Callable[..., LiveWindow]) -> None:
     live = build_example(build)
     assert live.rig.mode() == "paper"
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert current_screen(live.window) is ScreenId.ACCOUNT
     title = live.find(QWidget, "screen_account").findChild(QLabel, "screenTitle")
     assert title is not None
@@ -305,7 +306,7 @@ def test_f27_one_bundled_price_request_and_no_order_cancel_or_sell(
     live = build_example(build)
     prices_before = len(live.rig.quote.prices_requests())
     upbit_before = len(live.rig.upbit.requests)
-    ctrl(live, 5)
+    ctrl(live, 6)
     # 가짜 시세: `KRW-AAA`·`KRW-BBB`를 묶은 요청 한 번(`CCC`는 원화 마켓이 없어 묻지 않는다)
     sent = live.rig.quote.prices_requests()[prices_before:]
     assert len(sent) == 1
@@ -324,7 +325,7 @@ def test_f27_the_trading_engine_goes_on_with_the_virtual_account(
     build: Callable[..., LiveWindow],
 ) -> None:
     live = build_example(build)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert text(live, "accountTotalAssets") == "132,000원"
     assert live.rig.query("SELECT funds, krw, locked_krw FROM paper_accounts") == [
         ("1000000", "1000000", "0")  # 가상 계정(만든 가상 자금). 실제 계정의 값이 아니다
@@ -360,7 +361,7 @@ def test_f28_a_failed_price_request_leaves_the_priced_coins_out_of_the_total(
 ) -> None:
     live = build_example(build)
     live.rig.quote.script(QuoteError("서버 오류"), kind=PRICES)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert len(live.rig.quote.prices_requests()) == 1  # 묶은 요청은 한 번 가서 실패했다
     assert live.rig.quote.prices_requests()[0].error_name == "서버 오류"
     assert account_message(live) is None  # 계좌는 읽었다(읽음)
@@ -397,7 +398,7 @@ def test_f29_reads_every_sixty_seconds_while_visible_and_not_while_hidden(
     live = build(paused=False)
     window = live.window
     _off_the_minute_check(live)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert reads(live) == 1  # 보이게 되면 한 번
     for expected in (2, 3, 4):  # 보이는 동안 60초마다 하나씩(1분 점검의 때와 1초 이상 다르다)
         live.rig.advance(61)
@@ -408,7 +409,7 @@ def test_f29_reads_every_sixty_seconds_while_visible_and_not_while_hidden(
     live.rig.advance(61)
     assert reads(live) == 4
     _off_the_minute_check(live)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert reads(live) == 5
     # 창을 최소화하면 읽지 않고, 되돌리면 한 번
     window.setWindowState(Qt.WindowState.WindowMinimized)
@@ -445,7 +446,7 @@ def test_f29_the_minute_check_goes_first_and_the_read_at_the_same_time_is_skippe
     build: Callable[..., LiveWindow],
 ) -> None:
     live = build(paused=False)
-    ctrl(live, 5)  # 1분 점검과 같은 단조 시각에서 센다
+    ctrl(live, 6)  # 1분 점검과 같은 단조 시각에서 센다
     assert reads(live) == 1
     checks = len(live.rig.quote.price_requests(AAA))
     live.rig.advance(60)
@@ -464,7 +465,7 @@ def test_f29_the_refresh_button_is_dim_while_reading_and_one_read_at_a_time(
 ) -> None:
     live = build_example(build)
     hold = Hold(live, monkeypatch)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert refresh_enabled(live)
     assert reads(live) == 1
     hold.arm()
@@ -521,7 +522,7 @@ def test_f30_a_failed_read_dims_the_last_values_and_raises_nothing(
     build: Callable[..., LiveWindow], monkeypatch: pytest.MonkeyPatch, failure: Callable[..., str]
 ) -> None:
     live = build_example(build)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert text(live, "accountTotalAssets") == "132,000원"
     assert account_message(live) is None
     before = trade_tables(live)
@@ -579,7 +580,7 @@ def test_f31_account_reads_write_nothing_and_only_the_next_engine_read_raises_a2
     prices_start = len(rig.quote.prices_requests())
     _external_aaa(live, 5)  # 그 사이 외부에서 2개가 더 생겼다
     # 계정 화면이 세 번 읽는다(표의 '60초씩'은 파일 첫머리의 설명대로 맞췄다)
-    ctrl(live, 5)
+    ctrl(live, 6)
     live.click("accountRefresh")
     live.click("accountRefresh")
     # 계정 화면이 낸 요청은 계좌 조회와 묶은 현재가뿐이다
@@ -618,7 +619,7 @@ def test_f31_reads_after_an_engine_read_still_leave_the_engine_records_alone(
     _external_aaa(live, 6)  # 또 하나가 더 생겼다
     snapshots = rig.query("SELECT * FROM live_snapshots ORDER BY market")
     changes = rig.query("SELECT * FROM external_changes ORDER BY id")
-    ctrl(live, 5)
+    ctrl(live, 6)
     live.click("accountRefresh")
     live.click("accountRefresh")
     assert [row[1] for row in table_rows(live)] == ["6"]
@@ -644,7 +645,7 @@ def test_f32_a_418_in_paper_trading_is_only_a_failed_read_and_makes_no_pause(
     rig = live.rig
     rig.upbit.script(Reply(418, headers={"Retry-After": "120"}), method="GET", path="/v1/accounts")
     before = trade_tables(live)
-    ctrl(live, 5)
+    ctrl(live, 6)
     # 읽은 적이 없으므로 시각은 "-"이고 값은 없다
     assert account_message(live) == "계정을 읽지 못했습니다(마지막으로 읽은 시각 -). 일시 차단"
     assert not live.shown("accountSummary")
@@ -670,7 +671,7 @@ def test_f32_a_418_in_live_trading_stops_the_next_engine_request_and_the_screen_
     live.click("resumeUserButton")  # 멈춤을 풀어 엔진의 1분 점검이 돌게 한다
     assert rig.status().error_paused is False
     rig.upbit.script(Reply(418, headers={"Retry-After": "120"}), method="GET", path="/v1/accounts")
-    ctrl(live, 5)
+    ctrl(live, 6)
     # 계정 화면은 읽기 실패의 모습이고 멈춤을 만들지 않는다
     assert account_message(live) == "계정을 읽지 못했습니다(마지막으로 읽은 시각 -). 일시 차단"
     assert rig.status().error_paused is False
@@ -754,7 +755,7 @@ def test_f33_a_read_leaves_no_amounts_coins_or_markets_in_logs_alerts_problems_o
     logs_before = _log_size(live)
     tables_before = trade_tables(live)
     caplog_before = len(caplog.text)
-    ctrl(live, 5)
+    ctrl(live, 6)
     assert text(live, "accountTotalAssets") == "132,000원"  # 화면에는 보인다
     live.click("accountRefresh")
     log_text = caplog.text[caplog_before:]
@@ -775,7 +776,7 @@ def test_f33_failed_reads_leave_only_path_status_and_error_name_in_the_log(
     caplog_before = len(caplog.text)
     # 1. 묶은 현재가 요청이 서버 오류
     live.rig.quote.script(QuoteError("서버 오류"), kind=PRICES)
-    ctrl(live, 5)
+    ctrl(live, 6)
     # 2. 계좌 조회가 서버 오류(응답의 오류 글에 금액과 코인 이름이 들었다)
     live.rig.upbit.script(
         Reply(500, message="만든 오류 KRW-BBB 100000 132,000"), method="GET", path="/v1/accounts"

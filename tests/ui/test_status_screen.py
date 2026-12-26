@@ -240,7 +240,7 @@ def test_without_actions_the_status_screen_is_the_before_setup_screen(make_windo
     assert _text(screen, "screenTitle") == "현황"
     assert screen.findChild(QLabel, "screenBody") is None
     _only_the_message(screen, BEFORE_SETUP)
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
 
 
 def test_before_the_first_settings_view_it_says_loading_and_calls_nothing(make_window, actions):
@@ -267,7 +267,7 @@ def test_unreadable_settings_show_the_warning_line_and_never_retry(make_window, 
     window.apply(SettingsView(state=LoadState.FAILED))
     screen = _status(window)
     _only_the_message(screen, UNREADABLE, "warning")
-    assert current_screen(window) is ScreenId.FIRST_SETUP
+    assert current_screen(window) is ScreenId.HELP
     _find(screen, QPushButton, "statusStatsRetry").click()
     assert actions.calls == []
     # 그 뒤에 읽은 `SettingsView`가 오면 그 값대로 그린다.

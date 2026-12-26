@@ -1,4 +1,4 @@
-"""명세 7절 A5: 창과 화면(5단계부터 여섯)의 자리."""
+"""명세 7절 A5: 창과 화면의 자리(판 1.3.0 화면 개편 명세 2절 A, 3.3: 여덟 화면, 도움말이 끝)."""
 
 import pytest
 from PySide6.QtWidgets import QApplication, QLabel
@@ -8,25 +8,25 @@ from coin_report_trader.ui import create_main_window, current_screen, screen_ord
 from coin_report_trader.ui.info_icon import InfoIcon
 
 # 명세 2절의 글. 앱의 상수를 가져오지 않고 명세의 글자를 그대로 쓴다.
-TITLES = ["사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정"]
+TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
 EMPTY_BODY = "이 화면은 아직 비어 있습니다."
 ADVICE = "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
 OBJECT_NAMES = [
-    "screen_guide",
     "screen_status",
     "screen_paper",
     "screen_live",
-    "screen_account",
     "screen_reports",
     "screen_history",
+    "screen_account",
     "screen_settings",
+    "screen_help",
 ]
 
 
 # M1 명세 3.1: 처음 설정, 현황, 설정은 설계서대로 채운다(17번 뒤). 보고서는 2단계, 기록은 3단계
 # (M3 명세 3.17.4)에서 채워져 빈 글이 남은 자리가 없다.
 FILLED_SCREENS = (
-    ScreenId.FIRST_SETUP,
+    ScreenId.HELP,
     ScreenId.STATUS,
     ScreenId.PAPER,
     ScreenId.LIVE,
@@ -76,9 +76,9 @@ def test_a5_window_has_five_empty_screens_in_order(qapp: QApplication) -> None:
             assert (ADVICE in _info_tips(widget)) is (
                 screen_id in (ScreenId.PAPER, ScreenId.LIVE, ScreenId.REPORTS)
             )
-            # 늘 보이는 글이 아니다(사용 안내 1단계의 글줄은 3.14대로 그 글을 보인다).
-            assert screen_id is ScreenId.GUIDE or ADVICE not in texts
-        assert current_screen(window) is ScreenId.FIRST_SETUP
+            # 늘 보이는 글이 아니다(도움말 맨 위 사용 안내 1단계의 글줄은 3.14대로 그 글을 보인다).
+            assert screen_id is ScreenId.HELP or ADVICE not in texts
+        assert current_screen(window) is ScreenId.HELP  # 처음 설정 전에는 도움말(사용 안내)
     finally:
         window.close()
         window.deleteLater()

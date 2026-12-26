@@ -32,14 +32,14 @@ def test_constants() -> None:
 
 def test_screen_ids_follow_screen_order() -> None:
     assert [s.value for s in ScreenId] == [
-        "guide",
         "status",
         "paper",
         "live",
-        "account",
         "reports",
         "history",
+        "account",
         "settings",
+        "help",
     ]
     assert isinstance(ScreenId.STATUS, str)
     assert ScreenId("history") is ScreenId.HISTORY
@@ -48,7 +48,7 @@ def test_screen_ids_follow_screen_order() -> None:
 def test_screen_titles() -> None:
     assert list(SCREEN_TITLES) == list(ScreenId)
     assert list(SCREEN_TITLES.values()) == [
-        "사용 안내", "현황", "모의매매", "매매(실거래)", "계정", "보고서", "기록", "설정",
+        "현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말",
     ]  # fmt: skip
 
 
