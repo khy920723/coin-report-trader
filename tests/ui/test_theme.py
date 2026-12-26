@@ -1,5 +1,6 @@
 """색 토큰, 글꼴 단계, 간격과 앱 전체의 스타일시트(M1 명세 3.14.7, 화면 설계서 5-0의 20·21장)."""
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -144,6 +145,9 @@ DESIGN_TABLE = {
 
 MODES = ["dark", "light"]
 
+LEGACY_SHEET_LENGTH = 3781
+LEGACY_SHEET_SHA256 = "d16778827051f711a6e12c3fcd5533c29854901bdeca3ca98c5e0c2626430911"
+
 
 def _luminance(color: str) -> float:
     """WCAG 2.1의 상대 휘도."""
@@ -225,7 +229,13 @@ def test_the_style_sheet_of_a_mode_uses_only_that_palette(mode):
 
 
 def test_without_a_mode_the_style_sheet_keeps_the_current_look():
-    # 판 1.3.0의 새 틀로 바꾸기 전까지 지금 화면은 판 1.2.x의 색이다.
-    assert theme.app_stylesheet() == theme.app_stylesheet(None)
+    # 판 1.3.0의 새 틀로 바꾸기 전까지 지금 화면은 판 1.2.x의 색이다. 판 1.2.x의 스타일시트(두 벌을
+    # 더하기 전의 출력) 글자 수와 SHA-256으로 고정한다.
+    sheet = theme.app_stylesheet()
+    assert sheet == theme.app_stylesheet(None)
+    assert len(sheet) == LEGACY_SHEET_LENGTH
+    assert hashlib.sha256(sheet.encode("utf-8")).hexdigest() == LEGACY_SHEET_SHA256
+    assert "QMainWindow, QDialog, QMessageBox { background: #0A1A14; }" in sheet
+    assert "background: #1D7A4F; color: #FFFFFF;" in sheet  # 주 단추
     assert theme.LEGACY.as_dict().items() >= TOKENS.items()
     assert theme.DARK.bg not in theme.app_stylesheet()
