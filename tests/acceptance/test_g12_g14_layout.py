@@ -2,7 +2,7 @@
 
 화면 배율(`QT_SCALE_FACTOR`)은 `QApplication`을 만들기 전에 정해야 하므로 재는 일은 자식 프로세스
 (`python -I -c`)에서 한다. 배율 1, 1.25, 1.5마다 프로세스 하나가 아홉 단계를 코인 하나와 셋으로
-돌며 잰다. 재는 상태는 네 가지다.
+돌며 잰다. 세 프로세스는 서로 기다리지 않으므로 한꺼번에 띄운다. 재는 상태는 네 가지다.
 
 - 보통: 처음 값 그대로.
 - 경고: 그 단계의 칸을 모두 범위 밖 값으로 바꿔 칸 아래 글을 한꺼번에 낸다(S2는 투자 비율 합 99와
@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -667,32 +668,73 @@ sys.exit(3 if BLOCKED else 0)
 '''
 
 
+@pytest.fixture(scope="module")
+def _launched(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[dict[str, tuple[subprocess.Popen[bytes], Path]]]:
+    """배율마다 재는 자식 프로세스를 한꺼번에 띄운다. 배율마다 프로세스와 자료 폴더가 따로이고
+    서로 기다리지 않으므로, 차례로 돌리던 것을 겹쳐 기다리는 시간만 줄인다(재는 것은 같다).
+
+    이 모듈에서 실제로 고른 배율만 띄운다(`-k`로 하나만 골라도 나머지를 띄우지 않는다).
+    출력은 파이프가 아니라 파일로 받는다(다른 프로세스를 기다리는 동안 파이프가 차서 멈추지 않게).
+    """
+    wanted = {
+        item.callspec.params["measured"]
+        for item in request.session.items
+        if item.module is request.module
+        and hasattr(item, "callspec")
+        and "measured" in item.callspec.params
+    }
+    started: dict[str, tuple[subprocess.Popen[bytes], Path]] = {}
+    try:
+        for scale in (scale for scale in SCALES if scale in wanted):
+            home = tmp_path_factory.mktemp(f"layout-{scale}")
+            env = dict(
+                os.environ,
+                QT_SCALE_FACTOR=scale,
+                QT_QPA_PLATFORM="offscreen",
+                LOCALAPPDATA=str(home),
+                XDG_DATA_HOME=str(home),
+            )
+            with (home / "out.txt").open("wb") as out, (home / "err.txt").open("wb") as err:
+                started[scale] = (
+                    subprocess.Popen(
+                        [sys.executable, "-I", "-c", _SCRIPT],
+                        env=env,
+                        stdout=out,
+                        stderr=err,
+                        cwd=str(home),
+                    ),
+                    home,
+                )
+        yield started
+    finally:
+        for process, _home in started.values():
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
 @pytest.fixture(scope="module", params=SCALES, ids=[f"배율{scale}" for scale in SCALES])
-def measured(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Any:
+def measured(
+    request: pytest.FixtureRequest, _launched: dict[str, tuple[subprocess.Popen[bytes], Path]]
+) -> Any:
     """그 배율에서 자식 프로세스가 잰 결과(JSON). 배율마다 한 번만 돈다."""
     scale = request.param
-    home = tmp_path_factory.mktemp(f"layout-{scale}")
-    env = dict(
-        os.environ,
-        QT_SCALE_FACTOR=scale,
-        QT_QPA_PLATFORM="offscreen",
-        LOCALAPPDATA=str(home),
-        XDG_DATA_HOME=str(home),
-    )
-    done = subprocess.run(
-        [sys.executable, "-I", "-c", _SCRIPT],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=600,
-        check=False,
-        cwd=str(Path(home)),
-    )
-    lines = [line for line in done.stdout.splitlines() if line.startswith("RESULT ")]
-    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+    process, home = _launched[scale]
+    try:
+        returncode = process.wait(timeout=600)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        raise
+    stdout = (home / "out.txt").read_text(encoding="utf-8", errors="replace")
+    stderr = (home / "err.txt").read_text(encoding="utf-8", errors="replace")
+    lines = [line for line in stdout.splitlines() if line.startswith("RESULT ")]
+    assert returncode == 0, stdout[-3000:] + stderr[-3000:]
     assert lines, (
-        f"배율 {scale}: 재는 프로세스가 끝나지 않았다(코드 {done.returncode})\n"
-        f"{done.stdout[-3000:]}\n{done.stderr[-3000:]}"
+        f"배율 {scale}: 재는 프로세스가 끝나지 않았다(코드 {returncode})\n"
+        f"{stdout[-3000:]}\n{stderr[-3000:]}"
     )
     data = json.loads(lines[-1][len("RESULT ") :])
     data["asked"] = scale
