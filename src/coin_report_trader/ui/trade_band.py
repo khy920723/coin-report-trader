@@ -6,6 +6,10 @@
 오른쪽 끝에 "멈춤"(사용자 멈춤 중에는 그 자리에 "멈춤 풀기")과 "멈추고 전량 매도"가 있다. 이 모듈은
 동작을 직접 부르지 않고 신호만 낸다(창이 부른다).
 
+남은 분은 값을 만든 때가 아니라 화면의 지금 시각으로 센다. 머리가 보이는 동안
+`NEXT_REFRESH_MS`마다 다음 회차 글을 다시 그리고, 숨으면 타이머를 멈춘다. 시계는 `set_clock`으로
+바꾼다(시험).
+
 객체 이름: 머리 `tradeBand`, 칸 `tradeBandMode`, `tradeBandState`, `tradeBandNext`,
 `tradeBandPause`, `tradeBandStopOff`, `tradeBandStarting`, `tradeBandAlerts`(누르는 칸), 단추
 `pauseButton`, `resumeUserButton`(사용자 멈춤 중에만 보이고 `pauseButton` 자리에 놓인다),
@@ -14,9 +18,10 @@
 """
 
 import math
+from collections.abc import Callable
 from datetime import UTC, datetime
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from coin_report_trader.core import (
@@ -49,6 +54,11 @@ from coin_report_trader.ui.texts import (
 from coin_report_trader.ui.widgets import live_border_style
 
 BAND_NAME = "tradeBand"
+NEXT_REFRESH_MS = 5_000  # 남은 분이 바뀌는 것을 늦어도 이만큼 안에 보인다
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 def _tag_style(color: str, *, bold: bool = False) -> str:
@@ -85,6 +95,15 @@ class TradeBand(QFrame):
 
     def __init__(self) -> None:
         super().__init__()
+        self._now: Callable[[], datetime] = _utc_now
+        self._next_args: tuple[TradeStatusView | None, RoundNowView | None, bool] = (
+            None,
+            None,
+            False,
+        )
+        self._next_timer = QTimer(self)
+        self._next_timer.setInterval(NEXT_REFRESH_MS)
+        self._next_timer.timeout.connect(self._draw_next)
         self.setObjectName(BAND_NAME)
         self.setProperty(theme.CARD_PROPERTY, True)
         row = QHBoxLayout(self)
@@ -182,7 +201,8 @@ class TradeBand(QFrame):
         self._state.setText(HEAD_PAUSED if paused else HEAD_RUNNING)
         self._state.setStyleSheet(_tag_style(theme.CAUTION if paused else theme.OK, bold=True))
         self._state.setVisible(setup_done and status is not None)
-        self._next.setText(self._next_text(status, round_now, setup_done=setup_done))
+        self._next_args = (status, round_now, setup_done)
+        self._draw_next()
         self._resume_user.setVisible(user)
         self._resume_error.setVisible(error)
         blocked = self._blocked_text(status) if error and status is not None else None
@@ -208,9 +228,33 @@ class TradeBand(QFrame):
         self._sell_all_button.setEnabled(setup_done and not error)
         self._sell_all_note.setVisible(setup_done and error)
 
+    def set_clock(self, now: Callable[[], datetime]) -> None:
+        """남은 분을 세는 지금 시각을 바꾸고 다시 그린다(시험)."""
+        self._now = now
+        self._draw_next()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._draw_next()
+        self._next_timer.start()
+
+    def hideEvent(self, event) -> None:
+        self._next_timer.stop()
+        super().hideEvent(event)
+
+    def _draw_next(self) -> None:
+        status, round_now, setup_done = self._next_args
+        self._next.setText(
+            self._next_text(status, round_now, setup_done=setup_done, now=self._now())
+        )
+
     @staticmethod
     def _next_text(
-        status: TradeStatusView | None, round_now: RoundNowView | None, *, setup_done: bool
+        status: TradeStatusView | None,
+        round_now: RoundNowView | None,
+        *,
+        setup_done: bool,
+        now: datetime,
     ) -> str:
         """ "다음 회차 18:00 · 23분 뒤". 처음 설정 전, 멈춤, 값이 없으면 "다음 회차 -"다."""
         if not setup_done or (status is not None and (status.user_paused or status.error_paused)):
@@ -219,13 +263,10 @@ class TradeBand(QFrame):
         if source is None or source.next_round_utc is None:
             return head_next_round_text(None, None)
         try:
-            when = kst_when_text(source.next_round_utc, source.as_of)
+            when = kst_when_text(source.next_round_utc, now)
         except ValueError:
             return head_next_round_text(None, None)
-        minutes = None
-        if source.as_of is not None:
-            seconds = (source.next_round_utc - source.as_of).total_seconds()
-            minutes = math.ceil(seconds / 60)
+        minutes = math.ceil((source.next_round_utc - now).total_seconds() / 60)
         return head_next_round_text(when, minutes)
 
     @staticmethod

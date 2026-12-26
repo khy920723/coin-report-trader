@@ -7,8 +7,9 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QWidget
 
 from coin_report_trader.core import ScreenId, SettingsView, TradeStatusView, UiContext
 from coin_report_trader.ui import create_main_window, current_screen, screen_widget, select_screen
@@ -70,6 +71,22 @@ def _status(**changes) -> TradeStatusView:
     }
     values.update(changes)
     return TradeStatusView(**values)
+
+
+class Clock:
+    """손으로 흘리는 가짜 시계."""
+
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def _set_clock(window, now: datetime = NOW) -> Clock:
+    clock = Clock(now)
+    _find(window, QFrame, "tradeBand").set_clock(clock)
+    return clock
 
 
 def _shortcuts(window) -> dict[str, QShortcut]:
@@ -206,6 +223,7 @@ def test_after_the_first_setup_the_window_opens_on_the_status(qapp, actions):
 
 
 def test_pause_and_resume_swap_places_and_the_chip_follows(window, actions):
+    _set_clock(window)
     window.apply(SettingsView(COINS, 30, True))
     window.apply(_status())
     pause = _find(window, QPushButton, "pauseButton")
@@ -224,6 +242,37 @@ def test_pause_and_resume_swap_places_and_the_chip_follows(window, actions):
     window.apply(_status())
     assert (pause.isHidden(), resume.isHidden()) == (False, True)
     assert _find(window, QLabel, "tradeBandNext").text() == "다음 회차 10:53 · 23분 뒤"
+
+
+def test_the_minutes_left_go_down_as_time_passes_without_a_new_value(window):
+    clock = _set_clock(window)
+    window.apply(SettingsView(COINS, 30, True))
+    window.apply(_status())
+    head_next = _find(window, QLabel, "tradeBandNext")
+    assert head_next.text() == "다음 회차 10:53 · 23분 뒤"
+    band = _find(window, QFrame, "tradeBand")
+    timer = band.findChild(QTimer)
+    assert timer.isActive()
+    assert timer.interval() <= 60_000
+    clock.now = NOW + timedelta(minutes=1)
+    timer.timeout.emit()
+    assert head_next.text() == "다음 회차 10:53 · 22분 뒤"
+    clock.now = NOW + timedelta(minutes=23)
+    timer.timeout.emit()
+    assert head_next.text() == "다음 회차 10:53 · 곧"
+
+
+def test_the_head_timer_stops_while_the_window_is_hidden(window):
+    clock = _set_clock(window)
+    window.apply(SettingsView(COINS, 30, True))
+    window.apply(_status())
+    timer = _find(window, QFrame, "tradeBand").findChild(QTimer)
+    window.hide()
+    assert not timer.isActive()
+    clock.now = NOW + timedelta(minutes=5)
+    window.show()
+    assert timer.isActive()
+    assert _find(window, QLabel, "tradeBandNext").text() == "다음 회차 10:53 · 18분 뒤"
 
 
 def test_the_sell_all_button_still_calls_the_same_action(window, actions):

@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QLabel,
     QListWidget,
     QPushButton,
@@ -434,6 +435,7 @@ def test_the_status_line_has_only_the_version_and_the_data_folder(window):
 
 
 def test_the_head_shows_the_state_chip_and_the_next_round(window):
+    _find(window, QFrame, "tradeBand").set_clock(lambda: NOW)  # 남은 분은 화면의 지금 시각으로 센다
     state = lambda: _find(window, QLabel, "tradeBandState")  # noqa: E731
     head_next = lambda: _text(window, "tradeBandNext")  # noqa: E731
     assert head_next() == "다음 회차 -"
@@ -1148,6 +1150,7 @@ def test_a_price_read_from_the_exchange_is_shown_as_it_is(window):
 
 
 def test_the_head_follows_the_next_round_of_the_round_card(window):
+    _find(window, QFrame, "tradeBand").set_clock(lambda: NOW)
     _done(window)
     window.apply(_view())  # 12:00(켤 때 온 값)
     assert _text(window, "tradeBandNext").startswith("다음 회차 12:00")
