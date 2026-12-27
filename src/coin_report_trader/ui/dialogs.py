@@ -1,6 +1,7 @@
 """확인 창(설계서 2.6): 제목, 본문, 버튼 둘("확인", "취소"). "취소"가 기본 버튼이다.
 
 실거래 켜기(SCR-06-9)는 본문 아래에 값의 표(`liveConfirmTable`)가 더 있다(M5 명세 3.11).
+전량 매도(판 1.3.0 S9, 화면 설계서 20.7)는 "모두 팔기"(위험 색, `sellAllOk`)와 "취소"(기본)다.
 """
 
 from datetime import UTC, datetime
@@ -29,6 +30,7 @@ from coin_report_trader.ui.texts import (
     LIVE_CONFIRM_BODY,
     LIVE_CONFIRM_OK,
     LIVE_CONFIRM_TITLE,
+    SELL_ALL_OK_TEXT,
     UNINSTALL_ACTION,
     UNINSTALL_BLOCKED_OK,
     UNINSTALL_BLOCKED_TITLE,
@@ -40,11 +42,13 @@ from coin_report_trader.ui.texts import (
     live_confirm_lines,
     live_read_at_text,
 )
+from coin_report_trader.ui.trade_band import danger_button_style
 from coin_report_trader.ui.trade_fields import money_text, percent_text
 
 BOX_NAME = "confirmBox"
 OK_NAME = "confirmOk"
 CANCEL_NAME = "confirmCancel"
+SELL_ALL_OK_NAME = "sellAllOk"
 LIVE_TABLE_NAME = "liveConfirmTable"
 LIVE_READ_AT_NAME = "liveConfirmReadAt"
 UNINSTALL_BOX_NAME = "uninstallBox"
@@ -100,6 +104,22 @@ def ask_confirm(
 ) -> bool:
     """확인 창을 띄워 "확인"을 눌렀을 때만 참을 돌려준다(Enter나 닫기는 "취소")."""
     return _confirmed(build_confirm_box(parent, title, body, ok_text, ok_name), ok_name)
+
+
+def build_sell_all_box(parent: QWidget | None, title: str, body: str) -> QMessageBox:
+    """전량 매도 확인 창을 만들어 돌려준다(띄우지 않는다). "모두 팔기"(`sellAllOk`)는 위험 색이고
+    "취소"(`confirmCancel`)가 기본 버튼이자 Esc·닫기의 답이다."""
+    box = build_confirm_box(parent, title, body, SELL_ALL_OK_TEXT, SELL_ALL_OK_NAME)
+    box.setIcon(QMessageBox.Icon.Warning)
+    ok = box.findChild(QPushButton, SELL_ALL_OK_NAME)
+    if ok is not None:
+        ok.setStyleSheet(danger_button_style(SELL_ALL_OK_NAME))
+    return box
+
+
+def ask_sell_all(parent: QWidget | None, title: str, body: str) -> bool:
+    """전량 매도 확인 창을 띄워 "모두 팔기"를 눌렀을 때만 참이다(Enter, Esc, 닫기는 "취소")."""
+    return _confirmed(build_sell_all_box(parent, title, body), SELL_ALL_OK_NAME)
 
 
 def live_confirm_texts(view: LiveConfirmView) -> tuple[str, ...]:

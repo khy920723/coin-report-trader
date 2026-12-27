@@ -336,19 +336,14 @@ def test_the_pause_button_calls_pause_at_once_and_is_off_while_the_user_pause_st
     assert resume.isHidden()
 
 
-def test_sell_all_asks_scr_06_7_and_calls_only_when_confirmed(window, actions):
+def test_sell_all_asks_first_and_calls_only_when_confirmed(window, actions):
     _done(window)
     sell = _find(window, QPushButton, "sellAllButton")
     cancel = Confirm(False)
     window.set_confirm_handler(cancel)
     sell.click()
-    assert cancel.asked == [
-        (
-            "멈추고 전량 매도할까요?",
-            "멈춤 상태로 들어가고 프로그램이 건 주문을 취소한 뒤, "
-            "보유 코인을 그때 시세로 모두 팝니다. 직접 걸어 둔 주문에 묶인 수량은 팔지 못합니다.",
-        )
-    ]
+    # 판 1.3.0 S9: 창은 "모두 팔까요?"다(본문은 tests/ui/test_sell_all_confirm.py가 본다).
+    assert [title for title, _body in cancel.asked] == ["모두 팔까요?"]
     assert actions.calls == []
     window.set_confirm_handler(Confirm(True))
     sell.click()
