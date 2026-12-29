@@ -91,9 +91,11 @@ from coin_report_trader.core.texts import (
 )
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.account_screen import AccountScreen
+from coin_report_trader.ui.account_screen import qty_text as account_qty_text
 from coin_report_trader.ui.dialogs import (
     ask_confirm,
     ask_live_confirm,
+    ask_sell_all,
     ask_uninstall,
     ask_uninstall_blocked,
 )
@@ -145,7 +147,6 @@ from coin_report_trader.ui.texts import (
     RESTART_CONFIRM_OK,
     RESTART_CONFIRM_TITLE,
     RETENTION_SHRINK_TITLE,
-    SELL_ALL_BODY,
     SELL_ALL_TITLE,
     SETTINGS_BEFORE_FIRST_SETUP,
     STATUS_BEFORE_FIRST_SETUP,
@@ -158,10 +159,13 @@ from coin_report_trader.ui.texts import (
     holding_remove_body,
     price_text,
     retention_shrink_body,
+    sell_all_body,
+    sell_all_coin_line,
     status_line,
     webhook_delete_body,
 )
 from coin_report_trader.ui.trade_band import TradeBand
+from coin_report_trader.ui.trade_fields import money_text
 from coin_report_trader.ui.tray import TrayIcon
 
 WINDOW_NAME = "mainWindow"
@@ -1184,11 +1188,50 @@ class MainWindow(QMainWindow):
             self._actions.pause()
 
     def _on_sell_all(self) -> None:
-        """ "멈추고 전량 매도": SCR-06-7 뒤에 `pause_and_sell_all()`(M3 명세 3.10.3)."""
+        """ "멈추고 전량 매도": 확인 창 "모두 팔까요?"(판 1.3.0 S9, 화면 설계서 20.7)에서
+        "모두 팔기"를 고를 때만 `pause_and_sell_all()`(M3 명세 3.10.3)을 부른다. 모의매매와
+        실거래가 같은 창이다."""
         if self._actions is None:
             return
-        if self._ask_confirm(SELL_ALL_TITLE, SELL_ALL_BODY):
+        body = sell_all_body(self._sell_all_lines())
+        if self._confirm is not None:
+            confirmed = self._confirm(SELL_ALL_TITLE, body)
+        else:
+            confirmed = ask_sell_all(self, SELL_ALL_TITLE, body)
+        if confirmed:
             self._actions.pause_and_sell_all()
+
+    def _sell_all_lines(self) -> tuple[str, ...]:
+        """고른 코인 차례로, 보유가 있는 코인마다 팔 수량과 지금 가격 기준 예상 금액의 한 줄.
+
+        팔 수량은 보유 전체다(전량 매도는 프로그램이 건 주문을 먼저 취소한다). 예상 금액은 그
+        수량 × 지금 모드의 코인 칸이 받은 현재가이고 원 아래를 버린다. 보유가 없는 코인은 빼고,
+        코인 칸의 값이 아직 오지 않은 코인은 "보유를 아직 읽지 못했어요"로 보인다.
+        """
+        coins = self._saved.coins if self._saved is not None else ()
+        lines: list[str] = []
+        for market in coins:
+            coin = coin_label(market)
+            view = self._trade_views.get(market)
+            if view is None:
+                lines.append(sell_all_coin_line(coin, None, None, None))
+                continue
+            holding = view.holding
+            if holding is None or holding.qty <= 0:
+                continue
+            qty = holding.qty
+            price = view.price
+            amount = money_text(qty * price) if price is not None else None
+            lines.append(
+                sell_all_coin_line(
+                    coin,
+                    account_qty_text(qty),
+                    price_text(price) if price is not None else None,
+                    amount,
+                    dust=view.dust,
+                )
+            )
+        return tuple(lines)
 
     def _on_resume_user(self) -> None:
         if self._actions is not None:
@@ -1907,7 +1950,10 @@ def create_main_window(context: UiContext) -> MainWindow:
     - 확인 창: `window.set_confirm_handler(handler)`로 `handler(제목, 본문) -> bool`을 걸면 창을
       띄우지 않고 그 값("확인"이면 참)으로 답한다. 걸지 않으면 진짜 확인 창이 뜬다. 창의 모양은
       `coin_report_trader.ui.dialogs.build_confirm_box`가 띄우지 않고 만들어 주며, 버튼은
-      `confirmOk`("확인"), `confirmCancel`("취소", 기본 버튼)이다.
+      `confirmOk`("확인"), `confirmCancel`("취소", 기본 버튼)이다. 전량 매도의 확인 창
+      "모두 팔까요?"(판 1.3.0 S9)는 `build_sell_all_box`가 만들고, 버튼은 `sellAllOk`("모두 팔기",
+      위험 색)와 `confirmCancel`("취소", 기본 버튼)이다. 본문에 코인마다 팔 수량과 지금 가격 기준
+      예상 금액이 있다.
 
     도움말 자리 맨 위의 사용 안내 카드(`guideCard`. `ui/guide_screen.py`의 `GuideScreen`. 설정 위치
     명세 3.14)의 `objectName`: 읽기 전용이고 값을 넣는 칸이 없다.

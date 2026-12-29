@@ -491,12 +491,51 @@ RESUME_ERROR_TEXT: Final = "오류 멈춤 풀기"
 BAND_STOP_OFF: Final = "지금 손절이 동작하지 않음"
 PAUSE_TEXT: Final = "멈춤"
 SELL_ALL_TEXT: Final = "멈추고 전량 매도"
-SELL_ALL_TITLE: Final = "멈추고 전량 매도할까요?"
-SELL_ALL_BODY: Final = (
-    "멈춤 상태로 들어가고 프로그램이 건 주문을 취소한 뒤, 보유 코인을 그때 시세로 모두 팝니다. "
-    "직접 걸어 둔 주문에 묶인 수량은 팔지 못합니다."
+# 전량 매도 확인 창(판 1.3.0 S9, 화면 설계서 20.7): 모의매매와 실거래가 같은 창이다.
+SELL_ALL_TITLE: Final = "모두 팔까요?"
+SELL_ALL_OK_TEXT: Final = "모두 팔기"
+SELL_ALL_INTRO: Final = (
+    "멈춤 상태로 들어가고 프로그램이 건 주문을 취소한 뒤, 보유 코인을 그때 시세로 모두 팔아요."
+)
+SELL_ALL_NONE: Final = "지금 팔 보유가 없어요."
+SELL_ALL_NOTE: Final = (
+    "예상 금액은 지금 가격 기준이고 수수료를 빼기 전이에요. 실제로 팔리는 금액은 다를 수 있어요. "
+    "직접 걸어 둔 주문에 묶인 수량은 팔지 못해요."
 )
 SELL_ALL_BLOCKED_NOTE: Final = "오류 멈춤을 푼 뒤 누를 수 있습니다."
+
+
+def sell_all_coin_line(
+    coin: str,
+    qty: str | None,
+    price: str | None,
+    amount: str | None,
+    *,
+    dust: bool = False,
+) -> str:
+    """전량 매도 확인 창의 코인 한 줄.
+
+    - 값이 있으면 "· BTC 0.0041765개 · 약 409,800원(지금 가격 98,120,000원 기준)"이다.
+    - 지금 가격이 없으면 "· BTC 0.0041765개 · 지금 가격을 몰라 예상 금액을 셀 수 없어요"다.
+    - 보유를 아직 읽지 못했으면(`qty`가 `None`) "· BTC 보유를 아직 읽지 못했어요"다.
+    - 팔 수 없는 잔량이면 끝에 " · 최소 주문 금액보다 작아 팔지 못할 수 있어요"가 붙는다.
+    """
+    if qty is None:
+        return f"· {coin} 보유를 아직 읽지 못했어요"
+    if price is None or amount is None:
+        line = f"· {coin} {qty}개 · 지금 가격을 몰라 예상 금액을 셀 수 없어요"
+    else:
+        line = f"· {coin} {qty}개 · 약 {amount}원(지금 가격 {price}원 기준)"
+    if dust:
+        line += " · 최소 주문 금액보다 작아 팔지 못할 수 있어요"
+    return line
+
+
+def sell_all_body(lines: tuple[str, ...]) -> str:
+    """전량 매도 확인 창의 본문: 하는 일, 코인마다 한 줄(없으면 "지금 팔 보유가 없어요."),
+    덧붙임."""
+    middle = "\n".join(lines) if lines else SELL_ALL_NONE
+    return f"{SELL_ALL_INTRO}\n\n{middle}\n\n{SELL_ALL_NOTE}"
 
 
 def band_alerts_text(count: int) -> str:
