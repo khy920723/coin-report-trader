@@ -587,7 +587,7 @@ def test_a_setting_that_fails_the_check_is_not_saved_and_names_the_field(
     result = rig.sink.of(SaveResult)[-1]
     assert result.ok is False
     assert result.field_errors == {
-        "coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 99.00%)."
+        "coin_ratios": "코인별 투자 비율의 합이 100%여야 해요(지금 99.00%)."
     }
     stored = rig.sink.of(SettingsView)[-1].trade
     assert stored is not None
