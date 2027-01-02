@@ -18,21 +18,21 @@ from coin_report_trader.core import (
 from coin_report_trader.core import texts as core_texts
 
 # --- 빈 화면(M0 명세 2절) ---
-EMPTY_BODY: Final = "이 화면은 아직 비어 있습니다."
-ADVICE_NOTICE: Final = "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
+EMPTY_BODY: Final = "이 화면은 아직 비어 있어요."
+ADVICE_NOTICE: Final = "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요."
 """설계서 10.2의 가."""
 
 # --- 처음 설정 화면 10 자리(설계서 10.2의 마, 바) ---
 NOTICES_TITLE: Final = "꼭 읽을 글"
 """처음 설정 10 자리 카드의 제목. 세 글은 이 제목 옆 'ⓘ'의 툴팁이다(M1 명세 3.14.6)."""
 NOTICE_DISCORD_OFFLINE: Final = (
-    "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다. "
-    "인터넷이 끊긴 동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않습니다"
-    "(알림센터에서 봅니다)."
+    "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않아요. "
+    "인터넷이 끊긴 동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않아요"
+    "(알림센터에서 봐요)."
 )
 NOTICE_DISCORD_NO_ADDRESS: Final = (
-    "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다"
-    '(오류 알림의 주소가 비어 있으면 오류 멈춤의 "지금 손절이 동작하지 않음"도 가지 않습니다).'
+    "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요"
+    '(오류 알림의 주소가 비어 있으면 오류 멈춤의 "지금 손절이 동작하지 않음"도 가지 않아요).'
 )
 
 # --- 칸 이름, 단추(설계서 3.2, 6.2) ---
@@ -44,15 +44,15 @@ RETENTION_LABEL: Final = "알림 보관 기간"
 # --- 설정의 자동 시작 칸(M1 명세 3.16.1) ---
 AUTOSTART_LABEL: Final = "PC를 켜면 자동으로 시작"
 AUTOSTART_INFO: Final = (
-    "켜 두면 Windows에 로그인할 때 이 프로그램이 저절로 켜집니다. "
-    "작업 관리자의 '시작 앱'에서 끈 것은 이 칸이 되살리지 않습니다."
+    "켜 두면 Windows에 로그인할 때 이 프로그램이 저절로 켜져요. "
+    "작업 관리자의 '시작 앱'에서 끈 것은 이 칸이 되살리지 않아요."
 )
 AUTOSTART_UNSUPPORTED: Final = (
-    "이 실행 방식에서는 고를 수 없습니다. 내려받은 exe로 켤 때만 고를 수 있습니다."
+    "이 실행 방식에서는 고를 수 없어요. 내려받은 exe로 켤 때만 고를 수 있어요."
 )
-UNIT_LABEL: Final = "봉 단위*"
-COUNT_LABEL: Final = "봉 개수*"
-CANDLE_CHOICE_NOTE: Final = "봉 통계를 셈할 봉의 단위와 개수입니다."
+UNIT_LABEL: Final = "시세 단위*"
+COUNT_LABEL: Final = "시세 개수*"
+CANDLE_CHOICE_NOTE: Final = "시세 통계를 셈할 시세의 단위와 개수예요."
 """두 칸 아래 글(M1 명세 3.14.1)."""
 COUNT_OPTION_SUFFIX: Final = "개"
 RETENTION_OPTIONS: Final = ((7, "7일"), (30, "30일"), (90, "90일"))
@@ -68,23 +68,23 @@ REMOVE_TEXT: Final = "빼기"
 # --- 2단계: 모델·노력 값 칸, 처음 설정과 설정의 글(M2 명세 3.12.2, 3.12.3, 3.12.5) ---
 AI_CARD_TITLE_REQUIRED: Final = "Claude 모델*"
 AI_CARD_TITLE: Final = "Claude 모델"
-AI_USAGE_NOTE: Final = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠집니다."
+AI_USAGE_NOTE: Final = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠져요."
 """칸 아래 글(3.12.2)이자 10 자리의 아(3.12.3)."""
 NOTICE_PERSONAL: Final = (
-    "개인용입니다. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, "
-    "자기 책임으로 씁니다. 아무것도 보증하지 않습니다. 팔거나 돈을 받고 넘기지 않습니다."
+    "개인용이에요. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, "
+    "자기 책임으로 써요. 아무것도 보증하지 않아요. 팔거나 돈을 받고 넘기지 않아요."
 )
 """10 자리의 사(3.12.3)."""
 FIRST_SETUP_INTRO: Final = (
-    '아래 값을 고른 뒤 "모의매매 시작"을 누르세요. 별표(*)가 붙은 칸은 꼭 골라야 합니다.'
+    '아래 값을 고른 뒤 "모의매매 시작"을 누르세요. 별표(*)가 붙은 칸은 꼭 골라야 해요.'
 )
 """2 자리의 안내 글(M3 명세 3.17의 표). 제목 옆 'ⓘ'의 툴팁이다."""
 START_REASON: Final = (
-    "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었습니다'를 고르면 누를 수 있습니다."
+    "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었어요'를 고르면 누를 수 있어요."
 )
 """모의매매 시작을 누를 수 없을 때 단추 곁의 까닭(M3 명세 3.11.3)."""
-SETTINGS_INTRO: Final = "값을 고친 뒤 저장을 누르면 적용됩니다."
-AI_PARTIAL_WARNING: Final = "네 칸의 모델과 노력 값을 모두 골라야 저장됩니다."
+SETTINGS_INTRO: Final = "값을 고친 뒤 저장을 누르면 적용돼요."
+AI_PARTIAL_WARNING: Final = "네 칸의 모델과 노력 값을 모두 골라야 저장돼요."
 REVERT_TEXT: Final = "되돌리기"
 
 
@@ -103,14 +103,14 @@ GO_TEXT: Final = "가 보기"
 # --- 보고서 화면(M2 명세 3.12.1) ---
 REPORT_COIN_TITLE: Final = "코인"
 REPORT_ROUNDS_TITLE: Final = "회차"
-AI_NOT_CHOSEN: Final = "설정에서 네 칸의 모델과 노력 값을 고르면 다음 회차부터 보고서를 만듭니다."
-AI_NOT_FOUND: Final = "Claude Code를 찾지 못했거나 버전을 읽지 못해 AI를 껐습니다."
-AI_VERSION_OFF: Final = "Claude Code 버전이 시험한 범위 밖이라 AI를 껐습니다."
-AI_ERROR_OFF: Final = "예상하지 못한 오류로 AI를 껐습니다. 프로그램을 다시 켜면 AI가 다시 돕니다."
-REPORT_NONE: Final = "아직 받은 보고서가 없습니다."
-REPORT_RUNNING: Final = "이 회차의 보고서를 만드는 중입니다."
-REPORT_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 보고서를 볼 수 있습니다."
-REPORT_INTERRUPTED: Final = "이 회차는 끝까지 가지 못했습니다(끊긴 회차)."
+AI_NOT_CHOSEN: Final = "설정에서 네 칸의 모델과 노력 값을 고르면 다음 회차부터 보고서를 만들어요."
+AI_NOT_FOUND: Final = "Claude Code를 찾지 못했거나 버전을 읽지 못해 AI를 껐어요."
+AI_VERSION_OFF: Final = "Claude Code 버전이 시험한 범위 밖이라 AI를 껐어요."
+AI_ERROR_OFF: Final = "예상하지 못한 오류로 AI를 껐어요. 프로그램을 다시 켜면 AI가 다시 돌아요."
+REPORT_NONE: Final = "아직 받은 보고서가 없어요."
+REPORT_RUNNING: Final = "이 회차의 보고서를 만드는 중이에요."
+REPORT_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 보고서를 볼 수 있어요."
+REPORT_INTERRUPTED: Final = "이 회차는 끝까지 가지 못했어요(끊긴 회차)."
 REPORT_LAST_RESULT_TITLE: Final = "지난 판단의 결과"
 REPORT_CHECKS_TITLE: Final = "검증 목록"
 REPORT_CHECK_COLUMNS: Final = ("항목", "믿음", "견준 횟수", "맞은 횟수")
@@ -119,18 +119,18 @@ REPORT_EVIDENCE_TITLE: Final = "근거"
 REPORT_FINAL_PART: Final = "최종 예측"
 REPORT_SOURCES_TITLE: Final = "출처"
 REPORT_USAGE_TITLE: Final = "사용량과 걸린 시간"
-REPORT_USAGE_NOTE: Final = "부분마다의 토큰은 나눠 재지 못했습니다."
+REPORT_USAGE_NOTE: Final = "부분마다의 토큰은 나눠 재지 못했어요."
 REPORT_NOTICES_TITLE: Final = "꼭 읽을 글"
 REPORT_PROGRAM_VALUES: Final = "프로그램이 계산한 값"
 NO_VALUE: Final = "-"
 
 
 def report_failed_text(failure: str | None) -> str:
-    return f"이 회차에 이 코인의 보고서를 받지 못했습니다: {failure if failure else NO_VALUE}"
+    return f"이 회차에 이 코인의 보고서를 받지 못했어요: {failure if failure else NO_VALUE}"
 
 
 def report_skipped_text(reason: str | None) -> str:
-    return f"이 회차에 이 코인은 쉬었습니다: {reason if reason else NO_VALUE}"
+    return f"이 회차에 이 코인은 쉬었어요: {reason if reason else NO_VALUE}"
 
 
 def report_round_text(number: int, when: str, end: str) -> str:
@@ -154,8 +154,8 @@ def report_tokens_text(
     )
 
 
-REPORT_PAUSE_LINE: Final = "멈춤 동안 새 보고서를 받지 않습니다."
-REPORT_DISCARDED: Final = "이 회차는 멈춤으로 버렸습니다."
+REPORT_PAUSE_LINE: Final = "멈춤 동안 새 보고서를 받지 않아요."
+REPORT_DISCARDED: Final = "이 회차는 멈춤으로 버렸어요."
 
 
 def report_order_text(summary: str) -> str:
@@ -177,12 +177,12 @@ def report_elapsed_text(seconds: int) -> str:
 # --- 코인 고르기의 찾기 칸(M1 명세 3.14.3) ---
 SEARCH_LABEL: Final = "찾기"
 SEARCH_PLACEHOLDER: Final = "코인 기호나 한글 이름"
-NO_COIN_FOUND: Final = "찾는 코인이 없습니다."
+NO_COIN_FOUND: Final = "찾는 코인이 없어요."
 
 # --- 예전 기록일 때의 처음 설정(M1 명세 3.14.4) ---
 LEGACY_NOTICE: Final = (
-    '모의매매에 필요한 칸이 새로 생겼습니다. 빈 칸을 넣고 "꼭 읽을 글을 읽었습니다"를 고른 뒤 '
-    '"모의매매 시작"을 누르세요. 그 전에는 회차를 돌리지 않습니다.'
+    '모의매매에 필요한 칸이 새로 생겼어요. 빈 칸을 넣고 "꼭 읽을 글을 읽었어요"를 고른 뒤 '
+    '"모의매매 시작"을 누르세요. 그 전에는 회차를 돌리지 않아요.'
 )
 
 # --- 봉 개수의 툴팁(M1 명세 3.14.2) ---
@@ -195,11 +195,11 @@ _HIT_RATES: Final = {
     CandleUnit.DAY: "48~53%",
 }
 _COUNT_MEANINGS: Final = {
-    100: "근거가 받쳐 주는 가장 적은 개수입니다.",
-    200: "거래소에서 한 번에 받는 가장 많은 개수입니다.",
-    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞입니다.",
+    100: "근거가 받쳐 주는 가장 적은 개수예요.",
+    200: "거래소에서 한 번에 받는 가장 많은 개수예요.",
+    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞여요.",
 }
-_UNIT_NOT_CHOSEN: Final = "봉 단위를 고르면 보입니다."
+_UNIT_NOT_CHOSEN: Final = "시세 단위를 고르면 보여요."
 _PERIODS: Final = {
     CandleUnit.MINUTE_30: {100: "약 2.1일", 200: "약 4.2일", 500: "약 10.4일"},
     CandleUnit.MINUTE_60: {100: "약 4.2일", 200: "약 8.3일", 500: "약 20.8일"},
@@ -220,7 +220,7 @@ def candle_count_tooltip(unit: CandleUnit | None, count: int) -> str:
     return "\n".join(
         (
             f"예상 적중률(참고값): {_HIT_RATES[unit]}. 공개 연구에서 오르내림을 맞힌 비율이고, "
-            "이 앱이 잰 값이 아닙니다. 수익을 뜻하지 않습니다.",
+            "이 앱이 잰 값이 아니에요. 수익을 뜻하지 않아요.",
             f"뜻: {_COUNT_MEANINGS[count]}",
             f"덮는 기간: {period}",
         )
@@ -228,15 +228,15 @@ def candle_count_tooltip(unit: CandleUnit | None, count: int) -> str:
 
 
 # --- 알림 보관 기간 옆의 글(설계서 8.5) ---
-RETENTION_NOTICE_KEEP: Final = "생긴 때부터 고른 기간이 지난 알림은 영구히 지워집니다."
-RETENTION_NOTICE_SHORTEN: Final = "기간을 줄이면 새 기간이 지난 알림도 지워집니다."
+RETENTION_NOTICE_KEEP: Final = "생긴 때부터 고른 기간이 지난 알림은 영구히 지워져요."
+RETENTION_NOTICE_SHORTEN: Final = "기간을 줄이면 새 기간이 지난 알림도 지워져요."
 
 # --- 처음 설정을 마친 뒤(설계서 3.4, 13.2) ---
-FIRST_SETUP_DONE: Final = "처음 설정을 마쳤습니다. 값은 설정 화면에서 고칩니다."
+FIRST_SETUP_DONE: Final = "처음 설정을 마쳤어요. 값은 설정 화면에서 고쳐요."
 TO_SETTINGS_TEXT: Final = "설정 화면으로"
 
 # --- 처음 설정을 마치기 전의 설정 화면(설계서 6.7) ---
-SETTINGS_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 값을 고칠 수 있습니다."
+SETTINGS_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 값을 고칠 수 있어요."
 
 # --- 확인 창(설계서 2.6, 6.8) ---
 CONFIRM_TEXT: Final = "확인"
@@ -248,34 +248,34 @@ def retention_shrink_body(saved_days: int, new_days: int) -> str:
     """알림 보관 기간을 줄이는 확인 창의 본문(설계서 6.8)."""
     return (
         f"알림 보관 기간을 {saved_days}일에서 {new_days}일로 줄이면, "
-        f"생긴 지 {new_days}일이 지난 알림이 바로 영구히 지워집니다. "
-        "보고서, 판단, 주문, 체결, 외부 변동의 기록은 지워지지 않습니다."
+        f"생긴 지 {new_days}일이 지난 알림이 바로 영구히 지워져요. "
+        "보고서, 판단, 주문, 체결, 외부 변동의 기록은 지워지지 않아요."
     )
 
 
 # --- 현황 화면(설계서 4) ---
-STATUS_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 여기에 코인별 현황이 보입니다."
-NO_CANDLES_YET: Final = "아직 받은 봉이 없습니다."
-LAST_CANDLE_INCOMPLETE: Final = "마지막 봉은 미완성입니다"
-INDICATOR_DISCLAIMER: Final = "봉 통계는 계산 결과일 뿐이고, 이득을 보장하지 않습니다."
+STATUS_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 여기에 코인별 현황이 보여요."
+NO_CANDLES_YET: Final = "아직 받은 시세가 없어요."
+LAST_CANDLE_INCOMPLETE: Final = "마지막 시세는 미완성이에요"
+INDICATOR_DISCLAIMER: Final = "시세 통계는 계산 결과일 뿐이고, 이득을 보장하지 않아요."
 """보장 아님 글(M1 명세 3.14.5). 코인 칸의 요소 아래와 봉 통계 자리의 표 아래에 보인다."""
-STATS_TITLE: Final = "봉 통계"
+STATS_TITLE: Final = "시세 통계"
 STATS_TABLE_COLUMNS: Final = ("항목", "값")
 
 
-def stats_header_text(unit_title: str, count: int) -> str:
+def stats_header_text(count: int) -> str:
     """코인 칸의 첫 줄(M1 명세 3.14.5)."""
-    return f"{unit_title} {count}개"
+    return f"시세 {count}개"
 
 
-def stats_short_header_text(unit_title: str, bar_count: int, count: int) -> str:
+def stats_short_header_text(bar_count: int, count: int) -> str:
     """완성된 봉이 고른 개수보다 적을 때의 코인 칸 첫 줄."""
-    return f"{unit_title} {INSUFFICIENT_TEXT}(완성된 봉 {bar_count}개 / 고른 개수 {count}개)"
+    return f"{INSUFFICIENT_TEXT}(완성된 봉 {bar_count}개 / 고른 개수 {count}개)"
 
 
-def stats_summary_text(unit_title: str, count: int) -> str:
+def stats_summary_text(count: int) -> str:
     """봉 통계 자리의 표 위 글."""
-    return f"{unit_title} · 고른 개수 {count}개"
+    return f"시세 {count}개"
 
 
 def bar_count_text(bar_count: int, count: int, *, short: bool) -> str:
@@ -285,7 +285,7 @@ def bar_count_text(bar_count: int, count: int, *, short: bool) -> str:
 
 def candles_failed_text(error_name: str | None) -> str:
     """ "봉을 받지 못함" 줄(설계서 4.5)."""
-    return f"봉을 받지 못했습니다({error_name})." if error_name else "봉을 받지 못했습니다."
+    return f"시세를 받지 못했어요({error_name})." if error_name else "시세를 받지 못했어요."
 
 
 def fetched_text(time_text: str) -> str:
@@ -309,10 +309,10 @@ WEBHOOK_TEST_TEXT: Final = "확인용 글 보내기"
 WEBHOOK_EMPTY_TEXT: Final = "넣지 않음"
 WEBHOOK_SAVED_SUFFIX: Final = " 저장됨"
 DISCORD_FAILED_TEXT: Final = "디스코드로 보내지 못함"
-WEBHOOK_UNREADABLE: Final = "주소를 읽지 못했습니다."
+WEBHOOK_UNREADABLE: Final = "주소를 읽지 못했어요."
 """`WebhookView.unreadable`일 때 주소 칸 아래(M2 명세 3.12.7). 늘 보이는 오류 글이다."""
 UNSEEN_DOT: Final = "●"
-ALERTS_UNREADABLE: Final = "알림을 읽지 못했습니다."
+ALERTS_UNREADABLE: Final = "알림을 읽지 못했어요."
 
 
 def webhook_title_text(category_title: str) -> str:
@@ -322,7 +322,7 @@ def webhook_title_text(category_title: str) -> str:
 
 def no_alerts_text(category_title: str) -> str:
     """알림이 없는 탭의 목록 자리 글(설계서 8.7)."""
-    return f"{category_title}이 없습니다."
+    return f"{category_title}이 없어요."
 
 
 def tab_title_text(category_title: str, unseen: int) -> str:
@@ -340,8 +340,8 @@ DETAIL_AFTER: Final = "그 뒤에 한 일"
 # --- 알림센터의 확인 창 셋(설계서 8.8) ---
 ALERT_DELETE_TITLE: Final = "알림을 지울까요?"
 ALERT_DELETE_BODY: Final = (
-    "이 알림 한 줄을 지웁니다. 지운 알림은 되살릴 수 없습니다. "
-    "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남습니다."
+    "이 알림 한 줄을 지워요. 지운 알림은 되살릴 수 없어요. "
+    "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남아요."
 )
 ALERT_CLEAR_TITLE: Final = "이 탭의 알림을 모두 지울까요?"
 WEBHOOK_DELETE_TITLE: Final = "디스코드 웹후크 주소를 지울까요?"
@@ -350,44 +350,44 @@ WEBHOOK_DELETE_TITLE: Final = "디스코드 웹후크 주소를 지울까요?"
 def alert_clear_body(category_title: str, count: int) -> str:
     """탭 전체 지우기의 본문. `count`는 그 탭의 알림 전부의 수(본 것과 보지 않은 것을 합친다)."""
     return (
-        f"{category_title} {count}건을 모두 지웁니다. 지운 알림은 되살릴 수 없습니다. "
-        "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남습니다."
+        f"{category_title} {count}건을 모두 지워요. 지운 알림은 되살릴 수 없어요. "
+        "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남아요."
     )
 
 
 def webhook_delete_body(category_title: str) -> str:
     return (
         f"{category_title}의 디스코드 웹후크 주소를 지우면, "
-        "이 분류의 알림은 디스코드로 가지 않습니다."
+        "이 분류의 알림은 디스코드로 가지 않아요."
     )
 
 
 # --- 3단계: 처음 설정과 설정의 칸(M3 명세 3.11, 3.17.5) ---
-READ_LABEL: Final = "꼭 읽을 글을 읽었습니다"
-NOTICE_STOP_OFF: Final = "PC가 꺼져 있으면 손절이 없습니다."
+READ_LABEL: Final = "꼭 읽을 글을 읽었어요"
+NOTICE_STOP_OFF: Final = "PC가 꺼져 있으면 손절이 없어요."
 """10 자리의 나(M3 명세 3.17)."""
 NOTICE_SLEEP: Final = (
-    "이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
-    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다."
+    "이 프로그램은 PC의 절전을 막지 않아요. 절전 중에는 판단과 손절이 멈춰요. "
+    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돌아요."
 )
 """10 자리의 다(M4 명세 3.9.4. 설계서 10.1)."""
-NOTICE_AUTO_ORDER: Final = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다."
+NOTICE_AUTO_ORDER: Final = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문해요."
 """10 자리의 라(M3 명세 3.17)."""
-CAUTION_NOTE: Final = "이 코인은 유의·주의 표시가 있어 새로 사지 않습니다."
+CAUTION_NOTE: Final = "이 코인은 유의·주의 표시가 있어 새로 사지 않아요."
 BUDGET_TITLE: Final = "예산과 투자 비율"
 RATIO_TITLE: Final = "매수 비율"
 LIMITS_TITLE: Final = "손절과 한도"
 OTHER_TITLE: Final = "그 밖의 값"
 BUDGET_INFO: Final = (
-    "코인 예산은 예산 × 투자 비율입니다.",
-    "고른 코인의 투자 비율을 합하면 100%여야 합니다. 예산이 고른 코인 전체의 매수 상한입니다.",
+    "코인 예산은 예산 × 투자 비율이에요.",
+    "고른 코인의 투자 비율을 합하면 100%여야 해요. 예산이 고른 코인 전체의 매수 상한이에요.",
 )
 METHOD_TREND_TEXT: Final = (
     "오를 때 사고 내릴 때 팔기. 보유 중에는 '오를 것'이고 현재가가 평균 매수가보다 "
-    "높을 때만 더 삽니다."
+    "높을 때만 더 사요."
 )
 METHOD_MEAN_REVERSION_TEXT: Final = (
-    "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 삽니다."
+    "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 사요."
 )
 METHOD_TIPS: Final = {
     "mean_reversion": METHOD_MEAN_REVERSION_TEXT,
@@ -399,13 +399,13 @@ RATIO_INFO: Final = (
     f"추세추종: {METHOD_TREND_TEXT}",
     f"평균회귀: {METHOD_MEAN_REVERSION_TEXT}",
     "허용 범위: 판단의 주문 가격(추세추종은 제안가, 평균회귀는 예측 가격)에서 이 % 안의 가격이면 "
-    "사고팝니다. 살 때는 주문 가격보다 이 %만큼 높은 가격까지, 팔 때는 이 %만큼 낮은 가격까지 "
-    "겁니다.",
-    "0%이면 주문 가격 그대로 겁니다. 0%에서 2%까지 넣습니다.",
-    "모의 성적의 '예측 차이 평균'에서 예측 가격과 실제 값의 차이를 볼 수 있습니다.",
+    "사고팔아요. 살 때는 주문 가격보다 이 %만큼 높은 가격까지, 팔 때는 이 %만큼 낮은 가격까지 "
+    "걸어요.",
+    "0%이면 주문 가격 그대로 걸어요. 0%에서 2%까지 넣어요.",
+    "모의 성적의 '예측과 실제의 차이(평균)'에서 예측 가격과 실제 값의 차이를 볼 수 있어요.",
     "모의매매 수수료율: 살 때와 팔 때 각각 0.05%",
 )
-LIMITS_INFO: Final = "모의매매를 시작하기 위한 예시 값이고 투자 판단이 아닙니다."
+LIMITS_INFO: Final = "모의매매를 시작하기 위한 예시 값이고 투자 판단이 아니에요."
 
 # 칸 이름(별표는 꼭 넣는 칸, `{코인}`은 코인 기호)
 BUDGET_LABEL: Final = "예산(원)"
@@ -431,27 +431,27 @@ DEFAULT_DAILY_LOSS: Final = "3,000"
 DEFAULT_ORDER_INTERVAL: Final = "60"
 
 # 화면 쪽 검사의 글(M3 명세 3.11.2)
-FIELD_REQUIRED: Final = "이 값을 넣어야 합니다."
+FIELD_REQUIRED: Final = "이 값을 넣어야 해요."
 FIELD_NOT_NUMBER: Final = "숫자로 넣으세요."
 FIELD_TWO_PLACES: Final = "소수 둘째 자리까지 넣으세요."
 FIELD_INTEGER: Final = "정수로 넣으세요."
 
 # SCR-06-6, SCR-06-5(M3 명세 3.17.5, 설계서 3.5)
 HOLDING_REMOVE_TITLE: Final = "보유 중인 코인을 뺄까요?"
-BELOW_STOP_TITLE: Final = "손절선 아래인 보유가 있습니다"
+BELOW_STOP_TITLE: Final = "손절선 아래인 보유가 있어요"
 
 
 def holding_remove_body(coin: str) -> str:
     return (
-        f"{coin}을 목록에서 빼면 프로그램이 건 주문을 취소하고 이 코인을 더는 다루지 않습니다. "
-        "보유는 그대로 남고, 이 코인의 손절도 없어집니다."
+        f"{coin}을 목록에서 빼면 프로그램이 건 주문을 취소하고 이 코인을 더는 다루지 않아요. "
+        "보유는 그대로 남고, 이 코인의 손절도 없어져요."
     )
 
 
 def below_stop_body(coin: str, avg_price: str, price: str, stop_line: str) -> str:
     return (
-        f"{coin}의 보유가 손절선 아래에 있습니다(평균 매수가 {avg_price}원, 현재가 {price}원, "
-        f"손절선 {stop_line}원). 이 코인을 다루기 시작하면 바로 시장가로 팔립니다. "
+        f"{coin}의 보유가 손절선 아래에 있어요(평균 매수가 {avg_price}원, 현재가 {price}원, "
+        f"손절선 {stop_line}원). 이 코인을 다루기 시작하면 바로 시장가로 팔려요. "
         "다루기 시작할까요?"
     )
 
@@ -502,7 +502,7 @@ SELL_ALL_NOTE: Final = (
     "예상 금액은 지금 가격 기준이고 수수료를 빼기 전이에요. 실제로 팔리는 금액은 다를 수 있어요. "
     "직접 걸어 둔 주문에 묶인 수량은 팔지 못해요."
 )
-SELL_ALL_BLOCKED_NOTE: Final = "오류 멈춤을 푼 뒤 누를 수 있습니다."
+SELL_ALL_BLOCKED_NOTE: Final = "오류 멈춤을 푼 뒤 누를 수 있어요."
 
 
 def sell_all_coin_line(
@@ -543,7 +543,7 @@ def band_alerts_text(count: int) -> str:
 
 
 def resume_wait_text(when: str) -> str:
-    return f"{when} 뒤에 풀 수 있습니다."
+    return f"{when} 뒤에 풀 수 있어요."
 
 
 def status_line(version: str, data_dir: str) -> str:
@@ -588,31 +588,31 @@ HELP_SHOW_ALL_TEXT: Final = "전체 안내 보기"
 TODAY_TITLE: Final = "오늘 요약"
 ROUND_NOW_TITLE: Final = "지금 회차"
 PERFORMANCE_TITLE: Final = "모의 성적"
-PERFORMANCE_INFO: Final = "실거래를 켜는 기준이 아닙니다. 판단에 참고하는 값입니다."
+PERFORMANCE_INFO: Final = "실거래를 켜는 기준이 아니에요. 판단에 참고하는 값이에요."
 PERFORMANCE_COLUMNS: Final = (
     "코인",
-    "판단 회차",
-    "오름·내림 맞음",
-    "예측 차이 평균",
-    "예측 차이 크기 평균",
+    "예측 횟수",
+    "방향 맞춘 비율",
+    "예측과 실제의 차이(평균)",
+    "차이 크기 평균",
     "실현 손익",
     "이익 낸 매도",
     "평가 손익",
     "자산 변화",
 )
 PERFORMANCE_TOTAL: Final = "합계"
-NO_JUDGMENT_YET: Final = "아직 판단이 없습니다."
+NO_JUDGMENT_YET: Final = "아직 판단이 없어요."
 HOLDING_NONE: Final = "보유 없음"
 AVG_PRICE_NONE: Final = "평균 매수가 없음"
 DUST_TEXT: Final = "팔 수 없는 잔량"
 NO_OPEN_ORDER: Final = "걸린 주문 없음"
 UNCONFIRMED_TEXT: Final = "확인 안 됨"
-PAUSED_ROUNDS_TEXT: Final = "멈춤 동안 회차를 돌리지 않습니다."
+PAUSED_ROUNDS_TEXT: Final = "멈춤 동안 회차를 돌리지 않아요."
 
 
 def error_pause_line(kind: str, uncanceled: tuple[str, ...]) -> str:
     listing = ", ".join(uncanceled) if uncanceled else "없음"
-    return f"오류 멈춤: {kind}. 지금 손절이 동작하지 않습니다. 취소하지 못한 주문: {listing}"
+    return f"오류 멈춤: {kind}. 지금 손절이 동작하지 않아요. 취소하지 못한 주문: {listing}"
 
 ERROR_PAUSE_KINDS: Final = {
     "exchange": "일시 차단",
@@ -628,8 +628,8 @@ HISTORY_ALL_COINS: Final = "모든 코인"
 HISTORY_ALL_COINS_FILE: Final = "모든코인"
 """내보내기 파일 이름의 "모든코인"(M3 명세 3.15.2)."""
 HISTORY_EXPORT_TEXT: Final = "CSV로 내보내기"
-HISTORY_EXPORT_OK: Final = "내보냈습니다."
-HISTORY_EXPORT_FAILED: Final = "내보내지 못했습니다."
+HISTORY_EXPORT_OK: Final = "내보냈어요."
+HISTORY_EXPORT_FAILED: Final = "내보내지 못했어요."
 """결과 글은 `SaveResult.message`가 오면 그것이고, 오지 않을 때만 쓴다(`ok`로 가른다)."""
 HISTORY_EXPORT_FILTER: Final = "CSV (*.csv)"
 HISTORY_TAB_TITLES: Final = {
@@ -642,8 +642,8 @@ HISTORY_TAB_TITLES: Final = {
 }
 """탭 여섯의 글(SCR-04-4)."""
 HISTORY_LOADING: Final = "불러오는 중"
-HISTORY_NONE: Final = "이 날의 기록이 없습니다."
-HISTORY_FAILED: Final = "기록을 읽지 못했습니다."
+HISTORY_NONE: Final = "이 날의 기록이 없어요."
+HISTORY_FAILED: Final = "기록을 읽지 못했어요."
 HISTORY_REPORT_TEXT: Final = "보고서 보기"
 HISTORY_STILL_PAUSED: Final = "멈춰 있음"
 HISTORY_BEFORE_NEXT: Final = "다음 회차 전"
@@ -657,28 +657,28 @@ def history_export_name(tab_title: str, market_symbol: str | None, today_text: s
 # --- 5단계의 설정: 업비트 키, 실거래 설정, 모드, 확인 창(M5 명세 3.11) ---
 KEY_TITLE: Final = "업비트 키"
 KEY_INFO: Final = (
-    "업비트 키: 자산조회, 주문조회, 주문하기 권한만. 출금 권한은 주지 않습니다.",
+    "업비트 키: 자산조회, 주문조회, 주문하기 권한만. 출금 권한은 주지 않아요.",
     "허용 IP 등록과 고정 IP인지 확인",
     "서브포켓을 쓸지 결정",
     "Claude Code 업데이트와 다시 로그인",
     "약관과 정책 확인",
-    "키는 Windows 자격 증명 관리자에만 둡니다. 화면과 파일에는 남지 않습니다.",
+    "키는 Windows 자격 증명 관리자에만 둬요. 화면과 파일에는 남지 않아요.",
     "출금 권한을 주지 마세요.",
-    "키는 1년 동안 쓸 수 있고 연장할 수 없습니다.",
+    "키는 1년 동안 쓸 수 있고 연장할 수 없어요.",
 )
 """설계서 6.6의 '실거래 전에 준비할 것' 다섯 줄과 M5 명세 3.11의 셋."""
 KEY_PRESENT: Final = "넣음"
 KEY_ABSENT: Final = "넣지 않음"
 KEY_SET_TEXT: Final = "키 넣기"
 KEY_DELETE_TEXT: Final = "키 지우기"
-KEY_LOCKED_NOTE: Final = "멈춤 상태에서만 키를 고칠 수 있습니다."
-KEY_LIVE_LOCKED_NOTE: Final = "실거래 중에는 키를 고칠 수 없습니다. 먼저 실거래를 끄세요."
+KEY_LOCKED_NOTE: Final = "멈춤 상태에서만 키를 고칠 수 있어요."
+KEY_LIVE_LOCKED_NOTE: Final = "실거래 중에는 키를 고칠 수 없어요. 먼저 실거래를 끄세요."
 KEY_DIALOG_TITLE: Final = "업비트 키 넣기"
 KEY_ACCESS_LABEL: Final = "Access Key"
 KEY_SECRET_LABEL: Final = "Secret Key"
 KEY_CREATED_LABEL: Final = "키를 만든 날"
-KEY_SHAPE_ERROR: Final = "키의 꼴이 맞지 않습니다."
-KEY_DATE_ERROR: Final = "만든 날이 오늘보다 뒤입니다."
+KEY_SHAPE_ERROR: Final = "키의 꼴이 맞지 않아요."
+KEY_DATE_ERROR: Final = "만든 날이 오늘보다 뒤예요."
 KEY_MIN_LENGTH: Final = 20
 KEY_MAX_LENGTH: Final = 100
 KEY_EXPIRY_WARN_DAYS: Final = 30
@@ -697,14 +697,14 @@ LIVE_BUDGET_LABEL: Final = "실거래 예산(원)"
 LIVE_COIN_RATIO_LABEL: Final = "{coin} 실거래 투자 비율(%)"
 LIVE_DAILY_LOSS_LABEL: Final = "실거래 하루 손실 한도(원)"
 LIVE_INFO: Final = (
-    "실거래에서만 쓰는 값입니다. 모의매매의 예산, 투자 비율, 하루 손실 한도와 따로 저장됩니다.",
-    "실거래를 켜기 전에 넣어야 합니다. 실거래 중에는 고칠 수 없습니다.",
-    "실거래 예산은 실제 계정의 원화 잔고와 고른 코인 보유의 평가 금액의 합보다 클 수 없습니다.",
+    "실거래에서만 쓰는 값이에요. 모의매매의 예산, 투자 비율, 하루 손실 한도와 따로 저장돼요.",
+    "실거래를 켜기 전에 넣어야 해요. 실거래 중에는 고칠 수 없어요.",
+    "실거래 예산은 실제 계정의 원화 잔고와 고른 코인 보유의 평가 금액의 합보다 클 수 없어요.",
 )
-LIVE_LOCKED_NOTE: Final = "실거래를 끈 뒤에 고칠 수 있습니다."
-PAPER_ONLY_NOTE: Final = "모의매매에서만 바꿀 수 있습니다."
+LIVE_LOCKED_NOTE: Final = "실거래를 끈 뒤에 고칠 수 있어요."
+PAPER_ONLY_NOTE: Final = "모의매매에서만 바꿀 수 있어요."
 LIVE_NEW_COIN_NOTE: Final = (
-    "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
+    "실거래 중에는 새 코인을 고를 수 없어요. 모의매매로 돌아가 모의 회차를 채우세요."
 )
 
 MODE_TITLE: Final = "모드"
@@ -716,20 +716,20 @@ ROUNDS_N_LABEL: Final = "실거래 전 모의 회차 수 N"
 ROUNDS_N_VALUES: Final = (10, 30, 100, 200)
 ROUNDS_N_DEFAULT: Final = 30
 ROUNDS_N_TIPS: Final = {
-    10: "오름·내림 적중률의 95% 구간: 약 ±31%p",
-    30: "오름·내림 적중률의 95% 구간: 약 ±18%p",
-    100: "오름·내림 적중률의 95% 구간: 약 ±10%p",
-    200: "오름·내림 적중률의 95% 구간: 약 ±7%p",
+    10: "방향 맞춘 비율의 95% 구간: 약 ±31%p",
+    30: "방향 맞춘 비율의 95% 구간: 약 ±18%p",
+    100: "방향 맞춘 비율의 95% 구간: 약 ±10%p",
+    200: "방향 맞춘 비율의 95% 구간: 약 ±7%p",
 }
 """N의 툴팁(9절. 제품 규칙 9절의 95% 구간)."""
 MODE_INFO: Final = (
-    "고른 코인마다 모의 회차를 N회 채워야 합니다.",
-    "업비트 키가 있어야 합니다.",
+    "고른 코인마다 모의 회차를 N회 채워야 해요.",
+    "업비트 키가 있어야 해요.",
     "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 하고, 실거래 예산은 원화 잔고와 "
-    "보유 평가 금액의 합보다 클 수 없습니다.",
-    "실거래를 켜면 모의매매가 멈춥니다. 실거래에서 모의매매로 바꾸는 것은 멈춤 상태에서만 됩니다.",
-    "실거래에서도 손절, 하루 손실 한도, 가격 안전 검사가 그대로 걸립니다.",
-    "실거래에서는 주문 전에 확인하는 단계 없이 판단대로 주문합니다.",
+    "보유 평가 금액의 합보다 클 수 없어요.",
+    "실거래를 켜면 모의매매가 멈춰요. 실거래에서 모의매매로 바꾸는 것은 멈춤 상태에서만 돼요.",
+    "실거래에서도 손절, 하루 손실 한도, 가격 안전 검사가 그대로 걸려요.",
+    "실거래에서는 주문 전에 확인하는 단계 없이 판단대로 주문해요.",
     ADVICE_NOTICE,
 )
 """앞의 셋은 9절의 켜는 조건이다."""
@@ -746,24 +746,24 @@ def sell_all_record_text(done: bool) -> str:
 
 LIVE_CONFIRM_TITLE: Final = "실거래를 켤까요?"
 LIVE_CONFIRM_PAPER_STOP: Final = (
-    "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
-    "남습니다."
+    "확인하면 모의매매가 멈춰요. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+    "남아요."
 )
 """SCR-06-9 본문의 한 줄(메뉴 나누기 명세 3.3의 2)."""
 LIVE_CONFIRM_BODY: Final = (
-    "업비트 계정으로 실제 주문을 냅니다. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
-    "주문합니다. 손절과 한도는 그대로 걸립니다. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
-    "틀릴 수 있습니다.\n" + LIVE_CONFIRM_PAPER_STOP
+    "업비트 계정으로 실제 주문을 내요. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
+    "주문해요. 손절과 한도는 그대로 걸려요. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
+    "틀릴 수 있어요.\n" + LIVE_CONFIRM_PAPER_STOP
 )
 LIVE_CONFIRM_OK: Final = "실거래 켜기"
 LIVE_OFF_CONFIRM_TITLE: Final = "모의매매로 바꿀까요?"
 LIVE_OFF_CONFIRM_BODY: Final = (
-    "프로그램이 건 실거래 주문을 취소합니다. 남은 실제 보유에는 손절이 없어집니다."
+    "프로그램이 건 실거래 주문을 취소해요. 남은 실제 보유에는 손절이 없어져요."
 )
 LIVE_OFF_CONFIRM_OK: Final = "바꾸기"
 KEY_DELETE_CONFIRM_TITLE: Final = "업비트 키를 지울까요?"
 KEY_DELETE_CONFIRM_BODY: Final = (
-    "Windows 자격 증명 관리자에서 키를 지웁니다. 다시 쓰려면 키를 새로 넣어야 합니다."
+    "Windows 자격 증명 관리자에서 키를 지워요. 다시 쓰려면 키를 새로 넣어야 해요."
 )
 KEY_DELETE_CONFIRM_OK: Final = "지우기"
 
@@ -804,17 +804,17 @@ ACCOUNT_REFRESH_TEXT: Final = "새로 고침"
 ACCOUNT_GO_KEY_TEXT: Final = "업비트 키 넣으러 가기"
 ACCOUNT_SUMMARY_TITLE: Final = "실제 계정"
 ACCOUNT_SUMMARY_INFO: Final = (
-    "업비트 계정에서 읽은 값입니다. 모의매매의 가상 계정은 현황에 있습니다.",
-    "이 화면은 보기만 하고 주문하지 않습니다. "
-    "실제 보유의 손절은 실거래 중에 고른 코인에만 걸립니다.",
-    "계정 화면만 쓰려면 키에 자산조회 권한만 있으면 됩니다.",
+    "업비트 계정에서 읽은 값이에요. 모의매매의 가상 계정은 현황에 있어요.",
+    "이 화면은 보기만 하고 주문하지 않아요. "
+    "실제 보유의 손절은 실거래 중에 고른 코인에만 걸려요.",
+    "계정 화면만 쓰려면 키에 자산조회 권한만 있으면 돼요.",
     "원화 마켓이 없는 코인과 계좌 조회에 들지 않는 자산은 총자산에 들지 않아 업비트 앱의 값과 "
-    "다를 수 있습니다.",
+    "다를 수 있어요.",
 )
-ACCOUNT_BEFORE_SETUP: Final = "처음 설정을 마치면 계정을 볼 수 있습니다."
-ACCOUNT_NO_KEY: Final = "업비트 키가 없습니다"
-ACCOUNT_NO_HOLDINGS: Final = "보유한 코인이 없습니다."
-ACCOUNT_BLOCKED: Final = "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않습니다."
+ACCOUNT_BEFORE_SETUP: Final = "처음 설정을 마치면 계정을 볼 수 있어요."
+ACCOUNT_NO_KEY: Final = "업비트 키가 없어요"
+ACCOUNT_NO_HOLDINGS: Final = "보유한 코인이 없어요."
+ACCOUNT_BLOCKED: Final = "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않아요."
 ACCOUNT_SUMMARY_LABELS: Final = {
     "krw_available": "원화 주문 가능",
     "krw_locked": "원화 주문에 묶임",
@@ -837,7 +837,7 @@ ACCOUNT_TABLE_COLUMNS: Final = (
     "비고",
 )
 ACCOUNT_PICKED_TEXT: Final = "고름"
-ACCOUNT_AVG_MODIFIED_TIP: Final = "업비트가 이 평균 매수가를 고쳤다고 알렸습니다."
+ACCOUNT_AVG_MODIFIED_TIP: Final = "업비트가 이 평균 매수가를 고쳤다고 알렸어요."
 
 
 def account_read_at_text(when: str) -> str:
@@ -855,7 +855,7 @@ def account_excluded_text(value_n: int, pnl_n: int) -> str | None:
 
 
 def account_failed_text(when: str, error_name: str | None) -> str:
-    return f"계정을 읽지 못했습니다(마지막으로 읽은 시각 {when}). {error_name or NO_VALUE}"
+    return f"계정을 읽지 못했어요(마지막으로 읽은 시각 {when}). {error_name or NO_VALUE}"
 
 
 def account_qty_text(qty: str, locked: str | None) -> str:
@@ -869,7 +869,7 @@ SETUP_STEP_NAMES: Final = (
     "예산과 투자 비율",
     "매매 방식과 매수 비율",
     "손절과 한도",
-    "봉 단위와 봉 개수",
+    "시세 단위와 시세 개수",
     "Claude 모델 구성",
     "그 밖의 값",
     "업비트 키",
@@ -895,7 +895,7 @@ SETUP_UNPICKED_MARK: Final = "☐"
 
 
 def setup_quote_error_text(error_name: str) -> str:
-    return f"시세를 읽지 못했습니다({error_name}). 코인은 그대로 고를 수 있습니다."
+    return f"시세를 읽지 못했어요({error_name}). 코인은 그대로 고를 수 있어요."
 
 
 def setup_trade_value_text(value: Decimal | None) -> str:
@@ -905,40 +905,40 @@ def setup_trade_value_text(value: Decimal | None) -> str:
     return f"{int(value // 1_000_000):,}백만"
 
 
-SETUP_BUDGET_NOTE: Final = "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없습니다."
+SETUP_BUDGET_NOTE: Final = "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없어요."
 SETUP_SEARCH_LABEL: Final = "찾기:"
 
 
 # 단계 화면의 칸 검사 글(M3 명세 3.11.2의 표와 처음 설정 명세 3.2.3. `ui`는 `trading`을 가져오지
 # 못하므로 같은 글을 둔다)
 FIELD_POSITIVE: Final = "0보다 큰 값을 넣으세요."
-FIELD_STOP_RATIO: Final = "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+FIELD_STOP_RATIO: Final = "손절 비율은 0보다 크고 100%보다 작아야 해요."
 FIELD_TOLERANCE: Final = "0%에서 2% 사이로 넣으세요."
 FIELD_ORDER_INTERVAL: Final = "1초에서 3,600초 사이로 넣으세요."
 FIELD_MR_LOSS: Final = "0% 이상 100% 미만으로 넣으세요."
 
 
 def ratio_sum_error_text(total: str) -> str:
-    return f"코인별 투자 비율의 합이 100%여야 합니다(지금 {total}%)."
+    return f"코인별 투자 비율의 합이 100%여야 해요(지금 {total}%)."
 
 
 def first_buy_floor_text(coin: str, amount: str, floor: str) -> str:
-    return f"{coin}: 첫 매수 금액({amount}원)이 하한({floor}원)보다 작습니다."
+    return f"{coin}: 첫 매수 금액({amount}원)이 하한({floor}원)보다 작아요."
 
 
 def add_floor_text(coin: str, amount: str, floor: str) -> str:
     return (
         f"{coin}: 추가 한 번의 금액({amount}원)이 "
-        f"최소 주문 금액의 1.1배({floor}원)보다 작습니다."
+        f"최소 주문 금액의 1.1배({floor}원)보다 작아요."
     )
 
 
 def buy_sum_error_text(coin: str) -> str:
-    return f"첫 매수와 추가 한 번을 합친 금액이 {coin}의 예산보다 큽니다."
+    return f"첫 매수와 추가 한 번을 합친 금액이 {coin}의 예산보다 커요."
 
 
 # 처음 설정 S6~S9(처음 설정 명세 3.6~3.8, PPT 5-1 판 5의 38~41장)
-SETUP_MODELS_MISSING: Final = "모델 목록을 받지 못했습니다."
+SETUP_MODELS_MISSING: Final = "모델 목록을 받지 못했어요."
 SETUP_AI_PROFILE_KEYS: Final = {
     "균형형": "balanced",
     "절약형": "saver",
@@ -950,10 +950,10 @@ SETUP_SELL_TITLE: Final = "'팔지'와 감내할 손해"
 SETUP_RETENTION_TITLE: Final = "알림 보관 기간"
 SETUP_BACKUP_TITLE: Final = "DB 백업을 남기는 날 수"
 SETUP_KEY_NOTE_STORE: Final = (
-    "키는 Windows 자격 증명 관리자에만 두고 화면, 파일, 로그, 알림에 쓰지 않습니다."
+    "키는 Windows 자격 증명 관리자에만 두고 화면, 파일, 로그, 알림에 쓰지 않아요."
 )
 SETUP_KEY_NOTE_CHECK: Final = (
-    "키가 업비트에서 맞는 키인지는 이 단계에서 보지 않고 실거래를 켤 때 봅니다."
+    "키가 업비트에서 맞는 키인지는 이 단계에서 보지 않고 실거래를 켤 때 봐요."
 )
 SETUP_SUMMARY_ROWS: Final = (
     ("coins", "코인(순서)", 1),
@@ -961,7 +961,7 @@ SETUP_SUMMARY_ROWS: Final = (
     ("ratios", "코인별 투자 비율", 2),
     ("buy", "매매 방식, 매수 비율, 허용 범위", 3),
     ("limits", "손절과 한도", 4),
-    ("candle", "봉 단위와 봉 개수", 5),
+    ("candle", "시세 단위와 시세 개수", 5),
     ("model", "모델 구성", 6),
     ("other", "그 밖의 값", 7),
     ("key", "업비트 키", 8),
@@ -988,20 +988,20 @@ TRAY_QUIT_TEXT: Final = "끝내기"
 TRAY_TOOLTIP_NAME: Final = "Coin Report Trader"
 QUIT_TITLE: Final = "프로그램을 끝낼까요?"
 QUIT_BODY: Final = (
-    "끝내도 보유와 걸어 둔 주문은 그대로 남습니다. "
-    "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있습니다."
+    "끝내도 보유와 걸어 둔 주문은 그대로 남아요. "
+    "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있어요."
 )
 
 
 # --- 메뉴 나누기: 모의매매 화면과 매매(실거래) 화면(화면 설계서 18, 19) ---
-PAPER_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 모의매매를 볼 수 있습니다."
-LIVE_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 실거래를 켤 수 있습니다."
+PAPER_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 모의매매를 볼 수 있어요."
+LIVE_BEFORE_FIRST_SETUP: Final = "처음 설정을 마치면 실거래를 켤 수 있어요."
 PAPER_RUNNING_LIVE_NOTE: Final = (
-    "지금은 실거래가 돌고 있습니다. 아래는 모의매매의 마지막 기록입니다."
+    "지금은 실거래가 돌고 있어요. 아래는 모의매매의 마지막 기록이에요."
 )
 PAPER_ACCOUNT_TITLE: Final = "모의 계좌"
 PAPER_ACCOUNT_INFO: Final = (
-    "모의매매의 가상 계정입니다. 가상 자금은 사용자 멈춤 중에만 고칠 수 있습니다.",
+    "모의매매의 가상 계정이에요. 가상 자금은 사용자 멈춤 중에만 고칠 수 있어요.",
     ADVICE_NOTICE,
 )
 PAPER_KRW_LABEL: Final = "가상 원화"
@@ -1010,24 +1010,24 @@ PAPER_TOTAL_LABEL: Final = "가상 총자산"
 PAPER_PNL_LABEL: Final = "오늘 실현 손익"
 PAPER_LIMIT_LABEL: Final = "하루 손실 한도"
 PAPER_PAUSE_TITLE: Final = "멈춤"
-PAPER_PAUSE_NONE: Final = "멈춤 상태가 아닙니다."
-PAPER_SELL_ALL_NONE: Final = "전량 매도 결과가 없습니다."
+PAPER_PAUSE_NONE: Final = "멈춤 상태가 아니에요."
+PAPER_SELL_ALL_NONE: Final = "전량 매도 결과가 없어요."
 PAPER_ROUNDS_TITLE: Final = "실거래 전 모의 회차"
 PAPER_ROUNDS_INFO: Final = (
-    "고른 코인마다 모의 회차를 N회 채우면 실거래를 켤 수 있습니다.",
-    "N이나 고른 코인을 바꾸면 센 수는 0부터 다시 셉니다.",
-    "N은 모의매매에서만 바꿀 수 있습니다.",
+    "고른 코인마다 모의 회차를 N회 채우면 실거래를 켤 수 있어요.",
+    "N이나 고른 코인을 바꾸면 센 수는 0부터 다시 세어요.",
+    "N은 모의매매에서만 바꿀 수 있어요.",
 )
-PAPER_NO_COINS: Final = "고른 코인이 없습니다."
+PAPER_NO_COINS: Final = "고른 코인이 없어요."
 
 
 def live_lock_text(needed: int) -> str:
-    return f"실거래는 고른 코인이 모두 모의 회차 {needed}회를 채운 뒤에 켤 수 있습니다."
+    return f"실거래는 고른 코인이 모두 모의 회차 {needed}회를 채운 뒤에 켤 수 있어요."
 
 
 LIVE_RESUME_NOTE: Final = (
-    "실거래를 켰습니다. 지금은 멈춤 상태입니다. '멈춤 풀기'를 누르면 다음 예정 시각부터 "
-    "실거래 회차가 돕니다."
+    "실거래를 켰어요. 지금은 멈춤 상태예요. '멈춤 풀기'를 누르면 다음 예정 시각부터 "
+    "실거래 회차가 돌아요."
 )
 
 
@@ -1042,48 +1042,48 @@ def funds_floor_text(amount: str) -> str:
 # --- 설정 위치 명세(판 1.2.0): 사용 안내, 모의매매 설정 묶음, 다시 시작, 실거래 설정·멈춤 ---
 PAPER_SET_TITLE: Final = "모의매매 설정"
 PAPER_SET_INFO: Final = (
-    "이 값은 모의매매의 값입니다. 실거래의 값은 매매(실거래) 메뉴에서 따로 고칩니다. "
-    "실거래를 처음 켤 때 이 값이 시작값으로 복사됩니다.",
-    "값을 고친 뒤 저장을 누르면 적용됩니다. 예산, 투자 비율, 비율, 허용 범위, 한도, 주문 간격, "
-    "매매 방식은 다음 주문부터, 손절 비율은 다음 점검부터, 코인 목록은 바로 쓰입니다.",
-    "가상 자금은 사용자 멈춤 중에만 고칠 수 있습니다. 바꾸면 차액만큼 가상 원화가 늘거나 줍니다.",
+    "이 값은 모의매매의 값이에요. 실거래의 값은 매매(실거래) 메뉴에서 따로 고쳐요. "
+    "실거래를 처음 켤 때 이 값이 시작값으로 복사돼요.",
+    "값을 고친 뒤 저장을 누르면 적용돼요. 예산, 투자 비율, 비율, 허용 범위, 한도, 주문 간격, "
+    "매매 방식은 다음 주문부터, 손절 비율은 다음 점검부터, 코인 목록은 바로 쓰여요.",
+    "가상 자금은 사용자 멈춤 중에만 고칠 수 있어요. 바꾸면 차액만큼 가상 원화가 늘거나 줄어요.",
     ADVICE_NOTICE,
 )
 PAPER_PAUSE_BUTTON: Final = "멈춤"
 PAPER_RESUME_BUTTON: Final = "다시 돌리기"
-PAPER_PAUSE_LIVE_NOTE: Final = "지금은 실거래가 돌고 있습니다."
-LIVE_PAUSE_PAPER_NOTE: Final = "지금은 모의매매가 돌고 있습니다."
+PAPER_PAUSE_LIVE_NOTE: Final = "지금은 실거래가 돌고 있어요."
+LIVE_PAUSE_PAPER_NOTE: Final = "지금은 모의매매가 돌고 있어요."
 PAPER_RESTART_TITLE: Final = "처음부터 다시 시작"
 PAPER_RESTART_INFO: Final = (
-    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 비우고 처음 설정부터 다시 합니다. "
-    "지난 거래 기록은 지워지지 않습니다.",
+    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 비우고 처음 설정부터 다시 해요. "
+    "지난 거래 기록은 지워지지 않아요.",
 )
 PAPER_RESTART_BUTTON: Final = "처음부터 다시 시작"
 PAPER_RESTART_LIVE_NOTE: Final = (
-    "실거래 중에는 처음부터 다시 시작할 수 없습니다. 실거래를 끈 뒤에 하세요."
+    "실거래 중에는 처음부터 다시 시작할 수 없어요. 실거래를 끈 뒤에 하세요."
 )
-PAPER_RESTART_FAILED: Final = "다시 시작하지 못했습니다."
+PAPER_RESTART_FAILED: Final = "다시 시작하지 못했어요."
 RESTART_CONFIRM_TITLE: Final = "처음부터 다시 시작할까요?"
 RESTART_CONFIRM_BODY: Final = (
-    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 모두 비우고 처음 설정부터 다시 합니다. "
-    "걸린 모의 주문은 취소됩니다. 지난 거래와 보고서 기록은 지워지지 않습니다. "
-    "매매(실거래) 메뉴는 모의 회차를 다시 채울 때까지 잠깁니다."
+    "가상 원화, 가상 보유, 실거래 전에 센 모의 회차 수를 모두 비우고 처음 설정부터 다시 해요. "
+    "걸린 모의 주문은 취소돼요. 지난 거래와 보고서 기록은 지워지지 않아요. "
+    "매매(실거래) 메뉴는 모의 회차를 다시 채울 때까지 잠겨요."
 )
 RESTART_CONFIRM_OK: Final = "다시 시작"
 GO_PAPER_TEXT: Final = "모의매매로 가기"
 LIVE_SET_TITLE: Final = "실거래 매매 설정"
 LIVE_SET_INFO: Final = (
-    "실거래의 매매 설정입니다. 모의매매의 값과 따로 저장하고 서로 영향을 주지 않습니다.",
+    "실거래의 매매 설정이에요. 모의매매의 값과 따로 저장하고 서로 영향을 주지 않아요.",
     "사용자 멈춤 중에는 예산까지 모두 고칠 수 있고, 실거래가 돌고 있을 때는 예산과 코인별 투자 "
-    "비율을 뺀 나머지를 고칩니다. 바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않습니다.",
-    "잠겨 있어도 설정 칸은 쓸 수 있습니다.",
+    "비율을 뺀 나머지를 고쳐요. 바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않아요.",
+    "잠겨 있어도 설정 칸은 쓸 수 있어요.",
     ADVICE_NOTICE,
 )
 LIVE_SET_COPIED_INFO: Final = (
-    "모의매매 설정을 복사한 시작값입니다. 저장하면 실거래 값이 되고, 그 뒤로는 모의매매 값과 "
-    "따로입니다."
+    "모의매매 설정을 복사한 시작값이에요. 저장하면 실거래 값이 되고, 그 뒤로는 모의매매 값과 "
+    "따로예요."
 )
-LIVE_SET_LOCKED_NOTE: Final = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고칩니다."
+LIVE_SET_LOCKED_NOTE: Final = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고쳐요."
 LIVE_PAUSE_TITLE: Final = "멈춤"
 
 # 사용 안내(3.14. 읽기 전용. 새 규칙을 정하지 않고 `docs/guide.md`와 어긋나지 않게 줄인 글)
@@ -1098,7 +1098,7 @@ GUIDE_STEP_NAMES: Final = (
     "모의 회차와 매매(실거래) 잠금",
     "업비트 키와 실거래 설정",
     "보고서, 기록, 계정, 설정",
-    "자료는 이어집니다",
+    "자료는 이어져요",
 )
 GUIDE_BACK_TEXT: Final = "이전"
 GUIDE_NEXT_TEXT: Final = "다음"
@@ -1107,45 +1107,45 @@ GUIDE_SKIP_TEXT: Final = "건너뛰기"
 GUIDE_CLOSE_TEXT: Final = "닫기"
 GUIDE_STEPS: Final = (
     (
-        "이 프로그램은 코인의 봉 통계를 모으고, AI 보고서를 만들고, 모의매매와 실거래를 돌립니다.",
+        "이 프로그램은 코인의 시세 통계를 모으고, AI 보고서를 만들고, 모의매매와 실거래를 돌려요.",
         ADVICE_NOTICE,
-        "PC가 꺼져 있거나 잠자기 중이면 프로그램이 돌지 않아 손절도 걸리지 않습니다.",
+        "PC가 꺼져 있거나 잠자기 중이면 프로그램이 돌지 않아 손절도 걸리지 않아요.",
     ),
     (
-        "모의매매 메뉴에서 코인, 예산, 매수 방식, 손절과 한도, 봉, 모델을 단계별로 넣고 "
-        "'모의매매 시작'을 누릅니다.",
-        "처음 값은 예시 값이고 투자 판단이 아닙니다.",
+        "모의매매 메뉴에서 코인, 예산, 매수 방식, 손절과 한도, 시세, 모델을 단계별로 넣고 "
+        "'모의매매 시작'을 눌러요.",
+        "처음 값은 예시 값이고 투자 판단이 아니에요.",
     ),
     (
-        "돌고 있을 때도 모의매매 메뉴의 설정 묶음에서 값을 고칠 수 있습니다. 가상 자금은 사용자 "
-        "멈춤 중에만 고치고, 바꾸면 차액만큼 가상 원화가 늘거나 줍니다.",
+        "돌고 있을 때도 모의매매 메뉴의 설정 묶음에서 값을 고칠 수 있어요. 가상 자금은 사용자 "
+        "멈춤 중에만 고치고, 바꾸면 차액만큼 가상 원화가 늘거나 줄어요.",
         "'처음부터 다시 시작'은 가상 원화, 가상 보유, 센 모의 회차를 비우고 처음 설정부터 다시 "
-        "합니다. 지난 기록은 남습니다.",
+        "해요. 지난 기록은 남아요.",
     ),
     (
-        "상태 띠와 모의매매, 매매(실거래) 메뉴에 '멈춤'과 '다시 돌리기' 단추가 있습니다. 사용자가 "
-        "건 멈춤과 오류로 걸린 멈춤은 다릅니다. '멈추고 전량 매도'는 상태 띠에 있습니다.",
+        "상태 띠와 모의매매, 매매(실거래) 메뉴에 '멈춤'과 '다시 돌리기' 단추가 있어요. 사용자가 "
+        "건 멈춤과 오류로 걸린 멈춤은 달라요. '멈추고 전량 매도'는 상태 띠에 있어요.",
     ),
     (
-        "현황에서 코인별 현황과 알림센터를 봅니다. 알림은 디스코드로도 받을 수 있습니다.",
+        "현황에서 코인별 현황과 알림센터를 봐요. 알림은 디스코드로도 받을 수 있어요.",
     ),
     (
-        "실거래 전에 고른 코인마다 모의 회차를 N회 채워야 매매(실거래) 메뉴가 풀립니다. "
-        "N은 모의매매 메뉴에서 고릅니다.",
+        "실거래 전에 고른 코인마다 모의 회차를 N회 채워야 매매(실거래) 메뉴가 풀려요. "
+        "N은 모의매매 메뉴에서 골라요.",
     ),
     (
         "매매(실거래) 메뉴에서 업비트 키를 넣고 실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도 "
-        "등)을 모의매매와 따로 고칩니다. 실거래가 돌고 있을 때는 예산과 코인별 투자 비율을 뺀 "
-        "나머지를 고칩니다.",
-        "실거래를 켜는 것은 사용자가 직접 누를 때만 일어납니다. 실제 돈이 오가는 일입니다.",
+        "등)을 모의매매와 따로 고쳐요. 실거래가 돌고 있을 때는 예산과 코인별 투자 비율을 뺀 "
+        "나머지를 고쳐요.",
+        "실거래를 켜는 것은 사용자가 직접 누를 때만 일어나요. 실제 돈이 오가는 일이에요.",
     ),
     (
-        "보고서는 AI 보고서, 기록은 주문과 체결, 계정은 업비트 계정입니다. 설정 화면에는 공통 값"
-        "(알림 보관 기간, DB 백업, 윈도우 시작 시 실행)만 있습니다.",
+        "보고서는 AI 보고서, 기록은 주문과 체결, 계정은 업비트 계정이에요. 설정 화면에는 공통 값"
+        "(알림 보관 기간, DB 백업, 윈도우 시작 시 실행)만 있어요.",
     ),
     (
-        "판을 올려도 설정, 기록, 센 회차 수는 이어지고, 올리기 전에 자료 사본이 남습니다. "
-        "아래 단추로 모의매매 설정을 시작합니다.",
+        "판을 올려도 설정, 기록, 센 회차 수는 이어지고, 올리기 전에 자료 사본이 남아요. "
+        "아래 단추로 모의매매 설정을 시작해요.",
     ),
 )
 GUIDE_GO_TEXTS: Final = {

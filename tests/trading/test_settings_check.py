@@ -58,7 +58,7 @@ def test_ratio_sum_example() -> None:
     # 코인 예산 33,330원에서 추가 15%는 4,999.5원 < 5,500원이라, 추가 비율을 20%로 둔다.
     assert errors((A, B, C), coin_ratios=good, add_ratio=D(20)) == {}
     assert errors((A, B, C), coin_ratios=bad, add_ratio=D(20)) == {
-        "coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 99.99%)."
+        "coin_ratios": "코인별 투자 비율의 합이 100%여야 해요(지금 99.99%)."
     }
 
 
@@ -76,8 +76,8 @@ def test_first_buy_floor_example() -> None:
     assert D("5789.47") < floor < D("5789.48")
     # 예산 100,000원, 투자 비율 50%(코인 예산 50,000원)에 첫 매수 10%(5,000원)는 걸린다.
     assert errors(first_ratio=D(10)) == {
-        "first_ratio": "AAA: 첫 매수 금액(5,000원)이 하한(5,790원)보다 작습니다.\n"
-        "BBB: 첫 매수 금액(5,000원)이 하한(5,790원)보다 작습니다."
+        "first_ratio": "AAA: 첫 매수 금액(5,000원)이 하한(5,790원)보다 작아요.\n"
+        "BBB: 첫 매수 금액(5,000원)이 하한(5,790원)보다 작아요."
     }
     # 20%(10,000원)는 되고, 추가 15%(7,500원)는 5,500원 이상이라 된다.
     assert errors(first_ratio=D(20), add_ratio=D(15)) == {}
@@ -87,7 +87,7 @@ def test_add_amount_must_be_at_least_1_1_times_the_min_order() -> None:
     # 추가 10%면 5,000원 < 5,500원이다.
     assert errors(add_ratio=D(10), coin_ratios={A: D(50), B: D(50)}) == {
         "add_ratio": "AAA: 추가 한 번의 금액(5,000원)이 최소 주문 금액의 1.1배(5,500원)보다 "
-        "작습니다.\nBBB: 추가 한 번의 금액(5,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작습니다."
+        "작아요.\nBBB: 추가 한 번의 금액(5,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작아요."
     }
     assert errors(add_ratio=D(11)) == {}  # 5,500원은 작지 않다
 
@@ -99,13 +99,13 @@ def test_amounts_in_the_text_floor_the_amount_and_ceil_the_limit() -> None:
     assert "AAA: 추가 한 번의 금액(5,499원)" in got["add_ratio"]
     # 하한이 정수가 아니면 올려 보인다: 최소 주문 금액 5,001원 × 1.1 = 5,501.1 → "5,502원"
     over = check_trade_settings(settings(add_ratio=D(10)), (A,), D(5001))
-    assert over["add_ratio"].endswith("최소 주문 금액의 1.1배(5,502원)보다 작습니다.")
+    assert over["add_ratio"].endswith("최소 주문 금액의 1.1배(5,502원)보다 작아요.")
 
 
 def test_first_and_add_over_the_coin_budget() -> None:
     assert errors(first_ratio=D(60), add_ratio=D(50)) == {
-        "coin_ratio:KRW-AAA": "첫 매수와 추가 한 번을 합친 금액이 AAA의 예산보다 큽니다.",
-        "coin_ratio:KRW-BBB": "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 큽니다.",
+        "coin_ratio:KRW-AAA": "첫 매수와 추가 한 번을 합친 금액이 AAA의 예산보다 커요.",
+        "coin_ratio:KRW-BBB": "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 커요.",
     }
     assert errors(first_ratio=D(50), add_ratio=D(50)) == {}  # 같으면 크지 않다
 
@@ -141,7 +141,7 @@ def test_stop_ratio_range(value: str, ok: bool) -> None:
     if ok:
         assert "stop_ratio" not in got
     else:
-        assert got["stop_ratio"] == "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+        assert got["stop_ratio"] == "손절 비율은 0보다 크고 100%보다 작아야 해요."
 
 
 @pytest.mark.parametrize(
@@ -184,13 +184,13 @@ def test_the_unchosen_first_ratio_is_checked_only_when_filled() -> None:
 
 def test_the_chosen_first_ratio_is_always_checked() -> None:
     got = errors(method=TradeMethod.MEAN_REVERSION, first_ratio=None, mr_first_ratio=None)
-    assert got == {"mr_first_ratio": "이 값을 넣어야 합니다."}
+    assert got == {"mr_first_ratio": "이 값을 넣어야 해요."}
     assert errors(method=TradeMethod.MEAN_REVERSION, first_ratio=None, mr_first_ratio=D(20)) == {}
 
 
 def test_a_chosen_coin_without_a_ratio_needs_a_value() -> None:
     got = errors((A, B, C))
-    assert got["coin_ratio:KRW-CCC"] == "이 값을 넣어야 합니다."
+    assert got["coin_ratio:KRW-CCC"] == "이 값을 넣어야 해요."
 
 
 def test_ratios_of_unchosen_coins_are_not_counted() -> None:
@@ -200,7 +200,7 @@ def test_ratios_of_unchosen_coins_are_not_counted() -> None:
 def test_texts_on_the_same_key_are_joined_by_newlines() -> None:
     got = errors(coin_ratios={A: D(-10), B: D(110)}, first_ratio=D(60), add_ratio=D(50))
     assert got["coin_ratio:KRW-AAA"] == "0보다 큰 값을 넣으세요."
-    assert got["coin_ratio:KRW-BBB"] == "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 큽니다."
+    assert got["coin_ratio:KRW-BBB"] == "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 커요."
     assert "coin_ratios" not in got  # −10 + 110 = 100
 
 

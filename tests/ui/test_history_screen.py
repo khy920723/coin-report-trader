@@ -354,7 +354,7 @@ def test_nothing_is_called_before_the_first_setup_is_done(window, actions):
     window.apply(SettingsView((), 30, False))
     select_screen(window, ScreenId.HISTORY)
     assert actions.history == []
-    assert _message(_history(window)).text() == "이 날의 기록이 없습니다."
+    assert _message(_history(window)).text() == "이 날의 기록이 없어요."
     _done(window)
     # 처음 설정을 마치면 벼른 부름이 간다.
     assert actions.history == [(HistoryTab.ROUNDS, None, TODAY)]
@@ -401,11 +401,11 @@ def test_the_table_place_says_loading_until_a_value_for_the_choice_arrives(windo
 def test_no_records_and_unreadable_records_are_one_line_each(window, actions):
     screen = _open(window, actions)
     window.apply(_view(HistoryTab.ROUNDS, (), state=LoadState.NO_DATA))
-    assert _message(screen).text() == "이 날의 기록이 없습니다."
+    assert _message(screen).text() == "이 날의 기록이 없어요."
     assert _message(screen).property("tone") == "normal"
     assert _table(screen).isHidden()
     window.apply(_view(HistoryTab.ROUNDS, (), state=LoadState.FAILED))
-    assert _message(screen).text() == "기록을 읽지 못했습니다."
+    assert _message(screen).text() == "기록을 읽지 못했어요."
     assert _message(screen).property("tone") == "warning"
     assert theme.ERROR.lower() in _message(screen).styleSheet().lower()
     assert _table(screen).isHidden()
@@ -414,7 +414,7 @@ def test_no_records_and_unreadable_records_are_one_line_each(window, actions):
 def test_an_empty_ready_view_reads_as_no_records(window, actions):
     screen = _open(window, actions)
     window.apply(_view(HistoryTab.ROUNDS, (), state=LoadState.READY))
-    assert _message(screen).text() == "이 날의 기록이 없습니다."
+    assert _message(screen).text() == "이 날의 기록이 없어요."
 
 
 def test_the_export_button_can_be_pressed_when_there_are_no_records(window, actions):
@@ -727,13 +727,13 @@ def test_the_export_result_is_ok_or_error_and_never_shows_the_path(window, actio
     message = _find(screen, QLabel, "historyExportMessage")
     window.set_save_dialog_handler(lambda name: "C:/secret/folder/out.csv")
     _find(screen, QPushButton, "historyExport").click()
-    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=True, message="내보냈습니다."))
+    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=True, message="내보냈어요."))
     assert not message.isHidden()
-    assert message.text() == "내보냈습니다."
+    assert message.text() == "내보냈어요."
     assert message.property("ok") is True
     assert message.property("tone") == "normal"
-    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=False, message="내보내지 못했습니다."))
-    assert message.text() == "내보내지 못했습니다."
+    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=False, message="내보내지 못했어요."))
+    assert message.text() == "내보내지 못했어요."
     assert message.property("tone") == "warning"
     assert theme.ERROR.lower() in message.styleSheet().lower()
     for label in window.findChildren(QLabel):
@@ -743,14 +743,14 @@ def test_the_export_result_is_ok_or_error_and_never_shows_the_path(window, actio
 def test_a_new_export_clears_the_old_result_and_the_result_is_not_an_alert(window, actions):
     screen = _open(window, actions)
     message = _find(screen, QLabel, "historyExportMessage")
-    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=True, message="내보냈습니다."))
+    window.apply(SaveResult(SAVE_TARGET_EXPORT, ok=True, message="내보냈어요."))
     window.set_save_dialog_handler(lambda name: "")
     _find(screen, QPushButton, "historyExport").click()
     assert message.isHidden()
     assert message.text() == ""
     # 내보내기의 결과는 설정 화면의 글이나 다른 자리에 섞이지 않는다.
     settings = screen_widget(window, ScreenId.SETTINGS)
-    assert "내보냈습니다." not in [label.text() for label in settings.findChildren(QLabel)]
+    assert "내보냈어요." not in [label.text() for label in settings.findChildren(QLabel)]
 
 
 # --- 알림에서 오는 길(3.17.6) ---

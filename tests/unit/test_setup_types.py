@@ -217,11 +217,11 @@ def test_the_default_profile_is_the_balanced_one_for_a_new_coin() -> None:
 
 def test_the_profile_info_texts_follow_the_spec() -> None:
     assert texts.MODEL_PROFILE_INFO[ModelProfile.BALANCED] == (
-        "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 씁니다."
+        "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 써요."
     )
-    assert texts.MODEL_PROFILE_INFO[ModelProfile.SAVER] == "절약형: 한도를 아끼는 구성입니다."
+    assert texts.MODEL_PROFILE_INFO[ModelProfile.SAVER] == "절약형: 한도를 아끼는 구성이에요."
     assert texts.MODEL_PROFILE_INFO[ModelProfile.PRECISE] == (
-        "정밀형: 판별에 더 무거운 모델을 씁니다."
+        "정밀형: 판별에 더 무거운 모델을 써요."
     )
     assert set(texts.MODEL_PROFILE_INFO) == set(ModelProfile)
     assert "사용자 지정" in texts.MODEL_PROFILE_CUSTOMIZED
@@ -311,16 +311,16 @@ def test_the_per_coin_values_travel_in_the_trade_settings_argument() -> None:
 def test_the_setup_texts_follow_the_spec() -> None:
     assert texts.SETUP_PER_COIN_LABEL == "코인마다 따로 정하기"
     assert texts.SETUP_SAME_FOR_ALL_TITLE == "모든 코인에 같게 할까요?"
-    assert texts.SETUP_SAME_FOR_ALL_BODY == "맨 위 코인의 값이 모든 코인에 쓰입니다."
-    assert texts.SETUP_EXAMPLE_NOTICE == "예시 값이고 투자 판단이 아닙니다."
+    assert texts.SETUP_SAME_FOR_ALL_BODY == "맨 위 코인의 값이 모든 코인에 쓰여요."
+    assert texts.SETUP_EXAMPLE_NOTICE == "예시 값이고 투자 판단이 아니에요."
     assert texts.SETUP_COINS_INFO == (
-        "코인은 1개에서 3개까지 고릅니다. 표를 누르면 고르고 다시 누르면 풉니다. 현재가, 전일대비,"
-        " 거래대금은 거래소 공개 시세에서 읽은 값입니다."
+        "코인은 1개에서 3개까지 골라요. 표를 누르면 고르고 다시 누르면 풀어요. 현재가, 전일대비,"
+        " 거래대금은 거래소 공개 시세에서 읽은 값이에요."
     )
     assert texts.SETUP_BUDGET_INFO == (
-        "예산은 고른 코인 전체의 매수 상한이고, 코인 예산은 예산 × 투자 비율입니다."
-        " 모의매매 가상 자금은 모의매매의 가상 원화이고 시작한 뒤에는 고칠 수 없습니다."
-        " 값은 예시 값이고 투자 판단이 아닙니다."
+        "예산은 고른 코인 전체의 매수 상한이고, 코인 예산은 예산 × 투자 비율이에요."
+        " 모의매매 가상 자금은 모의매매의 가상 원화이고 시작한 뒤에는 고칠 수 없어요."
+        " 값은 예시 값이고 투자 판단이 아니에요."
     )
     assert texts.TEXT_BUDGET_RANGE == "100,000원에서 100,000,000원 사이로 넣으세요."
     assert texts.TEXT_BACKUP_DAYS_RANGE == "1일에서 730일 사이로 넣으세요."
@@ -328,10 +328,10 @@ def test_the_setup_texts_follow_the_spec() -> None:
 
 def test_the_min_budget_texts_round_up_and_put_commas() -> None:
     assert texts.text_min_budget_hint(D("82509")) == (
-        "이 값으로 시작하려면 예산이 82,509원 이상이어야 합니다."
+        "이 값으로 시작하려면 예산이 82,509원 이상이어야 해요."
     )
     assert texts.text_min_budget_error(D("275000")) == (
-        "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 합니다."
+        "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 해요."
     )
     assert "82,510원" in texts.text_min_budget_error(D("82509.01"))  # 원 아래는 올린다
     assert "1,000,000원" in texts.text_min_budget_hint(D("1000000"))

@@ -283,9 +283,9 @@ def test_l1_the_confirm_window_then_the_uninstaller_is_started_with_keep_and_the
     assert "시작 앱 등록" in confirm["removed"]
     assert "남는 것: " in confirm["kept"]
     assert "업비트 계정의 실제 잔고, 보유, 걸린 주문" in confirm["kept"]
-    assert "지우거나 팔거나 취소하지 않습니다" in confirm["kept"]
+    assert "지우거나 팔거나 취소하지 않아요" in confirm["kept"]
     assert confirm["notice"] == T.UNINSTALL_NOTICE
-    assert "손절이 동작하지 않습니다" in confirm["notice"]
+    assert "손절이 동작하지 않아요" in confirm["notice"]
     assert confirm["data_checked_at_first"] is False
     assert confirm["extra_visible_at_first"] is False
     assert confirm["cancel_default"] is True
@@ -330,7 +330,7 @@ def test_l2_the_uninstaller_removes_eight_names_the_autostart_and_schedules_the_
     assert un.cleaner.scheduled == [un.program]
     text = un.last_text()
     assert T.UNINSTALL_RESULT_REMOVED in text
-    assert "자료 폴더는 남았습니다" in text
+    assert "자료 폴더는 남았어요" in text
     assert un.shown.messages[-1][0] == T.UNINSTALL_RESULT_TITLE
     assert (un.data / "logs" / "uninstall.log").is_file()  # 단계 이름과 성공·실패만
 
@@ -355,7 +355,7 @@ def test_l3_data_goes_to_the_trash_once_and_the_result_says_so(
     assert hooks.launched[0][-2:] == ["--data", "delete"]
     assert un.run(*hooks.launched[0][1:]) == 0
     assert un.trash.trashed == [un.data]  # 한 번, 휴지통으로(영구 삭제가 아니다)
-    assert "휴지통으로 보냈습니다" in un.last_text()
+    assert "휴지통으로 보냈어요" in un.last_text()
     assert un.cleaner.scheduled == [un.program]
     assert not (un.data / "logs" / "uninstall.log").exists()  # 자료 폴더를 지웠으면 남기지 않는다
 
@@ -372,7 +372,7 @@ def test_l4_live_mode_blocks_the_button_the_window_and_a_direct_call(
     asked = Asked(monkeypatch, delete_data=False)
     assert _view(live).uninstall_block is UninstallBlock.LIVE_ON
     assert live.label("settingsUninstallReason") == T.UNINSTALL_BLOCK_LIVE_ON
-    assert "실거래가 켜져 있습니다" in (live.label("settingsUninstallReason") or "")
+    assert "실거래가 켜져 있어요" in (live.label("settingsUninstallReason") or "")
     live.click(BUTTON)
     assert asked.blocked == [T.UNINSTALL_BLOCK_LIVE_ON]  # "지금은 지울 수 없습니다" 창
     assert asked.confirms == []
@@ -595,7 +595,7 @@ def test_l10_a_strange_program_folder_is_not_removed_and_the_reason_is_listed(
     assert un.cleaner.scheduled == []
     text = un.last_text()
     assert T.UNINSTALL_RESULT_KEPT in text
-    assert "프로그램 폴더를 지우지 않았습니다(" in text
+    assert "프로그램 폴더를 지우지 않았어요(" in text
     assert un.vault.values == {}  # 다른 단계는 한다
     assert un.program.exists()
 
@@ -604,7 +604,7 @@ def test_l10_a_strange_program_folder_is_not_removed_and_the_reason_is_listed(
 def test_l10_a_normal_folder_is_scheduled(un: Uninstaller) -> None:
     assert un.run("--run", "--wait-pid", "77", "--data", "keep") == 0
     assert un.cleaner.scheduled == [un.program]
-    assert "프로그램 폴더를 지우지 않았습니다" not in un.last_text()
+    assert "프로그램 폴더를 지우지 않았어요" not in un.last_text()
 
 
 # --- L11, L12: 이름 목록과 만든 exe의 점검 ---

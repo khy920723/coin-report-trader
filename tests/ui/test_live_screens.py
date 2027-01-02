@@ -56,7 +56,7 @@ NOW = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)
 TODAY = date(2026, 1, 2)
 ACCESS = "A" * 24  # 만든 꼴의 가짜 글
 SECRET = "S" * 24
-NO_SETTINGS_BLOCK = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다"
+NO_SETTINGS_BLOCK = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요"
 
 
 class Actions:
@@ -244,28 +244,28 @@ def test_the_three_groups_and_their_info_icons_exist(window):
     }
     key = tips["liveUpbitKeyInfo"]
     for line in (
-        "업비트 키: 자산조회, 주문조회, 주문하기 권한만. 출금 권한은 주지 않습니다.",
+        "업비트 키: 자산조회, 주문조회, 주문하기 권한만. 출금 권한은 주지 않아요.",
         "허용 IP 등록과 고정 IP인지 확인",
         "서브포켓을 쓸지 결정",
         "Claude Code 업데이트와 다시 로그인",
         "약관과 정책 확인",
-        "키는 Windows 자격 증명 관리자에만 둡니다. 화면과 파일에는 남지 않습니다.",
+        "키는 Windows 자격 증명 관리자에만 둬요. 화면과 파일에는 남지 않아요.",
         "출금 권한을 주지 마세요.",
-        "키는 1년 동안 쓸 수 있고 연장할 수 없습니다.",
+        "키는 1년 동안 쓸 수 있고 연장할 수 없어요.",
     ):
         assert line in key
     live = tips["liveSetInfo"]
-    assert "실거래의 매매 설정입니다. 모의매매의 값과 따로 저장하고" in live
-    assert "서로 영향을 주지 않습니다." in live
+    assert "실거래의 매매 설정이에요. 모의매매의 값과 따로 저장하고" in live
+    assert "서로 영향을 주지 않아요." in live
     assert "사용자 멈춤 중에는 예산까지 모두 고칠 수 있고" in live
-    assert "바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않습니다." in live
+    assert "바꾼 값은 다음 회차부터 쓰이고 이미 걸린 주문은 바뀌지 않아요." in live
     mode = tips["liveModeInfo"]
     for line in (
-        "실거래를 켜면 모의매매가 멈춥니다. "
-        "실거래에서 모의매매로 바꾸는 것은 멈춤 상태에서만 됩니다.",
-        "실거래에서도 손절, 하루 손실 한도, 가격 안전 검사가 그대로 걸립니다.",
-        "실거래에서는 주문 전에 확인하는 단계 없이 판단대로 주문합니다.",
-        "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다.",
+        "실거래를 켜면 모의매매가 멈춰요. "
+        "실거래에서 모의매매로 바꾸는 것은 멈춤 상태에서만 돼요.",
+        "실거래에서도 손절, 하루 손실 한도, 가격 안전 검사가 그대로 걸려요.",
+        "실거래에서는 주문 전에 확인하는 단계 없이 판단대로 주문해요.",
+        "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요.",
     ):
         assert line in mode
 
@@ -338,7 +338,7 @@ def test_the_key_buttons_follow_the_pause_and_the_key(window):
     assert not _button(window, "liveUpbitKeySet").isEnabled()
     assert not _button(window, "liveUpbitKeyDelete").isEnabled()
     note = _find(window, QLabel, "liveUpbitKeyLockNote")
-    assert note.text() == "멈춤 상태에서만 키를 고칠 수 있습니다."
+    assert note.text() == "멈춤 상태에서만 키를 고칠 수 있어요."
     assert not note.isHidden()
 
 
@@ -361,13 +361,13 @@ def test_the_key_message_shows_under_the_card(window):
     _done(window)
     message = _find(window, QLabel, "liveUpbitKeyMessage")
     assert message.isHidden()
-    window.apply(_key(message="키를 지우지 못했습니다."))
-    assert message.text() == "키를 지우지 못했습니다."
+    window.apply(_key(message="키를 지우지 못했어요."))
+    assert message.text() == "키를 지우지 못했어요."
     assert message.property("tone") == "warning"
     window.apply(_key(message=None))
     assert message.isHidden()
-    window.apply(SaveResult("upbit_key", ok=False, message="저장하지 못했습니다."))
-    assert message.text() == "저장하지 못했습니다."
+    window.apply(SaveResult("upbit_key", ok=False, message="저장하지 못했어요."))
+    assert message.text() == "저장하지 못했어요."
 
 
 # --- 키 넣기 창 ---
@@ -412,7 +412,7 @@ def test_a_badly_shaped_key_is_refused_under_its_field(window, actions, text):
     _find(dialog, QLineEdit, "upbitKeySecret").setText(SECRET)
     _find(dialog, QPushButton, "upbitKeySave").click()
     error = _find(dialog, QLabel, "upbitKeyAccessError")
-    assert error.text() == "키의 꼴이 맞지 않습니다."
+    assert error.text() == "키의 꼴이 맞지 않아요."
     assert not error.isHidden()
     assert _find(dialog, QLabel, "upbitKeySecretError").isHidden()
     assert dialog.isVisible()
@@ -436,7 +436,7 @@ def test_a_future_day_is_refused_under_the_date(window, actions):
     picker.setDate(QDate(future.year, future.month, future.day))
     _find(dialog, QPushButton, "upbitKeySave").click()
     error = _find(dialog, QLabel, "upbitKeyCreatedError")
-    assert error.text() == "만든 날이 오늘보다 뒤입니다."
+    assert error.text() == "만든 날이 오늘보다 뒤예요."
     assert dialog.isVisible()
     assert actions.names() == []
 
@@ -504,7 +504,7 @@ def test_deleting_the_key_asks_first(window, actions):
     assert confirm.asked == [
         (
             "업비트 키를 지울까요?",
-            "Windows 자격 증명 관리자에서 키를 지웁니다. 다시 쓰려면 키를 새로 넣어야 합니다.",
+            "Windows 자격 증명 관리자에서 키를 지워요. 다시 쓰려면 키를 새로 넣어야 해요.",
         )
     ]
     assert actions.names() == []
@@ -622,7 +622,7 @@ def test_the_checks_of_the_data_thread_show_under_the_live_fields(window):
             ok=False,
             field_errors={
                 "live_budget": "0보다 큰 값을 넣으세요.",
-                "live_coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 60%).",
+                "live_coin_ratios": "코인별 투자 비율의 합이 100%여야 해요(지금 60%).",
                 "live_daily_loss_limit": "0보다 큰 값을 넣으세요.",
             },
         )
@@ -641,15 +641,15 @@ def test_the_live_save_result_shows_next_to_the_live_save(window):
     _done(window)
     _live_field(window, "liveSetBudget").setText("100000")
     _button(window, "liveSetSave").click()
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     message = _find(window, QLabel, "liveSetMessage")
-    assert message.text() == "저장했습니다."
+    assert message.text() == "저장했어요."
     assert _find(window, QLabel, "settingsMessage").isHidden()  # 설정 화면의 글이 아니다
     window.apply(_live_status())
     _live_field(window, "liveSetBudget").setText("200000")
     _button(window, "liveSetSave").click()
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
-    assert message.text() == "저장하지 못했습니다."
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
+    assert message.text() == "저장하지 못했어요."
     assert message.property("tone") == "warning"
 
 
@@ -667,7 +667,7 @@ def test_the_mode_card_in_paper(window):
     window.apply(_status())
     window.apply(
         _live_status(
-            blocks=("업비트 키가 없습니다", NO_SETTINGS_BLOCK),
+            blocks=("업비트 키가 없어요", NO_SETTINGS_BLOCK),
             counts=(("KRW-AAA", 29, 30), ("KRW-BBB", 30, 30)),
             sell_all=False,
         )
@@ -676,7 +676,7 @@ def test_the_mode_card_in_paper(window):
     assert not _button(window, "liveOn").isHidden()
     assert _button(window, "liveOff").isHidden()
     assert not _button(window, "liveOn").isEnabled()
-    assert _text(window, "liveBlocks").splitlines() == ["업비트 키가 없습니다", NO_SETTINGS_BLOCK]
+    assert _text(window, "liveBlocks").splitlines() == ["업비트 키가 없어요", NO_SETTINGS_BLOCK]
     # 센 수, N, 전량 매도 기록은 모의매매 화면에 있고 이 화면의 모드 묶음에는 없다.
     live = _live(window)
     for name in ("paperRoundsCounts", "paperSellAll", "paperRoundsN"):
@@ -712,9 +712,9 @@ def test_the_live_on_button_works_only_without_blocks(window):
 def test_the_blocks_show_as_the_backend_wrote_them(window):
     _done(window)
     blocks = (
-        "이 판에서는 실거래를 켤 수 없습니다",
-        "KRW-AAA의 모의 회차가 모자랍니다(29/30)",
-        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다",
+        "이 판에서는 실거래를 켤 수 없어요",
+        "KRW-AAA의 모의 회차가 모자라요(29/30)",
+        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요",
     )
     window.apply(_live_status(blocks=blocks))
     assert _text(window, "liveBlocks").splitlines() == list(blocks)
@@ -728,10 +728,10 @@ def test_the_n_choice_lists_the_four_values_with_their_tips(window):
     assert combo.currentData() == 100
     tips = [combo.itemData(i, Qt.ItemDataRole.ToolTipRole) for i in range(combo.count())]
     assert tips == [
-        "오름·내림 적중률의 95% 구간: 약 ±31%p",
-        "오름·내림 적중률의 95% 구간: 약 ±18%p",
-        "오름·내림 적중률의 95% 구간: 약 ±10%p",
-        "오름·내림 적중률의 95% 구간: 약 ±7%p",
+        "방향 맞춘 비율의 95% 구간: 약 ±31%p",
+        "방향 맞춘 비율의 95% 구간: 약 ±18%p",
+        "방향 맞춘 비율의 95% 구간: 약 ±10%p",
+        "방향 맞춘 비율의 95% 구간: 약 ±7%p",
     ]
     window.apply(_live_status(counts=()))
     assert combo.currentData() == 30  # 처음 값
@@ -809,11 +809,11 @@ def test_the_live_on_button_prepares_and_the_confirm_decides(window, actions):
     assert confirm.asked == [
         (
             "실거래를 켤까요?",
-            "업비트 계정으로 실제 주문을 냅니다. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 "
-            "없이 주문합니다. 손절과 한도는 그대로 걸립니다. 이 프로그램은 투자 자문이 아니고 AI "
-            "판단은 틀릴 수 있습니다.\n"
-            "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 "
-            "그대로 남습니다.",
+            "업비트 계정으로 실제 주문을 내요. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 "
+            "없이 주문해요. 손절과 한도는 그대로 걸려요. 이 프로그램은 투자 자문이 아니고 AI "
+            "판단은 틀릴 수 있어요.\n"
+            "확인하면 모의매매가 멈춰요. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 "
+            "그대로 남아요.",
         )
     ]
     assert actions.names() == ["prepare_live_on"]  # 취소면 그대로 모의매매다
@@ -877,7 +877,7 @@ def test_a_below_stop_holding_while_turning_on_asks_and_cancel_keeps_paper(windo
     confirm.asked.clear()
     confirm.answer = False
     window.apply(view)
-    assert confirm.asked[0][0] == "손절선 아래인 보유가 있습니다"
+    assert confirm.asked[0][0] == "손절선 아래인 보유가 있어요"
     assert actions.names() == ["prepare_live_on", "turn_live_on"]  # 취소하면 켜지 않는다
     window.apply(view)  # 켜는 중이 아니므로 다른 길(설정 저장)이고 저장한 적이 없어 아무 일도 없다
     assert actions.names() == ["prepare_live_on", "turn_live_on"]
@@ -902,7 +902,7 @@ def test_turning_off_asks_first(window, actions):
     assert confirm.asked == [
         (
             "모의매매로 바꿀까요?",
-            "프로그램이 건 실거래 주문을 취소합니다. 남은 실제 보유에는 손절이 없어집니다.",
+            "프로그램이 건 실거래 주문을 취소해요. 남은 실제 보유에는 손절이 없어져요.",
         )
     ]
     assert actions.names() == []
@@ -1000,7 +1000,7 @@ def test_in_live_new_coins_cannot_be_added_but_picked_ones_can_be_removed(window
     _go_live(window)
     assert not note.isHidden()
     assert note.text() == (
-        "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
+        "실거래 중에는 새 코인을 고를 수 없어요. 모의매매로 돌아가 모의 회차를 채우세요."
     )
     coin_step.toggle("KRW-CCC")
     assert coin_step.picks() == before  # 새 코인은 더해지지 않는다
@@ -1027,7 +1027,7 @@ def test_in_live_the_paper_method_and_candle_are_dim_and_only_the_live_budget_is
     assert not any(b.isEnabled() for b in candle + count)
     for name in ("paperSetMethodLockNote", "paperSetCandleLockNote"):
         note = _find(settings, QLabel, name)
-        assert note.text() == "모의매매에서만 바꿀 수 있습니다."
+        assert note.text() == "모의매매에서만 바꿀 수 있어요."
         assert not note.isHidden()
     method = [b for b in settings.findChildren(QRadioButton) if "paperSetMethod_" in b.objectName()]
     assert len(method) == 2

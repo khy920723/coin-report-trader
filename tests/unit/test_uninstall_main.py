@@ -64,7 +64,7 @@ def test_result_text_lists_removed_and_kept() -> None:
     text = main_mod.result_text(result, delete_data=False)
     assert "보관소 지움" in text
     assert "자료 그대로" in text
-    assert "남았습니다" in text
+    assert "남았어요" in text
 
 
 def test_confirm_dialog_has_the_fixed_widgets(qapp: Any, tmp_path: Path) -> None:

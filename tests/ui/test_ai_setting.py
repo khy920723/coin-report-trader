@@ -29,9 +29,9 @@ from coin_report_trader.ui import create_main_window, screen_widget, select_scre
 from coin_report_trader.ui.info_icon import InfoIcon
 
 MARKETS = tuple(Market(f"KRW-C{i}", f"가짜{i}", caution=False) for i in range(4))
-USAGE = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠집니다."
-REASON = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었습니다'를 고르면 누를 수 있습니다."
-INTRO = '아래 값을 고른 뒤 "모의매매 시작"을 누르세요. 별표(*)가 붙은 칸은 꼭 골라야 합니다.'
+USAGE = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠져요."
+REASON = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었어요'를 고르면 누를 수 있어요."
+INTRO = '아래 값을 고른 뒤 "모의매매 시작"을 누르세요. 별표(*)가 붙은 칸은 꼭 골라야 해요.'
 SAVED = tuple(AiChoice(slot, "sonnet", Effort.HIGH) for slot in AiSlot)
 
 
@@ -160,7 +160,7 @@ def test_the_intro_icon_is_next_to_the_settings_title(window):
     settings = screen_widget(window, ScreenId.SETTINGS)
     info = settings.findChild(InfoIcon, "settingsIntroInfo")
     assert info is not None
-    assert info.toolTip() == "값을 고친 뒤 저장을 누르면 적용됩니다."
+    assert info.toolTip() == "값을 고친 뒤 저장을 누르면 적용돼요."
     assert info.accessibleName() == "설정 설명"
 
 

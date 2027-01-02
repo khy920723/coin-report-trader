@@ -23,11 +23,11 @@ from coin_report_trader.ui.main_window import current_screen
 
 GUIDE = """# 가짜 안내
 
-첫 글줄입니다. [누르는 주소](https://example.com/x) 와 `코드 글`.
+첫 글줄이에요. [누르는 주소](https://example.com/x) 와 `코드 글`.
 
 ## 꼭 읽을 것
 
-1. 이 프로그램은 투자 자문이 아닙니다.
+1. 이 프로그램은 투자 자문이 아니에요.
 
 ### 작은 제목
 
@@ -102,9 +102,9 @@ def test_the_guide_text_is_shown_with_the_heading_sizes(guide_text):
     plain = box.toPlainText()
     for expected in (
         "가짜 안내",
-        "첫 글줄입니다.",
+        "첫 글줄이에요.",
         "꼭 읽을 것",
-        "이 프로그램은 투자 자문이 아닙니다.",
+        "이 프로그램은 투자 자문이 아니에요.",
     ):
         assert expected in plain
     sizes = {}
@@ -135,12 +135,12 @@ def test_the_second_level_heading_has_a_24px_space_above(guide_text):
 
 def test_the_reading_happens_every_time_the_text_is_asked_for(guide_text, guide):
     guide_text.reload()
-    assert "첫 글줄입니다." in _text(guide_text).toPlainText()
-    guide.write_text("# 바뀐 안내\n\n새 글입니다.\n", encoding="utf-8")
+    assert "첫 글줄이에요." in _text(guide_text).toPlainText()
+    guide.write_text("# 바뀐 안내\n\n새 글이에요.\n", encoding="utf-8")
     guide_text.reload()
     plain = _text(guide_text).toPlainText()
-    assert "새 글입니다." in plain
-    assert "첫 글줄입니다." not in plain
+    assert "새 글이에요." in plain
+    assert "첫 글줄이에요." not in plain
 
 
 # --- 주소와 바깥 자원 ---
@@ -196,7 +196,7 @@ def test_a_missing_file_shows_the_unreadable_text_and_logs_without_the_path(qapp
         made.reload()
     message = _message(made)
     assert not message.isHidden()
-    assert message.text() == "안내 문서를 읽지 못했습니다."
+    assert message.text() == "안내 문서를 읽지 못했어요."
     assert message.property("tone") == "warning"
     assert _text(made).isHidden()
     assert _text(made).toPlainText() == ""
@@ -211,7 +211,7 @@ def test_a_file_that_is_not_utf8_shows_the_unreadable_text(qapp, tmp_path):
     bad.write_bytes(b"\xff\xfe\x00 not utf-8 \xc3\x28")
     made = GuideText(bad)
     made.reload()
-    assert _message(made).text() == "안내 문서를 읽지 못했습니다."
+    assert _message(made).text() == "안내 문서를 읽지 못했어요."
     assert _text(made).isHidden()
     made.close()
     made.deleteLater()
@@ -320,10 +320,10 @@ def test_show_all_reads_the_guide_and_shows_it_every_time(window, guide):
     select_screen(window, ScreenId.HELP)
     screen.findChild(QPushButton, "helpShowAll").click()
     assert not screen.findChild(QWidget, "helpGuide").isHidden()
-    assert "첫 글줄입니다." in _text(screen).toPlainText()
-    guide.write_text("# 바뀐 안내\n\n새 글입니다.\n", encoding="utf-8")
+    assert "첫 글줄이에요." in _text(screen).toPlainText()
+    guide.write_text("# 바뀐 안내\n\n새 글이에요.\n", encoding="utf-8")
     screen.findChild(QPushButton, "helpShowAll").click()
-    assert "새 글입니다." in _text(screen).toPlainText()
+    assert "새 글이에요." in _text(screen).toPlainText()
 
 
 def test_f1_opens_the_help_screen(window):
@@ -353,7 +353,7 @@ def test_the_help_screen_shows_the_unreadable_text_when_the_guide_is_gone(
     made.show()
     screen = screen_widget(made, ScreenId.HELP)
     screen.findChild(QPushButton, "helpShowAll").click()
-    assert _message(screen).text() == "안내 문서를 읽지 못했습니다."
+    assert _message(screen).text() == "안내 문서를 읽지 못했어요."
     made.close()
     made.deleteLater()
 

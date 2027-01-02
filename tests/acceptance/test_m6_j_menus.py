@@ -35,7 +35,7 @@ from coin_report_trader.core import (
 )
 from coin_report_trader.ui import current_screen
 
-LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있습니다."
+LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있어요."
 # 메뉴 줄의 차례(판 1.3.0 화면 개편 명세 2절 A). 사용 안내는 도움말 화면 맨 위로 옮겼다.
 TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
 TODAY = datetime(2026, 1, 5, tzinfo=UTC).date()

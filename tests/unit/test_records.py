@@ -183,7 +183,7 @@ def exported(rig: Rig, tab: HistoryTab, tmp_path: Path) -> tuple[bytes, list[dic
     rig.sink.items.clear()
     rig.worker.export_history(tab, None, str(path))
     rig.settle()
-    assert rig.sink.of(SaveResult)[-1] == SaveResult("history_export", True, "내보냈습니다.")
+    assert rig.sink.of(SaveResult)[-1] == SaveResult("history_export", True, "내보냈어요.")
     raw = path.read_bytes()
     header, rows = read_csv(raw.decode("utf-8").lstrip(BOM))
     assert header == HISTORY_COLUMNS[tab]
@@ -254,7 +254,7 @@ def test_an_export_that_cannot_be_written_is_a_failed_result_without_an_a29_or_a
     rig.worker.export_history(HistoryTab.ORDERS, None, str(tmp_path))  # 폴더라 쓸 수 없다
     rig.settle()
     assert rig.sink.of(SaveResult)[-1] == SaveResult(
-        "history_export", False, "내보내지 못했습니다."
+        "history_export", False, "내보내지 못했어요."
     )
     assert "A-29" not in rig.codes()
     assert rig.worker._pause.error is False

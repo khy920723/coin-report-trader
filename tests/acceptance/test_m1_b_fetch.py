@@ -97,7 +97,7 @@ def test_b31_a_coin_with_fewer_bars_stops_early_and_does_not_reach_back_again(ri
     assert view.stats is not None
     assert view.stats.bar_count == 149
     assert header_on_screen(qapp, view, MIN30, 200) == (
-        "30분봉 봉이 모자람(완성된 봉 149개 / 고른 개수 200개)"
+        "봉이 모자람(완성된 봉 149개 / 고른 개수 200개)"
     )
     rig.advance(seconds_to_next_round(rig))
     later = rig.quote.candle_requests(AAA, MIN30)[len(first) :]

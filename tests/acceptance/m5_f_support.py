@@ -58,7 +58,7 @@ __all__ = [
 ACCOUNTS = ("GET", "/v1/accounts")
 CHANCE = ("GET", "/v1/orders/chance")
 ORDERS = ("POST", "/v1/orders")
-CONNECT = "업비트에 연결하지 못했습니다({}). 키, 허용 IP, 권한을 확인하세요."
+CONNECT = "업비트에 연결하지 못했어요({}). 키, 허용 IP, 권한을 확인하세요."
 
 
 @dataclass

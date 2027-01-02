@@ -47,30 +47,30 @@ from coin_report_trader.vault import UPBIT_ACCESS_KEY_NAME, UPBIT_SECRET_KEY_NAM
 D = Decimal
 TODAY = date(2026, 1, 5)
 """가짜 시계의 처음(2026-01-05 03:00 UTC)의 한국 날짜."""
-BLOCK_NO_KEY = "업비트 키가 없습니다"
-BLOCK_NO_SETTINGS = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다"
-BLOCK_NOT_PAUSED = "멈춤 상태가 아닙니다"
-BLOCK_NOT_ALLOWED = "이 판에서는 실거래를 켤 수 없습니다"
-BLOCK_SELL_ALL = "모의매매에서 '멈추고 전량 매도'를 한 번 해야 합니다"
+BLOCK_NO_KEY = "업비트 키가 없어요"
+BLOCK_NO_SETTINGS = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요"
+BLOCK_NOT_PAUSED = "멈춤 상태가 아니에요"
+BLOCK_NOT_ALLOWED = "이 판에서는 실거래를 켤 수 없어요"
+BLOCK_SELL_ALL = "모의매매에서 '멈추고 전량 매도'를 한 번 해야 해요"
 LIVE_CONFIRM_TITLE = "실거래를 켤까요?"
 LIVE_CONFIRM_BODY = (
-    "업비트 계정으로 실제 주문을 냅니다. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
-    "주문합니다. 손절과 한도는 그대로 걸립니다. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
-    "틀릴 수 있습니다.\n"
-    "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
-    "남습니다."  # 메뉴 나누기 명세 3.3의 2: 한 줄이 더해졌다
+    "업비트 계정으로 실제 주문을 내요. 멈춤을 풀면 다음 회차부터 판단대로 사람의 확인 없이 "
+    "주문해요. 손절과 한도는 그대로 걸려요. 이 프로그램은 투자 자문이 아니고 AI 판단은 "
+    "틀릴 수 있어요.\n"
+    "확인하면 모의매매가 멈춰요. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+    "남아요."  # 메뉴 나누기 명세 3.3의 2: 한 줄이 더해졌다
 )
 LIVE_OFF_TITLE = "모의매매로 바꿀까요?"
-LIVE_OFF_BODY = "프로그램이 건 실거래 주문을 취소합니다. 남은 실제 보유에는 손절이 없어집니다."
+LIVE_OFF_BODY = "프로그램이 건 실거래 주문을 취소해요. 남은 실제 보유에는 손절이 없어져요."
 KEY_DELETE_TITLE = "업비트 키를 지울까요?"
-KEY_DELETE_BODY = "Windows 자격 증명 관리자에서 키를 지웁니다. 다시 쓰려면 키를 새로 넣어야 합니다."
+KEY_DELETE_BODY = "Windows 자격 증명 관리자에서 키를 지워요. 다시 쓰려면 키를 새로 넣어야 해요."
 A20_TEXT = "실거래를 끝냈습니다. 남은 실제 보유에는 손절이 없습니다."
-NEW_COIN_NOTE = "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
-PAPER_ONLY_NOTE = "모의매매에서만 바꿀 수 있습니다."
-KEY_LIVE_NOTE = "실거래 중에는 키를 고칠 수 없습니다. 먼저 실거래를 끄세요."
-LIVE_LOCK_NOTE = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고칩니다."
-SHAPE_ERROR = "키의 꼴이 맞지 않습니다."
-DATE_ERROR = "만든 날이 오늘보다 뒤입니다."
+NEW_COIN_NOTE = "실거래 중에는 새 코인을 고를 수 없어요. 모의매매로 돌아가 모의 회차를 채우세요."
+PAPER_ONLY_NOTE = "모의매매에서만 바꿀 수 있어요."
+KEY_LIVE_NOTE = "실거래 중에는 키를 고칠 수 없어요. 먼저 실거래를 끄세요."
+LIVE_LOCK_NOTE = "실거래가 돌고 있어 예산과 코인별 투자 비율은 멈춤 중에만 고쳐요."
+SHAPE_ERROR = "키의 꼴이 맞지 않아요."
+DATE_ERROR = "만든 날이 오늘보다 뒤예요."
 
 
 @pytest.fixture
@@ -159,7 +159,7 @@ def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveWi
     live = build(rounds=29, sold=False, paused=False)
     assert not live.button("liveOn").isEnabled()
     reasons = blocks(live)
-    assert reasons == ["KRW-AAA의 모의 회차가 모자랍니다(29/30)"]
+    assert reasons == ["KRW-AAA의 모의 회차가 모자라요(29/30)"]
     assert live.shown("liveLock")
     assert live.label("liveLockCounts") == "AAA 29/30회"  # 잠금 글의 센 수(메뉴 나누기 명세 3.6)
     live.select(ScreenId.PAPER)  # 센 수와 전량 매도 기록은 모의매매 화면에 보인다
@@ -172,7 +172,7 @@ def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveWi
 @pytest.mark.parametrize(
     ("kwargs", "reason"),
     [
-        ({"rounds": 29}, "KRW-AAA의 모의 회차가 모자랍니다(29/30)"),
+        ({"rounds": 29}, "KRW-AAA의 모의 회차가 모자라요(29/30)"),
     ],
     ids=["rounds"],
 )
@@ -310,7 +310,7 @@ def test_f4_a_key_error_on_the_confirm_does_not_turn_on_and_is_not_an_error_paus
     message = mode_message(live)
     assert message == CONNECT.format("IP 미등록")
     assert message is not None
-    assert message.startswith("업비트에 연결하지 못했습니다(IP 미등록). ")
+    assert message.startswith("업비트에 연결하지 못했어요(IP 미등록). ")
     assert live.label("liveModeState") == "지금 모드: 모의매매"
     status = live.rig.sink.of(TradeStatusView)[-1]
     assert (status.mode, status.error_paused) == (Mode.PAPER, False)  # 오류 멈춤이 아니다
@@ -347,7 +347,7 @@ def test_f22_a_budget_above_the_krw_and_the_holdings_does_not_turn_on_without_sc
     assert probe.shown == []  # SCR-06-9 없이
     assert live.rig.mode() == "paper"
     assert blocks(live)[-1] == (
-        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 300,000원, 합 250,000원)"
+        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요(예산 300,000원, 합 250,000원)"
     )
     assert live.label("liveModeState") == "지금 모드: 모의매매"
     assert not live.button("liveOn").isEnabled()

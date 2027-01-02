@@ -38,7 +38,7 @@ SECRET = "G15SECRET" + "cd34" * 6
 CREATED = QDate(2026, 1, 2)
 CREATED_TEXT = "2026-01-02"
 EXPIRES_TEXT = "2027-01-02"  # 만든 날 + 365일(3.7)
-NO_KEY_REASON = "업비트 키가 없습니다"  # 명세 6절의 G16의 글 그대로
+NO_KEY_REASON = "업비트 키가 없어요"  # 명세 6절의 G16의 글 그대로
 
 
 @pytest.fixture

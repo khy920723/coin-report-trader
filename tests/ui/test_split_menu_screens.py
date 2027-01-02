@@ -45,8 +45,8 @@ from coin_report_trader.ui.texts import LIVE_CONFIRM_BODY
 
 COINS = ("KRW-AAA", "KRW-BBB")
 NOW = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)
-LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 30회를 채운 뒤에 켤 수 있습니다."
-RUNNING_NOTE = "지금은 실거래가 돌고 있습니다. 아래는 모의매매의 마지막 기록입니다."
+LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 30회를 채운 뒤에 켤 수 있어요."
+RUNNING_NOTE = "지금은 실거래가 돌고 있어요. 아래는 모의매매의 마지막 기록이에요."
 
 
 class Actions:
@@ -241,7 +241,7 @@ def test_the_dim_color_is_a_token_not_a_literal(window):
 def test_before_the_first_setup_each_screen_says_so(window):
     window.apply(SettingsView((), 30, False))
     # 모의매매 화면의 몸통은 단계 화면이다(그 곁에 "모의매매로 가기"는 없다).
-    assert _text(window, "liveMessage") == "처음 설정을 마치면 실거래를 켤 수 있습니다."
+    assert _text(window, "liveMessage") == "처음 설정을 마치면 실거래를 켤 수 있어요."
     assert _find(window, QWidget, "paperContent").isHidden()
     assert not _find(window, QWidget, "paperSetup").isHidden()
     assert _find(window, QWidget, "liveContent").isHidden()
@@ -275,7 +275,7 @@ def test_the_lock_text_uses_the_chosen_n(window):
     _done(window)
     window.apply(_live_status(counts=(("KRW-AAA", 3, 100),), locked=True))
     assert _text(window, "liveLockText") == (
-        "실거래는 고른 코인이 모두 모의 회차 100회를 채운 뒤에 켤 수 있습니다."
+        "실거래는 고른 코인이 모두 모의 회차 100회를 채운 뒤에 켤 수 있어요."
     )
 
 
@@ -327,8 +327,8 @@ def test_after_turning_on_the_paused_note_says_the_rounds_follow_the_resume(wind
 
 def test_the_live_on_confirm_has_the_paper_stop_line_in_the_body(qapp):
     assert LIVE_CONFIRM_BODY.splitlines()[-1] == (
-        "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
-        "남습니다."
+        "확인하면 모의매매가 멈춰요. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+        "남아요."
     )
     from coin_report_trader.core import LiveConfirmView
 
@@ -337,7 +337,7 @@ def test_the_live_on_confirm_has_the_paper_stop_line_in_the_body(qapp):
     try:
         body = _find(box, QLabel, "confirmBody")
         assert body.text() == LIVE_CONFIRM_BODY
-        assert "모의매매가 멈춥니다" in body.text()
+        assert "모의매매가 멈춰요" in body.text()
     finally:
         box.deleteLater()
 
@@ -367,8 +367,8 @@ def test_an_unknown_holding_value_leaves_the_sum_and_the_total_empty(window):
 
 def test_the_paper_pause_card_shows_the_state_and_the_sell_all_results(window):
     _done(window)
-    assert _text(window, "paperPauseState") == "멈춤 상태가 아닙니다."
-    assert _text(window, "paperSellAllResults") == "전량 매도 결과가 없습니다."
+    assert _text(window, "paperPauseState") == "멈춤 상태가 아니에요."
+    assert _text(window, "paperSellAllResults") == "전량 매도 결과가 없어요."
     window.apply(_status(user_paused=True))
     assert _text(window, "paperPauseState") == "멈춤(사용자)"
     window.apply(_status(user_paused=True, error_paused=True))
@@ -393,7 +393,7 @@ def test_the_paper_rounds_show_the_counts_and_the_n_choice_saves(window, actions
 def test_the_paper_rounds_without_coins_say_there_are_none(window):
     _done(window, coins=())
     window.apply(_live_status(counts=()))
-    assert _text(window, "paperRoundsCounts") == "고른 코인이 없습니다."
+    assert _text(window, "paperRoundsCounts") == "고른 코인이 없어요."
 
 
 def test_while_live_runs_the_paper_screen_keeps_the_last_paper_values_dimmed(window):
@@ -434,8 +434,8 @@ def test_both_new_screens_say_it_is_not_investment_advice(window):
     _done(window)
     for name in ("paperAccountInfo", "liveModeInfo"):
         tip = _find(window, QWidget, name).toolTip()
-        assert "투자 자문이 아닙니다" in tip
-        assert "AI 판단은 틀릴 수 있습니다" in tip
+        assert "투자 자문이 아니에요" in tip
+        assert "AI 판단은 틀릴 수 있어요" in tip
 
 
 # --- 설정 화면에서 빠진 것 ---
@@ -509,8 +509,8 @@ def test_the_live_save_result_and_field_errors_follow_the_screen_that_saved(wind
     # 설정 화면이 저장하면 글은 설정 화면에 보이고 실거래 화면에는 보이지 않는다.
     select_screen(window, ScreenId.SETTINGS)
     _find(window, QPushButton, "settingsSave").click()
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _text(window, "settingsMessage") == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert _text(window, "settingsMessage") == "저장했어요."
     assert _find(window, QLabel, "liveSetMessage").isHidden()
     assert "live" not in actions.saves[-1]
     QTest.qWait(0)

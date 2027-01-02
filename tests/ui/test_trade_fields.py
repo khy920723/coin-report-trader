@@ -261,9 +261,9 @@ def test_below_stop_asks_scr_06_5_and_confirm_saves_again_with_the_coin(window, 
     window.apply(BelowStopView("KRW-BBB", Decimal("1000"), Decimal("900"), Decimal("950")))
     assert confirm.asked == [
         (
-            "손절선 아래인 보유가 있습니다",
-            "BBB의 보유가 손절선 아래에 있습니다(평균 매수가 1,000원, 현재가 900원, 손절선 950원). "
-            "이 코인을 다루기 시작하면 바로 시장가로 팔립니다. 다루기 시작할까요?",
+            "손절선 아래인 보유가 있어요",
+            "BBB의 보유가 손절선 아래에 있어요(평균 매수가 1,000원, 현재가 900원, 손절선 950원). "
+            "이 코인을 다루기 시작하면 바로 시장가로 팔려요. 다루기 시작할까요?",
         )
     ]
     assert len(actions.saves) == 2
@@ -272,8 +272,8 @@ def test_below_stop_asks_scr_06_5_and_confirm_saves_again_with_the_coin(window, 
     assert kwargs["accept_below_stop"] == ("KRW-BBB",)
     assert kwargs["trade"] == first_kwargs["trade"]
     # 결과가 오면 그 저장이 끝난다(저장했습니다.).
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _text(settings, "paperSetMessage") == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert _text(settings, "paperSetMessage") == "저장했어요."
 
 
 def test_below_stop_cancel_saves_nothing_and_keeps_the_values(window, actions):
@@ -286,8 +286,8 @@ def test_below_stop_cancel_saves_nothing_and_keeps_the_values(window, actions):
     # 다음 저장의 결과가 앞의 저장 것으로 잘못 짝지어지지 않는다.
     window.set_confirm_handler(Confirm(True))
     _find(settings, QPushButton, "paperSetSave").click()
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _text(settings, "paperSetMessage") == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert _text(settings, "paperSetMessage") == "저장했어요."
 
 
 # --- 검토의 고칠 것: 칸마다 확인 ---

@@ -69,22 +69,22 @@ FUNDS_FIELD: Final = "paper_funds"
 """가상 자금 칸의 이름(`SaveResult.field_errors`의 열쇠)."""
 
 TEXT_RESTART_OPEN_ORDERS: Final = (
-    "취소하지 못한 모의 주문이 있어 다시 시작하지 못했습니다. 잠시 뒤 다시 누르세요."
+    "취소하지 못한 모의 주문이 있어 다시 시작하지 못했어요. 잠시 뒤 다시 누르세요."
 )
-TEXT_RESTART_FAILED: Final = "다시 시작하지 못했습니다."
+TEXT_RESTART_FAILED: Final = "다시 시작하지 못했어요."
 TEXT_LIVE_BUDGET_RUNNING: Final = (
-    "실거래가 도는 동안은 예산을 바꿀 수 없습니다. 멈춘 뒤에 바꾸세요."
+    "실거래가 도는 동안은 예산을 바꿀 수 없어요. 멈춘 뒤에 바꾸세요."
 )
 TEXT_LIVE_RATIO_RUNNING: Final = (
-    "실거래가 도는 동안은 투자 비율을 바꿀 수 없습니다. 멈춘 뒤에 바꾸세요."
+    "실거래가 도는 동안은 투자 비율을 바꿀 수 없어요. 멈춘 뒤에 바꾸세요."
 )
-TEXT_LIVE_SAVE_LOCKED: Final = "처음 설정을 마친 뒤에 저장할 수 있습니다."
+TEXT_LIVE_SAVE_LOCKED: Final = "처음 설정을 마친 뒤에 저장할 수 있어요."
 
 
 def text_funds_too_low(floor: Decimal) -> str:
     return (
-        "가상 자금을 줄이면 쓸 수 있는 가상 원화가 모자랍니다. "
-        f"줄일 수 있는 가장 작은 값은 {int(floor):,}원입니다."
+        "가상 자금을 줄이면 쓸 수 있는 가상 원화가 모자라요. "
+        f"줄일 수 있는 가장 작은 값은 {int(floor):,}원이에요."
     )
 
 

@@ -183,5 +183,5 @@ def test_menu_locked_is_off_in_live_even_with_few_rounds(build: Callable[..., Li
 def test_other_blocks_do_not_lock_the_menu(build: Callable[..., LiveRig]) -> None:
     rig = build(key=False)
     rig.start()
-    assert last_status(rig).blocks == ("업비트 키가 없습니다",)
+    assert last_status(rig).blocks == ("업비트 키가 없어요",)
     assert last_status(rig).menu_locked is False

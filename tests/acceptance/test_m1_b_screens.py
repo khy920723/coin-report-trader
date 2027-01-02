@@ -204,7 +204,7 @@ def test_b28_a_refused_save_shows_its_message_as_a_warning_and_keeps_the_values(
     ready(window)
     go(window, ScreenId.SETTINGS)
     click(window, "settingsRetention90")
-    message = "코인 목록에 없는 코인이 있어 저장하지 않았습니다."
+    message = "코인 목록에 없는 코인이 있어 저장하지 않았어요."
     window.apply(SaveResult("settings", False, message))
     label = find(window, QLabel, "settingsMessage")
     assert label.isVisibleTo(window)
@@ -282,19 +282,19 @@ def test_b39_the_list_is_sorted_and_searched(make_window) -> None:
     search.setText("없음")
     assert rows_shown(window) == []
     assert shown(window, QLabel, "setupCoinsNoMatch")
-    assert find(window, QLabel, "setupCoinsNoMatch").text() == "찾는 코인이 없습니다."
+    assert find(window, QLabel, "setupCoinsNoMatch").text() == "찾는 코인이 없어요."
 
 
 # --- B40: 봉 개수의 툴팁 -------------------------------------------------------------------
 
 LINE1 = (
-    "예상 적중률(참고값): {}. 공개 연구에서 오르내림을 맞힌 비율이고, 이 앱이 잰 값이 아닙니다. "
-    "수익을 뜻하지 않습니다."
+    "예상 적중률(참고값): {}. 공개 연구에서 오르내림을 맞힌 비율이고, 이 앱이 잰 값이 아니에요. "
+    "수익을 뜻하지 않아요."
 )
 MEANINGS = {
-    100: "근거가 받쳐 주는 가장 적은 개수입니다.",
-    200: "거래소에서 한 번에 받는 가장 많은 개수입니다.",
-    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞입니다.",
+    100: "근거가 받쳐 주는 가장 적은 개수예요.",
+    200: "거래소에서 한 번에 받는 가장 많은 개수예요.",
+    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞여요.",
 }
 TABLE = {  # 명세 3.14.2의 표: 봉 단위 → (적중률, 개수마다의 덮는 기간). 봉 단위 기본값은 60분봉이다
     CandleUnit.MINUTE_60: ("50~55%", {100: "약 4.2일", 200: "약 8.3일", 500: "약 20.8일"}),
@@ -321,4 +321,4 @@ def test_b40_the_count_tooltips_follow_the_table(make_window) -> None:
                 f"뜻: {meaning}",
                 f"덮는 기간: {periods[count]}",
             ], (unit, count)
-            assert "수익을 뜻하지 않습니다." in tip.split("\n")[0]
+            assert "수익을 뜻하지 않아요." in tip.split("\n")[0]

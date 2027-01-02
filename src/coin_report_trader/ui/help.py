@@ -31,7 +31,7 @@ from coin_report_trader.ui import theme
 GUIDE_TEXT_NAME = "helpGuide"
 TEXT_NAME = "helpText"
 MESSAGE_NAME = "helpMessage"
-UNREADABLE_TEXT = "안내 문서를 읽지 못했습니다."
+UNREADABLE_TEXT = "안내 문서를 읽지 못했어요."
 GUIDE_NAME = "guide.md"
 TEXT_HEIGHT = 480
 """글 칸의 높이(px). 화면은 스크롤되고 글 칸도 따로 스크롤된다."""
@@ -106,7 +106,7 @@ class GuideText(QWidget):
         self.setFocusProxy(self._text)
 
     def reload(self) -> None:
-        """파일을 읽는다. 읽지 못하면 글 대신 "안내 문서를 읽지 못했습니다."가 보인다."""
+        """파일을 읽는다. 읽지 못하면 글 대신 "안내 문서를 읽지 못했어요."가 보인다."""
         try:
             text = self._path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:

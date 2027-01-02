@@ -379,7 +379,7 @@ def test_c9_a_missing_or_wrong_direction_price_or_reason_is_a_format_error_with_
     probe = show_report(rig, AAA, held.report_id)
     try:
         assert probe.text("reportMessage") == (
-            "이 회차에 이 코인의 보고서를 받지 못했습니다: 형식 오류"
+            "이 회차에 이 코인의 보고서를 받지 못했어요: 형식 오류"
         )
     finally:
         probe.close()

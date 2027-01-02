@@ -53,7 +53,7 @@ from coin_report_trader.storage.settings import FIRST_SETUP_LEVEL_COIN
 from coin_report_trader.ui import current_screen, screen_widget, select_screen
 
 D = Decimal
-READ_MORE = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었습니다'를 고르면 누를 수 있습니다."
+READ_MORE = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었어요'를 고르면 누를 수 있어요."
 
 
 @pytest.fixture
@@ -173,12 +173,12 @@ def goto_step(first: Any, number: int) -> None:
                 (3, "FirstRatio", "10"),
             ],
             3,
-            "첫 매수 금액(5,000원)이 하한(5,790원)보다 작습니다.",
+            "첫 매수 금액(5,000원)이 하한(5,790원)보다 작아요.",
         ),
         (
             [(2, "CoinRatio_KRW-AAA", "50"), (2, "CoinRatio_KRW-BBB", "49.99")],
             2,
-            "코인별 투자 비율의 합이 100%여야 합니다(지금 99.99%).",
+            "코인별 투자 비율의 합이 100%여야 해요(지금 99.99%).",
         ),
         ([(3, "Tolerance", "2.01")], 3, "0%에서 2% 사이로 넣으세요."),
     ],

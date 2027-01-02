@@ -234,31 +234,31 @@ def test_after_texts() -> None:
 
 
 def test_screen_texts() -> None:
-    assert texts.WEBHOOK_BAD_FORMAT == "디스코드 웹후크 주소의 형식이 아닙니다."
-    assert texts.WEBHOOK_SAVE_FAILED == "저장하지 못했습니다."
-    assert texts.WEBHOOK_DELETE_FAILED == "지우지 못했습니다. 저장된 주소는 그대로 남아 있습니다."
+    assert texts.WEBHOOK_BAD_FORMAT == "디스코드 웹후크 주소의 형식이 아니에요."
+    assert texts.WEBHOOK_SAVE_FAILED == "저장하지 못했어요."
+    assert texts.WEBHOOK_DELETE_FAILED == "지우지 못했어요. 저장된 주소는 그대로 남아 있어요."
     assert (
-        texts.WEBHOOK_NOT_SET == "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다."
+        texts.WEBHOOK_NOT_SET == "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요."
     )
-    assert texts.TEST_SENDING == "확인용 글을 보내는 중입니다."
-    assert texts.TEST_SENT == "확인용 글을 보냈습니다. 디스코드 채널을 확인하세요."
-    assert texts.TEST_FAILED == "확인용 글을 보내지 못했습니다."
+    assert texts.TEST_SENDING == "확인용 글을 보내는 중이에요."
+    assert texts.TEST_SENT == "확인용 글을 보냈어요. 디스코드 채널을 확인하세요."
+    assert texts.TEST_FAILED == "확인용 글을 보내지 못했어요."
     assert texts.SETTINGS_COIN_NOT_LISTED == (
-        "코인 목록에 없는 코인이 있어 저장하지 않았습니다. 코인 목록을 다시 받은 뒤 저장하세요."
+        "코인 목록에 없는 코인이 있어 저장하지 않았어요. 코인 목록을 다시 받은 뒤 저장하세요."
     )
-    assert texts.CANDLES_LOADING == "봉을 받는 중입니다."
-    assert texts.MARKETS_LOADING == "코인 목록을 불러오는 중입니다."
+    assert texts.CANDLES_LOADING == "시세를 받는 중이에요."
+    assert texts.MARKETS_LOADING == "코인 목록을 불러오는 중이에요."
     assert texts.MARKETS_FAILED == (
-        "코인 목록을 받지 못했습니다. 네트워크를 확인한 뒤 다시 시도하세요."
+        "코인 목록을 받지 못했어요. 네트워크를 확인한 뒤 다시 시도하세요."
     )
-    assert texts.SETTINGS_UNREADABLE == "설정을 읽지 못했습니다. 60분마다 다시 읽습니다."
-    assert texts.SETTINGS_SAVED == "저장했습니다."
-    assert texts.SETTINGS_SAVE_FAILED == "저장하지 못했습니다."
+    assert texts.SETTINGS_UNREADABLE == "설정을 읽지 못했어요. 60분마다 다시 읽어요."
+    assert texts.SETTINGS_SAVED == "저장했어요."
+    assert texts.SETTINGS_SAVE_FAILED == "저장하지 못했어요."
     assert texts.blocked_candles_text("10:30") == (
-        "거래소가 잠시 요청을 막았습니다. 10:30 뒤에 다시 받습니다."
+        "거래소가 잠시 요청을 막았어요. 10:30 뒤에 다시 받아요."
     )
     assert texts.blocked_markets_text("10:30") == (
-        "거래소가 잠시 요청을 막았습니다. 10:30 뒤에 다시 시도할 수 있습니다."
+        "거래소가 잠시 요청을 막았어요. 10:30 뒤에 다시 시도할 수 있어요."
     )
 
 

@@ -189,7 +189,7 @@ def test_start_calls_the_first_setup_save_once_and_dims_until_the_result(
     start.click()
     screen.flow.go_next()
     assert len(actions.saves) == 1  # 다시 눌러도 부르지 않는다
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
     assert start.isEnabled()  # 오류면 다시 켠다
     start.click()
     assert len(actions.saves) == 2
@@ -252,7 +252,7 @@ def test_settings_turning_per_coin_off_with_different_values_asks(
     find(screen, QLineEdit, f"paperSetAddRatio_{B}").setText("21")
     box.click()
     assert len(asked) == 1
-    assert asked[0] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
+    assert asked[0] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰여요.")
     find(screen, QPushButton, "paperSetSave").click()
     trade = actions.saves[-1][1]["trade"]
     assert (trade.coin(A).add_ratio, trade.coin(B).add_ratio) == (22, 22)
@@ -735,11 +735,11 @@ def test_every_field_of_the_settings_reaches_the_save_arguments(window, actions:
 
 _TIPS = {
     "mean_reversion": (
-        "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 삽니다."
+        "싸게 사서 비싸게 팔기. 보유 중에 '내릴 것'이면 손실 중이어도 예산 안에서 더 사요."
     ),
     "trend": (
         "오를 때 사고 내릴 때 팔기. 보유 중에는 '오를 것'이고 현재가가 평균 매수가보다 "
-        "높을 때만 더 삽니다."
+        "높을 때만 더 사요."
     ),
 }
 

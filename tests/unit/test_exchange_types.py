@@ -122,19 +122,19 @@ def test_the_live_block_values_are_the_six_texts_of_the_spec() -> None:
         "NOT_ALLOWED", "NO_KEY", "NO_COINS", "NOT_ENOUGH_ROUNDS", "NO_SETTINGS", "BUDGET_TOO_BIG",
     ]  # fmt: skip
     assert [b.value for b in LiveBlock] == [
-        "이 판에서는 실거래를 켤 수 없습니다",
-        "업비트 키가 없습니다",
-        "고른 코인이 없습니다",
-        "{코인}의 모의 회차가 모자랍니다({센 수}/{N})",
-        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다",
-        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 {금액}원, 합 {금액}원)",
+        "이 판에서는 실거래를 켤 수 없어요",
+        "업비트 키가 없어요",
+        "고른 코인이 없어요",
+        "{코인}의 모의 회차가 모자라요({센 수}/{N})",
+        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요",
+        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요(예산 {금액}원, 합 {금액}원)",
     ]
 
 
 def test_the_two_block_texts_with_blanks_are_filled_by_helpers() -> None:
-    assert live_block_not_enough_rounds("KRW-AAA", 3, 5) == "KRW-AAA의 모의 회차가 모자랍니다(3/5)"
+    assert live_block_not_enough_rounds("KRW-AAA", 3, 5) == "KRW-AAA의 모의 회차가 모자라요(3/5)"
     assert live_block_budget_too_big(D("1200000.9"), D("1000000")) == (
-        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 1,200,000원, 합 1,000,000원)"
+        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요(예산 1,200,000원, 합 1,000,000원)"
     )
 
 

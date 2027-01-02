@@ -9,8 +9,8 @@ from coin_report_trader.ui.info_icon import InfoIcon
 
 # 명세 2절의 글. 앱의 상수를 가져오지 않고 명세의 글자를 그대로 쓴다.
 TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
-EMPTY_BODY = "이 화면은 아직 비어 있습니다."
-ADVICE = "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
+EMPTY_BODY = "이 화면은 아직 비어 있어요."
+ADVICE = "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요."
 OBJECT_NAMES = [
     "screen_status",
     "screen_paper",
@@ -36,7 +36,7 @@ FILLED_SCREENS = (
     ScreenId.HISTORY,
 )
 # 설계서 4.5: `actions` 없이 만든 창의 현황 자리는 "처음 설정 전"의 글 하나만 보인다.
-STATUS_BEFORE_SETUP = "처음 설정을 마치면 여기에 코인별 현황이 보입니다."
+STATUS_BEFORE_SETUP = "처음 설정을 마치면 여기에 코인별 현황이 보여요."
 
 
 def _texts(widget) -> list[str]:

@@ -31,9 +31,9 @@ from coin_report_trader.core.trade import (
     TradeSettings,
 )
 
-TEXT_REQUIRED = "이 값을 넣어야 합니다."
+TEXT_REQUIRED = "이 값을 넣어야 해요."
 TEXT_POSITIVE = "0보다 큰 값을 넣으세요."
-TEXT_STOP_RATIO = "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+TEXT_STOP_RATIO = "손절 비율은 0보다 크고 100%보다 작아야 해요."
 TEXT_TOLERABLE_LOSS = "0% 이상 100% 미만으로 넣으세요."
 TEXT_TOLERANCE = "0%에서 2% 사이로 넣으세요."
 TEXT_ORDER_INTERVAL = "1초에서 3,600초 사이로 넣으세요."
@@ -64,25 +64,25 @@ def coin_ratio_key(market: str) -> str:
 
 def text_ratio_sum(total: Decimal) -> str:
     shown = total.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
-    return f"코인별 투자 비율의 합이 100%여야 합니다(지금 {shown:f}%)."
+    return f"코인별 투자 비율의 합이 100%여야 해요(지금 {shown:f}%)."
 
 
 def text_first_floor(market: str, amount: Decimal, floor: Decimal) -> str:
     return (
         f"{coin_label(market)}: 첫 매수 금액({_won_down(amount)}원)이 "
-        f"하한({_won_up(floor)}원)보다 작습니다."
+        f"하한({_won_up(floor)}원)보다 작아요."
     )
 
 
 def text_add_floor(market: str, amount: Decimal, floor: Decimal) -> str:
     return (
         f"{coin_label(market)}: 추가 한 번의 금액({_won_down(amount)}원)이 "
-        f"최소 주문 금액의 1.1배({_won_up(floor)}원)보다 작습니다."
+        f"최소 주문 금액의 1.1배({_won_up(floor)}원)보다 작아요."
     )
 
 
 def text_over_coin_budget(market: str) -> str:
-    return f"첫 매수와 추가 한 번을 합친 금액이 {coin_label(market)}의 예산보다 큽니다."
+    return f"첫 매수와 추가 한 번을 합친 금액이 {coin_label(market)}의 예산보다 커요."
 
 
 def check_trade_settings(

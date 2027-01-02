@@ -10,7 +10,7 @@ from coin_report_trader.ui import info_icon as info_icon_module
 from coin_report_trader.ui import theme
 from coin_report_trader.ui.info_icon import BULLET, InfoIcon, info_text, tooltip_html
 
-TIP = "봉 통계를 셈할 봉의 단위와 개수입니다."
+TIP = "시세 통계를 셈할 봉의 단위와 개수예요."
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def host(qapp):
     widget.deleteLater()
 
 
-def _icon(host: QWidget, text: str = TIP, title: str = "봉 단위*") -> InfoIcon:
+def _icon(host: QWidget, text: str = TIP, title: str = "시세 단위*") -> InfoIcon:
     icon = InfoIcon(title, text, "someInfo", host)
     icon.move(10, 10)
     host.show()
@@ -41,7 +41,7 @@ def test_the_icon_is_16_by_16_and_in_the_tab_order(host):
 def test_the_tooltip_and_the_screen_reader_description_are_the_same_text(host):
     icon = _icon(host)
     assert icon.toolTip() == icon.accessibleDescription() == TIP
-    assert icon.accessibleName() == "봉 단위* 설명"
+    assert icon.accessibleName() == "시세 단위* 설명"
     icon.set_info("바뀐 글", "다른 제목")
     assert icon.toolTip() == icon.accessibleDescription() == "바뀐 글"
     assert icon.accessibleName() == "다른 제목 설명"

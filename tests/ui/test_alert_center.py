@@ -53,18 +53,18 @@ TITLES = {
 }
 DELETE_TITLE = "알림을 지울까요?"
 DELETE_BODY = (
-    "이 알림 한 줄을 지웁니다. 지운 알림은 되살릴 수 없습니다. "
-    "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남습니다."
+    "이 알림 한 줄을 지워요. 지운 알림은 되살릴 수 없어요. "
+    "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남아요."
 )
 CLEAR_TITLE = "이 탭의 알림을 모두 지울까요?"
 WEBHOOK_DELETE_TITLE = "디스코드 웹후크 주소를 지울까요?"
-NOT_SET = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다."
-BAD_FORMAT = "디스코드 웹후크 주소의 형식이 아닙니다."
-SAVE_FAILED = "저장하지 못했습니다."
-DELETE_FAILED = "지우지 못했습니다. 저장된 주소는 그대로 남아 있습니다."
-SENDING = "확인용 글을 보내는 중입니다."
-SENT = "확인용 글을 보냈습니다. 디스코드 채널을 확인하세요."
-TEST_FAILED = "확인용 글을 보내지 못했습니다."
+NOT_SET = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요."
+BAD_FORMAT = "디스코드 웹후크 주소의 형식이 아니에요."
+SAVE_FAILED = "저장하지 못했어요."
+DELETE_FAILED = "지우지 못했어요. 저장된 주소는 그대로 남아 있어요."
+SENDING = "확인용 글을 보내는 중이에요."
+SENT = "확인용 글을 보냈어요. 디스코드 채널을 확인하세요."
+TEST_FAILED = "확인용 글을 보내지 못했어요."
 
 
 def make_url() -> str:
@@ -186,7 +186,7 @@ def _alert(alert_id: int, category: AlertCategory = AlertCategory.TRADE, **chang
 
 def _detail(coin: str | None = "KRW-AAA") -> AlertDetail:
     return AlertDetail(
-        "봉 받기", coin, "네트워크 끊김", "연결이 끊어졌다", "다음 받는 때 다시 받습니다."
+        "봉 받기", coin, "네트워크 끊김", "연결이 끊어졌다", "다음 받는 때 다시 받아요."
     )
 
 
@@ -489,15 +489,15 @@ def test_a_line_shows_time_mode_coin_and_text(make_window):
     screen = _open(
         window,
         _view(
-            _alert(1, AlertCategory.ERROR, coin="KRW-AAA", text="봉 통계를 만들지 못했습니다."),
-            _alert(2, AlertCategory.ERROR, text="설정을 읽지 못했습니다."),
+            _alert(1, AlertCategory.ERROR, coin="KRW-AAA", text="봉 통계를 만들지 못했어요."),
+            _alert(2, AlertCategory.ERROR, text="설정을 읽지 못했어요."),
         ),
     )
     _tab(screen, AlertCategory.ERROR).click()
     assert _text(screen, "alertLine_1") == (
-        "2026-01-02 10:30 · 모의매매 · AAA: 봉 통계를 만들지 못했습니다."
+        "2026-01-02 10:30 · 모의매매 · AAA: 봉 통계를 만들지 못했어요."
     )
-    assert _text(screen, "alertLine_2") == "2026-01-02 10:30 · 모의매매: 설정을 읽지 못했습니다."
+    assert _text(screen, "alertLine_2") == "2026-01-02 10:30 · 모의매매: 설정을 읽지 못했어요."
 
 
 def test_the_coin_is_added_to_every_alert_that_has_one(make_window):
@@ -506,7 +506,7 @@ def test_the_coin_is_added_to_every_alert_that_has_one(make_window):
         window,
         _view(
             _alert(
-                1, AlertCategory.ERROR, code="A-29", coin="KRW-BBB", text="저장하지 못했습니다."
+                1, AlertCategory.ERROR, code="A-29", coin="KRW-BBB", text="저장하지 못했어요."
             ),
             _alert(2, AlertCategory.OTHER, code="A-30", coin="KRW-CCC", text="예상하지 못한 오류"),
         ),
@@ -563,7 +563,7 @@ def test_error_and_other_lines_unfold_and_fold_by_clicking(make_window, actions)
         "코인: AAA",
         "오류 이름: 네트워크 끊김",
         "내용: 연결이 끊어졌다",
-        "그 뒤에 한 일: 다음 받는 때 다시 받습니다.",
+        "그 뒤에 한 일: 다음 받는 때 다시 받아요.",
     ]
     _click_line(screen, 1)
     assert _text(screen, "alertDetail_1") is None
@@ -573,7 +573,7 @@ def test_error_and_other_lines_unfold_and_fold_by_clicking(make_window, actions)
         "단계: 봉 받기",
         "오류 이름: 네트워크 끊김",
         "내용: 연결이 끊어졌다",
-        "그 뒤에 한 일: 다음 받는 때 다시 받습니다.",
+        "그 뒤에 한 일: 다음 받는 때 다시 받아요.",
     ]
     assert actions.count("delete_alert") == 0
 
@@ -694,8 +694,8 @@ def test_clear_the_tab_counts_seen_and_unseen_alerts(make_window, actions):
     window.set_confirm_handler(cancel)
     clear.click()
     expected = (
-        "매매 알림 3건을 모두 지웁니다. 지운 알림은 되살릴 수 없습니다. "
-        "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남습니다."
+        "매매 알림 3건을 모두 지워요. 지운 알림은 되살릴 수 없어요. "
+        "보고서, 판단, 주문, 체결, 외부 변동의 기록과 디스코드로 이미 보낸 글은 그대로 남아요."
     )
     assert cancel.asked == [(CLEAR_TITLE, expected)]
     assert actions.count("clear_alerts") == 0
@@ -720,15 +720,15 @@ def test_delete_results_show_a_warning_only_when_failed_and_not_on_other_screens
 ):
     window = make_window(actions)
     screen = _open(window, _view(_alert(1)))
-    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했습니다."))
-    assert _text(screen, "alertDeleteMessage") == "지우지 못했습니다."
+    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했어요."))
+    assert _text(screen, "alertDeleteMessage") == "지우지 못했어요."
     assert _tone(screen, "alertDeleteMessage") == "warning"
     # 처음 설정과 설정 화면의 글은 바뀌지 않는다.
     assert _text(screen_widget(window, ScreenId.SETTINGS), "settingsMessage") is None
     assert _text(screen_widget(window, ScreenId.PAPER).setup, "firstSetupMessage") is None
     window.apply(SaveResult("alert_delete", ok=True))
     assert _text(screen, "alertDeleteMessage") is None
-    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했습니다."))
+    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했어요."))
     window.set_confirm_handler(Confirm(True))
     _find(screen, QPushButton, "alertDelete_1").click()
     assert _text(screen, "alertDeleteMessage") is None  # 다시 지우면 앞의 글은 지워진다.
@@ -744,11 +744,11 @@ def test_the_list_area_states(make_window):
     screen = _open(window)
     assert _text(screen, "alertListMessage") == "불러오는 중"
     window.apply(_view())
-    assert _text(screen, "alertListMessage") == "매매 알림이 없습니다."
+    assert _text(screen, "alertListMessage") == "매매 알림이 없어요."
     _tab(screen, AlertCategory.OTHER).click()
-    assert _text(screen, "alertListMessage") == "기타 알림이 없습니다."
+    assert _text(screen, "alertListMessage") == "기타 알림이 없어요."
     window.apply(_view(_alert(1), state=LoadState.FAILED))
-    assert _text(screen, "alertListMessage") == "알림을 읽지 못했습니다."
+    assert _text(screen, "alertListMessage") == "알림을 읽지 못했어요."
     assert _tone(screen, "alertListMessage") == "warning"
     assert not _find(screen, QPushButton, "alertClear").isEnabled()
     window.apply(_view(state=LoadState.LOADING))
@@ -767,7 +767,7 @@ def test_a_failed_alerts_view_removes_the_lines_of_the_chosen_tab(make_window):
     window.apply(_view(_alert(1), state=LoadState.FAILED))
     assert _rows(screen) == []
     assert screen.findChild(QWidget, "alertRow_1") is None
-    assert _text(screen, "alertListMessage") == "알림을 읽지 못했습니다."
+    assert _text(screen, "alertListMessage") == "알림을 읽지 못했어요."
 
 
 # --- 알림센터는 글 하나만 보이는 현황에서도 보인다 ---
@@ -996,7 +996,7 @@ def test_delete_the_address_asks_first(make_window, actions):
         (
             WEBHOOK_DELETE_TITLE,
             "보고서 알림의 디스코드 웹후크 주소를 지우면, "
-            "이 분류의 알림은 디스코드로 가지 않습니다.",
+            "이 분류의 알림은 디스코드로 가지 않아요.",
         )
     ]
     assert actions.count("delete_webhook") == 0
@@ -1084,8 +1084,8 @@ def test_the_retention_notices_are_next_to_the_retention_choice_of_both_screens(
         screen = screen_widget(window, screen_id)
         info = _find(screen, InfoIcon, f"{prefix}RetentionInfo")
         assert info.toolTip() == (
-            "• 생긴 때부터 고른 기간이 지난 알림은 영구히 지워집니다.\n"
-            "• 기간을 줄이면 새 기간이 지난 알림도 지워집니다."
+            "• 생긴 때부터 고른 기간이 지난 알림은 영구히 지워져요.\n"
+            "• 기간을 줄이면 새 기간이 지난 알림도 지워져요."
         )
         assert info.accessibleDescription() == info.toolTip()
         # 보관 기간의 제목 바로 뒤에 있다.
@@ -1110,9 +1110,9 @@ def test_no_forbidden_text_in_the_alert_center(make_window):
     window.apply(WebhookView(AlertCategory.TRADE, saved=False))
     center = _find(screen, QWidget, "alertCenter")
     texts = [label.text() for label in center.findChildren(QLabel)]
-    for word in ("유의", "아직 없습니다", "봉을 받지 못했습니다", "투자 자문", "비어 있습니다"):
+    for word in ("유의", "아직 없습니다", "시세를 받지 못했어요", "투자 자문", "비어 있어요"):
         assert not any(word in text for text in texts), word
-    assert "처음 설정을 마치면 여기에 코인별 현황이 보입니다." not in texts
+    assert "처음 설정을 마치면 여기에 코인별 현황이 보여요." not in texts
 
 
 def test_other_updates_and_odd_values_raise_nothing(make_window, actions):

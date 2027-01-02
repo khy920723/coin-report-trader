@@ -122,7 +122,7 @@ def test_g17_a_budget_above_the_krw_and_the_holdings_is_not_turned_on_and_the_re
     assert probe.shown == []  # SCR-06-9 없이
     assert live.rig.mode() == "paper"
     assert blocks(live)[-1] == (
-        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다"
+        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요"
         f"(예산 {budget:,}원, 합 {total:,}원)"
     )
     assert live.label("liveModeState") == "지금 모드: 모의매매"

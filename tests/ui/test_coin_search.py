@@ -180,7 +180,7 @@ def test_no_match_says_so_and_clearing_the_text_shows_every_line(screen):
     _window, found, area = screen
     _search(found, area).setText("없는코인")
     assert _shown(found) == set()
-    assert _no_match_shown(found, area) == "찾는 코인이 없습니다."
+    assert _no_match_shown(found, area) == "찾는 코인이 없어요."
     _search(found, area).setText("")
     assert _shown(found) == ALL
     assert _no_match_shown(found, area) is None
@@ -228,7 +228,7 @@ def test_a_new_list_keeps_the_text_and_filters_again_with_it(screen):
     assert _no_match_shown(found, area) is None
     window.apply(MarketsView(LoadState.READY, (Market("KRW-ZZ", "제트", False),)))
     assert _shown(found) == set()
-    assert _no_match_shown(found, area) == "찾는 코인이 없습니다."
+    assert _no_match_shown(found, area) == "찾는 코인이 없어요."
 
 
 @pytest.mark.parametrize(

@@ -101,7 +101,7 @@ def _view(count: int, category: AlertCategory = AlertCategory.ERROR) -> AlertsVi
         _alert(
             i,
             category,
-            detail=AlertDetail("봉 받기", "KRW-AAA", "끊김", "연결이 끊어졌다", "다시 받습니다."),
+            detail=AlertDetail("봉 받기", "KRW-AAA", "끊김", "연결이 끊어졌다", "다시 받아요."),
         )
         for i in range(1, count + 1)
     ]

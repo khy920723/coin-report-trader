@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
 
 from coin_report_trader.core import (
     BAR_STATS_TITLES,
-    CANDLE_UNIT_TITLES,
     INSUFFICIENT_TEXT,
     SCREEN_TITLES,
     BarStats,
@@ -307,7 +306,7 @@ class CoinCard(Card):
 
     `objectName`(`<m>`은 마켓 코드): `statusCoin_<m>`(카드), `statusCoinName_<m>`(코인 글),
     `statusCoinNote_<m>`(값 자리의 글), `statusCoinRetry_<m>`("다시 시도"),
-    `statusCoinStatsHeader_<m>`(첫 줄 "60분봉 200개"), `statusCoinDisclaimer_<m>`(첫 줄 옆 'ⓘ'.
+    `statusCoinStatsHeader_<m>`(첫 줄 "시세 200개"), `statusCoinDisclaimer_<m>`(첫 줄 옆 'ⓘ'.
     툴팁이 보장 아님 글), `statusCoinStats_<m>`(다섯 요소 묶음. 흐리게 남기면 `isEnabled()`가 거짓),
     `statusCoinStatsRow_<m>_<0~4>`(요소 한 줄 "이름 값". 이름은 왼쪽 보조 글, 값은 오른쪽 맞춤),
     `statusCoinIncomplete_<m>`.
@@ -413,11 +412,10 @@ class CoinCard(Card):
         self._stats_header.setEnabled(not look.dim)
         self._info.setVisible(look.disclaimer)
         if stats is not None and look.values:
-            unit_title = CANDLE_UNIT_TITLES[stats.unit]
             header = (
-                stats_short_header_text(unit_title, stats.bar_count, stats.requested_count)
+                stats_short_header_text(stats.bar_count, stats.requested_count)
                 if is_short(stats)
-                else stats_header_text(unit_title, stats.requested_count)
+                else stats_header_text(stats.requested_count)
             )
             self._stats_header.setText(header)
             self._info.set_info(INDICATOR_DISCLAIMER, header)
@@ -431,10 +429,10 @@ class CoinCard(Card):
 class StatsPanel(Card):
     """봉 통계 카드(설계서 4.2의 8, M1 명세 3.14.5, 3.14.7): 제목과 'ⓘ', 코인 고르기, 표.
 
-    `objectName`: `statusStats`(카드), `statusStatsTitle`(제목 "봉 통계"),
+    `objectName`: `statusStats`(카드), `statusStatsTitle`(제목 "시세 통계"),
     `statusStatsDisclaimer`(제목 옆 'ⓘ'. 툴팁이 보장 아님 글), `statusStatsCoin`(코인 고르기
     `QComboBox`. 글은 코인 글, 현재 값은 마켓 코드가 아니라 인덱스), `statusStatsNote`(표 자리의
-    글), `statusStatsSummary`(표 위 "60분봉 · 고른 개수 200개"), `statusStatsTable`(표 묶음. 흐리게
+    글), `statusStatsSummary`(표 위 "시세 200개"), `statusStatsTable`(표 묶음. 흐리게
     남기면 `isEnabled()`가 거짓), `statusStatsHeader_<0~1>`(머리 칸 "항목", "값". 보조 글),
     `statusStatsCell_<줄 0~12>_<칸 0~1>`(칸. 칸 0은 항목, 칸 1은 값, 오른쪽 맞춤),
     `statusStatsFetched`("마지막으로 받은 때"), `statusStatsIncomplete`,
@@ -534,7 +532,7 @@ class StatsPanel(Card):
         self._summary.setVisible(look.values and stats is not None)
         if stats is not None and look.values:
             self._summary.setText(
-                stats_summary_text(CANDLE_UNIT_TITLES[stats.unit], stats.requested_count)
+                stats_summary_text(stats.requested_count)
             )
             for cells, column, (name, value) in zip(
                 self._cells, (c for c, _ in _TABLE_ROWS), table_rows(stats), strict=True

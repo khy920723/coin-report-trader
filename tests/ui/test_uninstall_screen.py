@@ -123,14 +123,14 @@ def test_the_button_is_dim_with_a_reason_when_the_settings_cannot_be_read(window
     select_screen(window, ScreenId.SETTINGS)
     screen = screen_widget(window, ScreenId.SETTINGS)
     assert not _button(screen).isEnabled()
-    assert _reason(screen).text() == "설정을 읽지 못했습니다."
+    assert _reason(screen).text() == "설정을 읽지 못했어요."
     assert not _reason(screen).isHidden()
 
 
 def test_the_button_is_dim_with_a_reason_when_the_uninstaller_is_missing(window):
     screen = _settings(window, uninstall_block=UninstallBlock.NO_UNINSTALLER)
     assert not _button(screen).isEnabled()
-    assert _reason(screen).text() == "지우기 파일을 찾지 못했습니다."
+    assert _reason(screen).text() == "지우기 파일을 찾지 못했어요."
 
 
 @pytest.mark.parametrize(
@@ -151,10 +151,10 @@ def test_a_live_block_keeps_the_button_on_shows_the_reason_and_opens_the_blocked
 
 def test_the_block_texts_are_the_ones_of_the_spec():
     assert UNINSTALL_BLOCK_TEXTS[UninstallBlock.LIVE_ON] == (
-        "실거래가 켜져 있습니다. 실거래를 끈 뒤(멈춤 상태에서 매매(실거래) 메뉴) 지울 수 있습니다."
+        "실거래가 켜져 있어요. 실거래를 끈 뒤(멈춤 상태에서 매매(실거래) 메뉴) 지울 수 있어요."
     )
     assert UNINSTALL_BLOCK_TEXTS[UninstallBlock.LIVE_ORDERS_OPEN] == (
-        "걸린 실거래 주문이 있습니다. 업비트에서 확인하거나 앱에서 처리한 뒤 지울 수 있습니다."
+        "걸린 실거래 주문이 있어요. 업비트에서 확인하거나 앱에서 처리한 뒤 지울 수 있어요."
     )
 
 
@@ -265,8 +265,8 @@ def test_the_confirm_window_has_a_default_cancel_and_a_delete_button(qapp):
 def test_the_confirm_window_has_no_advice_or_return_promise(qapp):
     box = build_uninstall_box(None, PROGRAM, DATA)
     text = " ".join(label.text() for label in box.findChildren(QLabel))
-    assert "투자 자문이 아닙니다" in text
-    assert "손절이 동작하지 않습니다" in text
+    assert "투자 자문이 아니에요" in text
+    assert "손절이 동작하지 않아요" in text
     for word in ("수익을 보장", "사세요", "파세요"):
         assert word not in text
     box.deleteLater()
@@ -274,7 +274,7 @@ def test_the_confirm_window_has_no_advice_or_return_promise(qapp):
 
 def test_the_blocked_window_has_one_ok_button_and_the_reason(qapp):
     box = build_uninstall_blocked_box(None, core_texts.UNINSTALL_BLOCK_LIVE_ORDERS)
-    assert box.windowTitle() == "지금은 지울 수 없습니다"
+    assert box.windowTitle() == "지금은 지울 수 없어요"
     assert box.text() == core_texts.UNINSTALL_BLOCK_LIVE_ORDERS
     buttons = box.findChildren(QPushButton)
     assert [b.text() for b in buttons] == ["확인"]

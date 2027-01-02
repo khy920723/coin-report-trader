@@ -147,9 +147,9 @@ def error_version_out_of_range(version: str) -> str:
     return f"버전 범위 밖({version})"
 
 
-AI_MARK_TEXT: Final = "AI가 쓴 글입니다. 틀릴 수 있습니다."
+AI_MARK_TEXT: Final = "AI가 쓴 글이에요. 틀릴 수 있어요."
 """보고서의 AI 표시(설계서 5.2의 4, 10절)."""
-REPORT_UNREADABLE: Final = "보고서를 읽지 못했습니다."
+REPORT_UNREADABLE: Final = "보고서를 읽지 못했어요."
 
 
 # --- 알림의 글(앞에 코인을 붙이지 않은 글) ---
@@ -233,27 +233,27 @@ AFTER_ERROR_PAUSE: Final = "오류 멈춤에 들어갔습니다. 지금 손절�
 """3단계: A-30의 "그 뒤에 한 일"이고, A-29의 단계 글 뒤에 이은 글이다(M3 명세 3.10.2, 3.14.1)."""
 
 # --- 화면의 글 ---
-WEBHOOK_BAD_FORMAT: Final = "디스코드 웹후크 주소의 형식이 아닙니다."
-WEBHOOK_NOT_SET: Final = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다."
-WEBHOOK_SAVE_FAILED: Final = "저장하지 못했습니다."
-WEBHOOK_DELETE_FAILED: Final = "지우지 못했습니다. 저장된 주소는 그대로 남아 있습니다."
-TEST_SENDING: Final = "확인용 글을 보내는 중입니다."
-TEST_SENT: Final = "확인용 글을 보냈습니다. 디스코드 채널을 확인하세요."
-TEST_FAILED: Final = "확인용 글을 보내지 못했습니다."
+WEBHOOK_BAD_FORMAT: Final = "디스코드 웹후크 주소의 형식이 아니에요."
+WEBHOOK_NOT_SET: Final = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요."
+WEBHOOK_SAVE_FAILED: Final = "저장하지 못했어요."
+WEBHOOK_DELETE_FAILED: Final = "지우지 못했어요. 저장된 주소는 그대로 남아 있어요."
+TEST_SENDING: Final = "확인용 글을 보내는 중이에요."
+TEST_SENT: Final = "확인용 글을 보냈어요. 디스코드 채널을 확인하세요."
+TEST_FAILED: Final = "확인용 글을 보내지 못했어요."
 TEST_MESSAGE_PREFIX: Final = "[Coin Report Trader] 확인용 글"
 """확인용 글의 정해진 첫머리. 가짜 디스코드가 이것으로 알림과 확인용 글을 가른다."""
 
 SETTINGS_COIN_NOT_LISTED: Final = (
-    "코인 목록에 없는 코인이 있어 저장하지 않았습니다. 코인 목록을 다시 받은 뒤 저장하세요."
+    "코인 목록에 없는 코인이 있어 저장하지 않았어요. 코인 목록을 다시 받은 뒤 저장하세요."
 )
-CANDLES_LOADING: Final = "봉을 받는 중입니다."
-MARKETS_LOADING: Final = "코인 목록을 불러오는 중입니다."
-MARKETS_FAILED: Final = "코인 목록을 받지 못했습니다. 네트워크를 확인한 뒤 다시 시도하세요."
-SETTINGS_UNREADABLE: Final = "설정을 읽지 못했습니다. 60분마다 다시 읽습니다."
-SETTINGS_SAVED: Final = "저장했습니다."
-SETTINGS_SAVE_FAILED: Final = "저장하지 못했습니다."
-AUTOSTART_REGISTER_FAILED: Final = "시작 앱에 등록하지 못했습니다."
-AUTOSTART_REMOVE_FAILED: Final = "시작 앱에서 지우지 못했습니다."
+CANDLES_LOADING: Final = "시세를 받는 중이에요."
+MARKETS_LOADING: Final = "코인 목록을 불러오는 중이에요."
+MARKETS_FAILED: Final = "코인 목록을 받지 못했어요. 네트워크를 확인한 뒤 다시 시도하세요."
+SETTINGS_UNREADABLE: Final = "설정을 읽지 못했어요. 60분마다 다시 읽어요."
+SETTINGS_SAVED: Final = "저장했어요."
+SETTINGS_SAVE_FAILED: Final = "저장하지 못했어요."
+AUTOSTART_REGISTER_FAILED: Final = "시작 앱에 등록하지 못했어요."
+AUTOSTART_REMOVE_FAILED: Final = "시작 앱에서 지우지 못했어요."
 
 
 def kst_time_text(moment: datetime) -> str:
@@ -294,12 +294,12 @@ def kst_when_text(moment: datetime, now: datetime | None) -> str:
 
 def blocked_candles_text(time_text: str) -> str:
     """차단 중에 현황 화면의 "다시 시도"를 눌렀을 때(M1 명세 2의 3)."""
-    return f"거래소가 잠시 요청을 막았습니다. {time_text} 뒤에 다시 받습니다."
+    return f"거래소가 잠시 요청을 막았어요. {time_text} 뒤에 다시 받아요."
 
 
 def blocked_markets_text(time_text: str) -> str:
     """차단 중에 코인 목록의 "다시 시도"를 눌렀을 때(설계서 3.4)."""
-    return f"거래소가 잠시 요청을 막았습니다. {time_text} 뒤에 다시 시도할 수 있습니다."
+    return f"거래소가 잠시 요청을 막았어요. {time_text} 뒤에 다시 시도할 수 있어요."
 
 
 # --- 3단계: 매매 알림과 보고서의 주문 글(M3 명세 3.14.1, 3.14.2, 3.17.3) ---
@@ -390,7 +390,7 @@ STARTING_STOP_CHECK: Final = "켜는 중: 손절 점검"
 """상태 띠의 켜는 중 칸(M3 명세 2의 3, `TradeStatusView.starting_step`)."""
 STOP_ONLY_LEFT: Final = "매도 주문을 다시 걸지 못했습니다. 다음 회차까지 손절만 남습니다."
 """손절만 남음의 덧붙임(M3 명세 3.14.1)."""
-BELOW_STOP_PRICE_UNREAD: Final = "현재가를 읽지 못해 확인하지 못했습니다. 다시 저장하세요."
+BELOW_STOP_PRICE_UNREAD: Final = "현재가를 읽지 못해 확인하지 못했어요. 다시 저장하세요."
 """손절선 아래인 보유를 보려다 현재가를 읽지 못함(M3 명세 3.11.4)."""
 
 
@@ -398,18 +398,18 @@ BELOW_STOP_PRICE_UNREAD: Final = "현재가를 읽지 못해 확인하지 못했
 SETUP_PER_COIN_LABEL: Final = "코인마다 따로 정하기"
 """단계 화면의 확인란(3.2.2)."""
 SETUP_SAME_FOR_ALL_TITLE: Final = "모든 코인에 같게 할까요?"
-SETUP_SAME_FOR_ALL_BODY: Final = "맨 위 코인의 값이 모든 코인에 쓰입니다."
+SETUP_SAME_FOR_ALL_BODY: Final = "맨 위 코인의 값이 모든 코인에 쓰여요."
 """코인마다 값이 다른 채 확인란을 끌 때의 확인 창(3.2.2). 단추는 "확인", "취소"(기본)다."""
-SETUP_EXAMPLE_NOTICE: Final = "예시 값이고 투자 판단이 아닙니다."
+SETUP_EXAMPLE_NOTICE: Final = "예시 값이고 투자 판단이 아니에요."
 """기본값 곁의 글(3.2.3)."""
 SETUP_COINS_INFO: Final = (
-    "코인은 1개에서 3개까지 고릅니다. 표를 누르면 고르고 다시 누르면 풉니다. 현재가, 전일대비,"
-    " 거래대금은 거래소 공개 시세에서 읽은 값입니다."
+    "코인은 1개에서 3개까지 골라요. 표를 누르면 고르고 다시 누르면 풀어요. 현재가, 전일대비,"
+    " 거래대금은 거래소 공개 시세에서 읽은 값이에요."
 )
 SETUP_BUDGET_INFO: Final = (
-    "예산은 고른 코인 전체의 매수 상한이고, 코인 예산은 예산 × 투자 비율입니다."
-    " 모의매매 가상 자금은 모의매매의 가상 원화이고 시작한 뒤에는 고칠 수 없습니다."
-    " 값은 예시 값이고 투자 판단이 아닙니다."
+    "예산은 고른 코인 전체의 매수 상한이고, 코인 예산은 예산 × 투자 비율이에요."
+    " 모의매매 가상 자금은 모의매매의 가상 원화이고 시작한 뒤에는 고칠 수 없어요."
+    " 값은 예시 값이고 투자 판단이 아니에요."
 )
 """S1과 S2의 'ⓘ'(3.2.3)."""
 TEXT_BUDGET_RANGE: Final = "100,000원에서 100,000,000원 사이로 넣으세요."
@@ -425,26 +425,26 @@ def _won(amount: Decimal) -> str:
 
 def text_min_budget_hint(amount: Decimal) -> str:
     """S2의 예산 칸과 S3의 매수 비율 칸 곁의 글(3.5.2). 최소 예산을 셈한 때만 보인다."""
-    return f"이 값으로 시작하려면 예산이 {_won(amount)}원 이상이어야 합니다."
+    return f"이 값으로 시작하려면 예산이 {_won(amount)}원 이상이어야 해요."
 
 
 def text_min_budget_error(amount: Decimal) -> str:
     """예산이 최소 예산보다 작을 때 칸 아래의 글(3.5.2. `error` 토큰의 색)."""
-    return f"지금 고른 코인과 비율로는 예산이 {_won(amount)}원 이상이어야 합니다."
+    return f"지금 고른 코인과 비율로는 예산이 {_won(amount)}원 이상이어야 해요."
 
 
 MODEL_PROFILE_INFO: Final[Mapping[ModelProfile, str]] = MappingProxyType(
     {
         ModelProfile.BALANCED: (
-            "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 씁니다."
+            "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 써요."
         ),
-        ModelProfile.SAVER: "절약형: 한도를 아끼는 구성입니다.",
-        ModelProfile.PRECISE: "정밀형: 판별에 더 무거운 모델을 씁니다.",
-        ModelProfile.CUSTOM: "사용자 지정: 네 칸의 모델과 노력을 직접 고른 값입니다.",
+        ModelProfile.SAVER: "절약형: 한도를 아끼는 구성이에요.",
+        ModelProfile.PRECISE: "정밀형: 판별에 더 무거운 모델을 써요.",
+        ModelProfile.CUSTOM: "사용자 지정: 네 칸의 모델과 노력을 직접 고른 값이에요.",
     }
 )
 """구성 고르기의 'ⓘ'에 한 줄씩(3.6). 앞의 셋은 명세의 글이고 '사용자 지정'의 글은 3번이 정했다."""
-MODEL_PROFILE_CUSTOMIZED: Final = "칸을 바꿔서 '사용자 지정'이 되었습니다."
+MODEL_PROFILE_CUSTOMIZED: Final = "칸을 바꿔서 '사용자 지정'이 되었어요."
 """칸을 하나라도 바꿔 구성이 '사용자 지정'으로 바뀔 때의 글(3.6. 3번이 정한 초안, 7절의 4)."""
 
 
@@ -464,47 +464,47 @@ UNINSTALL_TITLE: Final = "프로그램을 지울까요?"
 UNINSTALL_ACTION: Final = "지우기"
 UNINSTALL_CANCEL: Final = "취소"
 UNINSTALL_NOTICE: Final = (
-    "이 프로그램이 지워지면 손절이 동작하지 않습니다. 이 프로그램은 투자 자문이 아닙니다. "
-    "AI 판단은 틀릴 수 있습니다."
+    "이 프로그램이 지워지면 손절이 동작하지 않아요. 이 프로그램은 투자 자문이 아니에요. "
+    "AI 판단은 틀릴 수 있어요."
 )
 UNINSTALL_DATA_CHECK: Final = (
-    "자료도 지우기(자료 폴더를 휴지통으로 보냅니다. 휴지통을 비우기 전에는 되돌릴 수 있습니다)"
+    "자료도 지우기(자료 폴더를 휴지통으로 보내요. 휴지통을 비우기 전에는 되돌릴 수 있어요)"
 )
 UNINSTALL_DATA_EXTRA: Final = (
-    "자료 폴더를 지우면 이 PC의 설정, 거래·보고서 기록, 센 모의 회차가 없어집니다."
+    "자료 폴더를 지우면 이 PC의 설정, 거래·보고서 기록, 센 모의 회차가 없어져요."
 )
-UNINSTALL_LIVE_ACK: Final = "위 내용을 확인했습니다."
+UNINSTALL_LIVE_ACK: Final = "위 내용을 확인했어요."
 UNINSTALL_LIVE_ON_LINE: Final = (
-    "실거래가 켜진 채로 이 프로그램이 꺼져 있습니다. 거래소에 걸린 주문과 보유는 그대로 남고 "
-    "손절이 없습니다. 업비트에서 직접 확인하세요."
+    "실거래가 켜진 채로 이 프로그램이 꺼져 있어요. 거래소에 걸린 주문과 보유는 그대로 남고 "
+    "손절이 없어요. 업비트에서 직접 확인하세요."
 )
 UNINSTALL_SETTINGS_UNREAD_LINE: Final = (
-    "저장된 설정을 읽지 못했습니다. 실거래가 켜져 있었다면 업비트에서 직접 확인하세요."
+    "저장된 설정을 읽지 못했어요. 실거래가 켜져 있었다면 업비트에서 직접 확인하세요."
 )
-UNINSTALL_BLOCKED_TITLE: Final = "지금은 지울 수 없습니다"
+UNINSTALL_BLOCKED_TITLE: Final = "지금은 지울 수 없어요"
 UNINSTALL_BLOCKED_OK: Final = "확인"
 UNINSTALL_BLOCK_LIVE_ON: Final = (
-    "실거래가 켜져 있습니다. 실거래를 끈 뒤(멈춤 상태에서 매매(실거래) 메뉴) 지울 수 있습니다."
+    "실거래가 켜져 있어요. 실거래를 끈 뒤(멈춤 상태에서 매매(실거래) 메뉴) 지울 수 있어요."
 )
 UNINSTALL_BLOCK_LIVE_ORDERS: Final = (
-    "걸린 실거래 주문이 있습니다. 업비트에서 확인하거나 앱에서 처리한 뒤 지울 수 있습니다."
+    "걸린 실거래 주문이 있어요. 업비트에서 확인하거나 앱에서 처리한 뒤 지울 수 있어요."
 )
-UNINSTALL_BLOCK_UNREADABLE: Final = "설정을 읽지 못했습니다."
-UNINSTALL_BLOCK_NO_UNINSTALLER: Final = "지우기 파일을 찾지 못했습니다."
+UNINSTALL_BLOCK_UNREADABLE: Final = "설정을 읽지 못했어요."
+UNINSTALL_BLOCK_NO_UNINSTALLER: Final = "지우기 파일을 찾지 못했어요."
 UNINSTALL_INFO: Final = (
-    "이 프로그램을 지웁니다. 자료 폴더(설정과 기록)는 남길 수 있습니다. 지우기 전에 확인 창이 "
-    "뜹니다."
+    "이 프로그램을 지워요. 자료 폴더(설정과 기록)는 남길 수 있어요. 지우기 전에 확인 창이 "
+    "떠요."
 )
 UNINSTALL_BUTTON: Final = "프로그램 지우기…"
 UNINSTALL_START_FAILED: Final = (
-    "지우기 파일을 시작하지 못했습니다({}). 프로그램 폴더의 uninstall.exe를 직접 실행하세요."
+    "지우기 파일을 시작하지 못했어요({}). 프로그램 폴더의 uninstall.exe를 직접 실행하세요."
 )
 UNINSTALL_APP_RUNNING: Final = (
-    "Coin Report Trader가 켜져 있습니다. 앱의 설정 메뉴에서 '프로그램 지우기'를 누르거나, 앱을 "
+    "Coin Report Trader가 켜져 있어요. 앱의 설정 메뉴에서 '프로그램 지우기'를 누르거나, 앱을 "
     "끈 뒤 지우기 파일을 다시 실행하세요."
 )
 UNINSTALL_WAIT_TIMEOUT: Final = (
-    "앱이 아직 끝나지 않았습니다. 앱을 끈 뒤 지우기 파일을 다시 실행하세요."
+    "앱이 아직 끝나지 않았어요. 앱을 끈 뒤 지우기 파일을 다시 실행하세요."
 )
 UNINSTALL_RESULT_TITLE: Final = "프로그램 지우기 결과"
 UNINSTALL_RESULT_CLOSE: Final = "닫기"
@@ -512,32 +512,32 @@ UNINSTALL_RESULT_REMOVED: Final = "지운 것"
 UNINSTALL_RESULT_KEPT: Final = "남은 것"
 UNINSTALL_RESULT_FOLDER_NOTE: Final = "몇 초 뒤에도 폴더가 남아 있으면 직접 지우세요."
 UNINSTALL_DONE: Final = (
-    "프로그램을 지웠습니다. 프로그램 폴더는 이 창을 닫은 뒤 몇 초 안에 지워집니다. "
+    "프로그램을 지웠어요. 프로그램 폴더는 이 창을 닫은 뒤 몇 초 안에 지워져요. "
     "자료 폴더는 {}."
 )
-UNINSTALL_DATA_KEPT_WORD: Final = "남았습니다"
-UNINSTALL_DATA_TRASHED_WORD: Final = "휴지통으로 보냈습니다"
+UNINSTALL_DATA_KEPT_WORD: Final = "남았어요"
+UNINSTALL_DATA_TRASHED_WORD: Final = "휴지통으로 보냈어요"
 UNINSTALL_VAULT_FAILED: Final = (
-    "Windows 자격 증명 관리자의 항목을 지우지 못했습니다. 제어판의 자격 증명 관리자에서 이름이 "
+    "Windows 자격 증명 관리자의 항목을 지우지 못했어요. 제어판의 자격 증명 관리자에서 이름이 "
     "coin-report-trader인 항목을 직접 지우세요."
 )
 UNINSTALL_AUTOSTART_FAILED: Final = (
-    "시작 앱 등록을 지우지 못했습니다. 작업 관리자의 '시작 앱'에서 coin-report-trader를 끄세요."
+    "시작 앱 등록을 지우지 못했어요. 작업 관리자의 '시작 앱'에서 coin-report-trader를 끄세요."
 )
-UNINSTALL_AUTOSTART_OTHER_FOLDER: Final = "시작 앱 등록은 다른 폴더의 프로그램을 가리켜 남겼습니다."
+UNINSTALL_AUTOSTART_OTHER_FOLDER: Final = "시작 앱 등록은 다른 폴더의 프로그램을 가리켜 남겼어요."
 UNINSTALL_DATA_FAILED: Final = (
-    "자료 폴더를 휴지통으로 보내지 못했습니다. 폴더가 그대로 남았습니다. 필요하면 직접 지우세요."
+    "자료 폴더를 휴지통으로 보내지 못했어요. 폴더가 그대로 남았어요. 필요하면 직접 지우세요."
 )
-UNINSTALL_VAULT_REMOVED: Final = "Windows 자격 증명 관리자의 항목을 지웠습니다."
-UNINSTALL_AUTOSTART_REMOVED: Final = "시작 앱 등록을 지웠습니다."
-UNINSTALL_AUTOSTART_NONE: Final = "시작 앱 등록이 없었습니다."
-UNINSTALL_DATA_KEPT: Final = "자료 폴더는 그대로 두었습니다."
-UNINSTALL_DATA_REMOVED: Final = "자료 폴더를 휴지통으로 보냈습니다."
-UNINSTALL_PROGRAM_SCHEDULED: Final = "프로그램 폴더를 지우도록 맡겼습니다."
+UNINSTALL_VAULT_REMOVED: Final = "Windows 자격 증명 관리자의 항목을 지웠어요."
+UNINSTALL_AUTOSTART_REMOVED: Final = "시작 앱 등록을 지웠어요."
+UNINSTALL_AUTOSTART_NONE: Final = "시작 앱 등록이 없었어요."
+UNINSTALL_DATA_KEPT: Final = "자료 폴더는 그대로 두었어요."
+UNINSTALL_DATA_REMOVED: Final = "자료 폴더를 휴지통으로 보냈어요."
+UNINSTALL_PROGRAM_SCHEDULED: Final = "프로그램 폴더를 지우도록 맡겼어요."
 
 
 def text_uninstall_program_refused(reason: str) -> str:
-    return f"프로그램 폴더를 지우지 않았습니다({reason}). 폴더를 직접 지우세요."
+    return f"프로그램 폴더를 지우지 않았어요({reason}). 폴더를 직접 지우세요."
 
 
 def text_uninstall_removed_line(program_dir: str) -> str:
@@ -549,8 +549,8 @@ def text_uninstall_removed_line(program_dir: str) -> str:
 
 def text_uninstall_kept_line(data_dir: str) -> str:
     return (
-        f"자료 폴더({data_dir}. 설정, 기록, 보고서, 백업이 들어 있습니다. 아래 칸을 고르지 않으면 "
-        "남고, 이 프로그램을 다시 받아 쓰면 이어서 씁니다), 업비트 계정의 실제 잔고, 보유, 걸린 "
-        "주문(이 프로그램은 거래소의 것을 지우거나 팔거나 취소하지 않습니다), 업비트 사이트에 "
+        f"자료 폴더({data_dir}. 설정, 기록, 보고서, 백업이 들어 있어요. 아래 칸을 고르지 않으면 "
+        "남고, 이 프로그램을 다시 받아 쓰면 이어서 써요), 업비트 계정의 실제 잔고, 보유, 걸린 "
+        "주문(이 프로그램은 거래소의 것을 지우거나 팔거나 취소하지 않아요), 업비트 사이트에 "
         "만든 API 키(필요 없으면 업비트에서 직접 삭제하세요)."
     )
