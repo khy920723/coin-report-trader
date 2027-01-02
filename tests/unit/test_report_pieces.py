@@ -65,7 +65,7 @@ def test_a_report_alert_has_the_ai_mark_as_its_third_line() -> None:
         "AAA: 회차 3의 보고서를 받았습니다. 최종 판단: 오를 것.",
         AI_MARK_TEXT,
     ]
-    assert AI_MARK_TEXT == "AI가 쓴 글입니다. 틀릴 수 있습니다."
+    assert AI_MARK_TEXT == "AI가 쓴 글이에요. 틀릴 수 있어요."
 
 
 def test_the_other_categories_do_not_get_the_ai_mark() -> None:

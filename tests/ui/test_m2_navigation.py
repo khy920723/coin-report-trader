@@ -298,7 +298,7 @@ def test_the_unreadable_webhook_text_shows_only_for_a_view_marked_unreadable(win
     assert label.isHidden()
     window.apply(WebhookView(AlertCategory.TRADE, saved=False, unreadable=True))
     assert not label.isHidden()
-    assert label.text() == "주소를 읽지 못했습니다."
+    assert label.text() == "주소를 읽지 못했어요."
     assert label.property("tone") == "warning"
     window.apply(WebhookView(AlertCategory.TRADE, saved=False, unreadable=False))
     assert label.isHidden()

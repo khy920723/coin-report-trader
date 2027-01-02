@@ -56,9 +56,9 @@ from coin_report_trader.ui import current_screen
 D = Decimal
 READ_AT = "12:00에 읽음"
 """가짜 시계의 처음(한국 시간 12:00)에 읽은 값의 읽은 시각 글."""
-NO_KEY = "업비트 키가 없습니다"
-BEFORE_SETUP = "처음 설정을 마치면 계정을 볼 수 있습니다."
-BLOCKED_TEXT = "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않습니다."
+NO_KEY = "업비트 키가 없어요"
+BEFORE_SETUP = "처음 설정을 마치면 계정을 볼 수 있어요."
+BLOCKED_TEXT = "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않아요."
 EXCLUDED_EXAMPLE = "평가하지 못해 총자산에서 뺀 코인 1개 · 손익을 셈하지 못한 코인 2개"
 COLUMNS = (
     "코인",
@@ -530,7 +530,7 @@ def test_f30_a_failed_read_dims_the_last_values_and_raises_nothing(
     error_name = failure(live, monkeypatch)
     live.click("accountRefresh")
     assert account_message(live) == (
-        f"계정을 읽지 못했습니다(마지막으로 읽은 시각 12:00). {error_name}"
+        f"계정을 읽지 못했어요(마지막으로 읽은 시각 12:00). {error_name}"
     )
     message = live.find(QWidget, "accountMessage")
     assert message.property("tone") == "warning"
@@ -647,7 +647,7 @@ def test_f32_a_418_in_paper_trading_is_only_a_failed_read_and_makes_no_pause(
     before = trade_tables(live)
     ctrl(live, 6)
     # 읽은 적이 없으므로 시각은 "-"이고 값은 없다
-    assert account_message(live) == "계정을 읽지 못했습니다(마지막으로 읽은 시각 -). 일시 차단"
+    assert account_message(live) == "계정을 읽지 못했어요(마지막으로 읽은 시각 -). 일시 차단"
     assert not live.shown("accountSummary")
     assert refresh_enabled(live)
     assert rig.status().error_paused is False
@@ -673,7 +673,7 @@ def test_f32_a_418_in_live_trading_stops_the_next_engine_request_and_the_screen_
     rig.upbit.script(Reply(418, headers={"Retry-After": "120"}), method="GET", path="/v1/accounts")
     ctrl(live, 6)
     # 계정 화면은 읽기 실패의 모습이고 멈춤을 만들지 않는다
-    assert account_message(live) == "계정을 읽지 못했습니다(마지막으로 읽은 시각 -). 일시 차단"
+    assert account_message(live) == "계정을 읽지 못했어요(마지막으로 읽은 시각 -). 일시 차단"
     assert rig.status().error_paused is False
     assert "A-23" not in rig.codes()
     count = len(rig.upbit.requests)
@@ -782,7 +782,7 @@ def test_f33_failed_reads_leave_only_path_status_and_error_name_in_the_log(
         Reply(500, message="만든 오류 KRW-BBB 100000 132,000"), method="GET", path="/v1/accounts"
     )
     live.click("accountRefresh")
-    assert account_message(live) == "계정을 읽지 못했습니다(마지막으로 읽은 시각 12:00). 서버 오류"
+    assert account_message(live) == "계정을 읽지 못했어요(마지막으로 읽은 시각 12:00). 서버 오류"
     # 3. 예상하지 못한 예외(예외의 글에 금액, 코인 이름, 마켓이 들었다)
     real = live.rig.upbit.request
     raised: list[bool] = []
@@ -796,7 +796,7 @@ def test_f33_failed_reads_leave_only_path_status_and_error_name_in_the_log(
     monkeypatch.setattr(live.rig.upbit, "request", request)
     live.click("accountRefresh")
     assert account_message(live) == (
-        "계정을 읽지 못했습니다(마지막으로 읽은 시각 12:00). ZeroDivisionError"
+        "계정을 읽지 못했어요(마지막으로 읽은 시각 12:00). ZeroDivisionError"
     )
     log_text = caplog.text[caplog_before:]
     assert log_text.count("계정 화면의 읽기가 실패했습니다") == 3  # 쓴 것은 있다

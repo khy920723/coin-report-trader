@@ -46,15 +46,15 @@ CCC = Market("KRW-CCC", "가짜씨", caution=False)
 DDD = Market("KRW-DDD", "가짜디", caution=False)
 ALL = (AAA, BBB, CCC, DDD)
 
-LOADING_MARKETS = "코인 목록을 불러오는 중입니다."
-FAILED_MARKETS = "코인 목록을 받지 못했습니다. 네트워크를 확인한 뒤 다시 시도하세요."
-UNREADABLE = "설정을 읽지 못했습니다. 60분마다 다시 읽습니다."
+LOADING_MARKETS = "코인 목록을 불러오는 중이에요."
+FAILED_MARKETS = "코인 목록을 받지 못했어요. 네트워크를 확인한 뒤 다시 시도하세요."
+UNREADABLE = "설정을 읽지 못했어요. 60분마다 다시 읽어요."
 NOT_LISTED = (
-    "코인 목록에 없는 코인이 있어 저장하지 않았습니다. 코인 목록을 다시 받은 뒤 저장하세요."
+    "코인 목록에 없는 코인이 있어 저장하지 않았어요. 코인 목록을 다시 받은 뒤 저장하세요."
 )
-BLOCKED_AT_1030 = "거래소가 잠시 요청을 막았습니다. 10:30 뒤에 다시 시도할 수 있습니다."
+BLOCKED_AT_1030 = "거래소가 잠시 요청을 막았어요. 10:30 뒤에 다시 시도할 수 있어요."
 UNTIL_1030 = datetime(2026, 1, 1, 1, 30, tzinfo=UTC)  # 한국 시간 10:30
-BEFORE_SETUP = "처음 설정을 마치면 값을 고칠 수 있습니다."
+BEFORE_SETUP = "처음 설정을 마치면 값을 고칠 수 있어요."
 SHRINK_TITLE = "알림 보관 기간을 줄일까요?"
 
 
@@ -575,7 +575,7 @@ def test_first_setup_start_calls_save_settings_and_goes_to_status_when_saved(mak
     assert actions.last("save_settings") == ("save_settings", ("KRW-CCC", "KRW-AAA"), 30, True)
     assert confirm.asked == []  # 처음 설정에는 확인 창이 없다
     assert current_screen(window) is ScreenId.HELP  # 결과가 오기 전
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     assert current_screen(window) is ScreenId.STATUS
     window.apply(SettingsView(("KRW-CCC", "KRW-AAA"), 30, True))
     assert current_screen(window) is ScreenId.STATUS
@@ -589,7 +589,7 @@ def test_first_setup_goes_to_status_whichever_update_comes_first(make_window, ac
     _fill_and_start(first, "KRW-AAA")
     window.apply(SettingsView(("KRW-AAA",), 30, True))
     assert current_screen(window) is ScreenId.STATUS
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     assert current_screen(window) is ScreenId.STATUS
     assert _shown_text(_settings(window), "settingsMessage") is None
     assert actions.count("save_settings") == 1
@@ -597,7 +597,7 @@ def test_first_setup_goes_to_status_whichever_update_comes_first(make_window, ac
 
 @pytest.mark.parametrize(
     "message",
-    [NOT_LISTED, "저장하지 못했습니다."],
+    [NOT_LISTED, "저장하지 못했어요."],
 )
 def test_first_setup_failed_save_stays_and_shows_the_message_in_warning_color(
     make_window, actions, message
@@ -631,7 +631,7 @@ def test_first_setup_after_it_is_done_shows_the_texts_and_the_settings_button(ma
     assert not _find(first, QWidget, "firstSetupDonePanel").isHidden()
     assert (
         _find(first, QLabel, "firstSetupDone").text()
-        == "처음 설정을 마쳤습니다. 값은 설정 화면에서 고칩니다."
+        == "처음 설정을 마쳤어요. 값은 설정 화면에서 고쳐요."
     )
     # 10의 꼭 읽을 글은 그대로 보인다.
     assert not _find(first, QWidget, "firstSetupNotices").isHidden()
@@ -649,20 +649,20 @@ def test_first_setup_read_first_texts_are_the_design_texts(make_window):
     assert _find(first, QLabel, "firstSetupNoticesTitle").text() == "꼭 읽을 글"
     assert _tip(first, "firstSetupNoticesInfo") == "\n".join(
         (
-            "• 이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다.",
-            "• PC가 꺼져 있으면 손절이 없습니다.",
-            "• 이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
-            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다.",
-            "• 주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다.",
-            "• 프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다. "
-            "인터넷이 끊긴 동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않습니다"
-            "(알림센터에서 봅니다).",
-            "• 디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다"
+            "• 이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요.",
+            "• PC가 꺼져 있으면 손절이 없어요.",
+            "• 이 프로그램은 PC의 절전을 막지 않아요. 절전 중에는 판단과 손절이 멈춰요. "
+            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돌아요.",
+            "• 주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문해요.",
+            "• 프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않아요. "
+            "인터넷이 끊긴 동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않아요"
+            "(알림센터에서 봐요).",
+            "• 디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요"
             "(오류 알림의 주소가 비어 있으면 오류 멈춤의 "
-            '"지금 손절이 동작하지 않음"도 가지 않습니다).',
-            "• 개인용입니다. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, "
-            "자기 책임으로 씁니다. 아무것도 보증하지 않습니다. 팔거나 돈을 받고 넘기지 않습니다.",
-            "• 앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠집니다.",
+            '"지금 손절이 동작하지 않음"도 가지 않아요).',
+            "• 개인용이에요. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, "
+            "자기 책임으로 써요. 아무것도 보증하지 않아요. 팔거나 돈을 받고 넘기지 않아요.",
+            "• 앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠져요.",
         )
     )
     for old in ("screenNotice", "noticeDiscordOffline", "noticeDiscordNoAddress"):
@@ -672,12 +672,12 @@ def test_first_setup_read_first_texts_are_the_design_texts(make_window):
     assert names == ["firstSetupNoticesTitle", "firstSetupNoticesInfo", "firstSetupRead"]
     # 이 마일스톤에 없는 글과 칸은 없다.
     texts = [label.text() for label in first.findChildren(QLabel)]
-    assert not any("모의매매를 시작합니다" in text for text in texts)
-    assert not any("손절" in text and "없습니다" in text for text in texts)
+    assert not any("모의매매를 시작해요" in text for text in texts)
+    assert not any("손절" in text and "없어요" in text for text in texts)
     # "꼭 읽을 글을 읽었습니다"는 S9에 있다(처음 설정 명세 3.2.1).
     read = first.findChild(QCheckBox, "firstSetupRead")
     assert read is not None
-    assert read.text() == "꼭 읽을 글을 읽었습니다"
+    assert read.text() == "꼭 읽을 글을 읽었어요"
     assert not read.isChecked()
 
 
@@ -693,8 +693,8 @@ def test_retention_choice_has_three_options_and_the_two_notices(make_window, pre
         assert _days(screen, prefix) is None  # 설정을 마치기 전에는 채우지 않는다
     # 두 글은 제목 옆 'ⓘ'의 툴팁이고, 옛 글 라벨은 없다(M1 명세 3.14.6).
     assert _tip(screen, f"{prefix}RetentionInfo") == (
-        "• 생긴 때부터 고른 기간이 지난 알림은 영구히 지워집니다.\n"
-        "• 기간을 줄이면 새 기간이 지난 알림도 지워집니다."
+        "• 생긴 때부터 고른 기간이 지난 알림은 영구히 지워져요.\n"
+        "• 기간을 줄이면 새 기간이 지난 알림도 지워져요."
     )
     assert screen.findChild(QLabel, f"{prefix}RetentionNoticeKeep") is None
     assert screen.findChild(QLabel, f"{prefix}RetentionNoticeShorten") is None
@@ -715,7 +715,7 @@ def test_settings_screen_shows_the_saved_values_selected(make_window, actions):
     assert _button(settings, "settingsSave").isEnabled()
     # 안내 글('ⓘ')과 되돌리기가 있다(M2 명세 3.12.2).
     assert _button(settings, "settingsRevert").text() == "되돌리기"
-    assert _tip(settings, "settingsIntroInfo") == "값을 고친 뒤 저장을 누르면 적용됩니다."
+    assert _tip(settings, "settingsIntroInfo") == "값을 고친 뒤 저장을 누르면 적용돼요."
 
 
 def test_settings_save_calls_save_settings_with_first_setup_false(make_window, actions):
@@ -749,11 +749,11 @@ def test_settings_saved_message_shows_and_goes_away_and_survives_the_new_view(
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
     # 어느 차례로 와도 "저장했습니다."가 곧바로 지워지지 않는다.
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _shown_text(settings, "settingsMessage") == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert _shown_text(settings, "settingsMessage") == "저장했어요."
     assert _tone(settings, "settingsMessage") == "normal"
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 90, True))
-    assert _shown_text(settings, "settingsMessage") == "저장했습니다."
+    assert _shown_text(settings, "settingsMessage") == "저장했어요."
     assert current_screen(window) is ScreenId.SETTINGS
     let_the_timer_run_out()
     assert _shown_text(settings, "settingsMessage") is None
@@ -761,8 +761,8 @@ def test_settings_saved_message_shows_and_goes_away_and_survives_the_new_view(
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 90, True))
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert _shown_text(settings, "settingsMessage") == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert _shown_text(settings, "settingsMessage") == "저장했어요."
     assert current_screen(window) is ScreenId.SETTINGS
     let_the_timer_run_out()
     assert _shown_text(settings, "settingsMessage") is None
@@ -770,7 +770,7 @@ def test_settings_saved_message_shows_and_goes_away_and_survives_the_new_view(
 
 @pytest.mark.parametrize(
     "message",
-    [NOT_LISTED, "저장하지 못했습니다."],
+    [NOT_LISTED, "저장하지 못했어요."],
 )
 def test_the_saved_timer_does_not_clear_a_later_warning(make_window, actions, monkeypatch, message):
     monkeypatch.setattr(main_window_module, "SAVED_MESSAGE_MS", 50)
@@ -779,7 +779,7 @@ def test_the_saved_timer_does_not_clear_a_later_warning(make_window, actions, mo
     timer = window._saved_timer
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     assert timer.isActive()
     # 시간 안에 다시 저장했는데 거절이나 실패가 왔다.
     _button(settings, "settingsSave").click()
@@ -797,11 +797,11 @@ def test_the_saved_timer_does_not_clear_a_warning_that_replaced_the_saved_text(
     settings = _ready_settings(window)
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     # 다시 저장하지 않고 거짓 결과가 먼저 와도(차례가 어긋나도) 경고 글은 남는다.
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
     window._saved_timer.timeout.emit()
-    assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
+    assert _shown_text(settings, "settingsMessage") == "저장하지 못했어요."
 
 
 def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_values(
@@ -817,8 +817,8 @@ def test_settings_failed_save_shows_the_message_in_warning_color_and_keeps_the_v
     assert _shown_text(settings, "settingsMessage") == NOT_LISTED
     assert _tone(settings, "settingsMessage") == "warning"
     assert _days(settings, "settings") == 7
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
-    assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
+    assert _shown_text(settings, "settingsMessage") == "저장하지 못했어요."
 
 
 def test_a_failed_save_then_the_same_settings_view_keeps_the_edits(make_window, actions):
@@ -826,10 +826,10 @@ def test_a_failed_save_then_the_same_settings_view_keeps_the_edits(make_window, 
     settings = _ready_settings(window)
     _choose_days(settings, "settings", 90)
     _button(settings, "settingsSave").click()
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 30, True))  # 저장된 값은 그대로
     assert _days(settings, "settings") == 90
-    assert _shown_text(settings, "settingsMessage") == "저장하지 못했습니다."
+    assert _shown_text(settings, "settingsMessage") == "저장하지 못했어요."
 
 
 def test_a_new_settings_view_replaces_the_values_on_both_screens(make_window, actions):
@@ -846,7 +846,7 @@ def test_save_result_without_a_message_and_other_targets_do_not_raise(make_windo
     window.apply(SaveResult("settings", ok=True))
     window.apply(SaveResult("settings", ok=False))
     assert _shown_text(settings, "settingsMessage") is None
-    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했습니다."))
+    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했어요."))
     assert _shown_text(settings, "settingsMessage") is None
     assert _shown_text(_first(window), "firstSetupMessage") is None
 
@@ -917,7 +917,7 @@ def test_shortening_the_retention_asks_and_cancel_calls_nothing_and_keeps_the_ed
         (
             SHRINK_TITLE,
             "알림 보관 기간을 30일에서 7일로 줄이면, 생긴 지 7일이 지난 알림이 바로 영구히 "
-            "지워집니다. 보고서, 판단, 주문, 체결, 외부 변동의 기록은 지워지지 않습니다.",
+            "지워져요. 보고서, 판단, 주문, 체결, 외부 변동의 기록은 지워지지 않아요.",
         )
     ]
     assert actions.count("save_settings") == 0
@@ -963,7 +963,7 @@ def test_the_confirm_compares_with_the_newest_saved_retention(make_window, actio
     _button(settings, "settingsSave").click()
     # 저장되어 새 `SettingsView`가 오면 그 값과 견준다(결과가 먼저 와도, 나중에 와도 같다).
     window.apply(SettingsView(("KRW-AAA", "KRW-CCC"), 90, True))
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
     assert confirm.asked == []
     _choose_days(settings, "settings", 30)
     _button(settings, "settingsSave").click()

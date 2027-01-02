@@ -42,12 +42,12 @@ from coin_report_trader.core import (
 D = Decimal
 J1_STATE: dict[str, Any] = {"paused": False, "sold": False}
 """J1의 처음 상태: 멈춤 아님, 모의매매의 전량 매도 기록 없음."""
-BLOCK_NO_KEY = "업비트 키가 없습니다"
-BLOCK_NO_SETTINGS = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다"
+BLOCK_NO_KEY = "업비트 키가 없어요"
+BLOCK_NO_SETTINGS = "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요"
 CONFIRM_TITLE = "실거래를 켤까요?"
 PAPER_STOP_LINE = (
-    "확인하면 모의매매가 멈춥니다. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
-    "남습니다."
+    "확인하면 모의매매가 멈춰요. 걸린 모의 주문은 취소되고, 모의 보유는 팔지 않고 그대로 "
+    "남아요."
 )
 OFF_TITLE = "모의매매로 바꿀까요?"
 A20_TEXT = "실거래를 끝냈습니다. 남은 실제 보유에는 손절이 없습니다."
@@ -118,7 +118,7 @@ def test_j1_turns_on_without_a_pause_and_without_a_sell_all_record(
 @pytest.mark.scenario("J2")
 def test_j2_a_one_round_short_gives_only_that_reason(build: Callable[..., LiveWindow]) -> None:
     live = build(**J1_STATE, rounds=29)  # (가) N 하나 모자람
-    assert blocks(live) == ["KRW-AAA의 모의 회차가 모자랍니다(29/30)"]
+    assert blocks(live) == ["KRW-AAA의 모의 회차가 모자라요(29/30)"]
     assert not live.button("liveOn").isEnabled()
     assert live.rig.upbit.requests == []
 
@@ -221,7 +221,7 @@ def test_j4_the_paper_records_stay_on_the_paper_screen_and_the_history_screen(
     assert live.label("paperRoundsCounts") == "AAA 30/30회"
     assert live.shown("paperAccount")
     note = live.label("paperRunningNote")
-    assert note == "지금은 실거래가 돌고 있습니다. 아래는 모의매매의 마지막 기록입니다."
+    assert note == "지금은 실거래가 돌고 있어요. 아래는 모의매매의 마지막 기록이에요."
     live.rig.worker.load_history(HistoryTab.ORDERS, None, date(2026, 1, 5), Mode.PAPER)
     live.settle()
     assert len(live.rig.sink.of(HistoryView)[-1].rows) == 2  # 기록 화면의 모의매매 기록

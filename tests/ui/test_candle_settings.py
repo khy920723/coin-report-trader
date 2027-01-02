@@ -39,10 +39,10 @@ AAA = Market("KRW-AAA", "가짜에이", caution=False)
 BBB = Market("KRW-BBB", "가짜비", caution=False)
 ALL = (AAA, BBB)
 
-NOTE = "봉 통계를 셈할 봉의 단위와 개수입니다."
+NOTE = "시세 통계를 셈할 시세의 단위와 개수예요."
 LEGACY_NOTICE = (
-    '모의매매에 필요한 칸이 새로 생겼습니다. 빈 칸을 넣고 "꼭 읽을 글을 읽었습니다"를 고른 뒤 '
-    '"모의매매 시작"을 누르세요. 그 전에는 회차를 돌리지 않습니다.'
+    '모의매매에 필요한 칸이 새로 생겼어요. 빈 칸을 넣고 "꼭 읽을 글을 읽었어요"를 고른 뒤 '
+    '"모의매매 시작"을 누르세요. 그 전에는 회차를 돌리지 않아요.'
 )
 UNITS = (
     CandleUnit.MINUTE_30,
@@ -227,12 +227,12 @@ HIT_RATES = {
     CandleUnit.DAY: "48~53%",
 }
 MEANINGS = {
-    100: "근거가 받쳐 주는 가장 적은 개수입니다.",
-    200: "거래소에서 한 번에 받는 가장 많은 개수입니다.",
-    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞입니다.",
+    100: "근거가 받쳐 주는 가장 적은 개수예요.",
+    200: "거래소에서 한 번에 받는 가장 많은 개수예요.",
+    500: "더 긴 기간을 보지만 요청이 3번 들고 오래된 구간이 섞여요.",
 }
 PERIODS = {
-    None: dict.fromkeys(CANDLE_COUNTS, "봉 단위를 고르면 보입니다."),
+    None: dict.fromkeys(CANDLE_COUNTS, "시세 단위를 고르면 보여요."),
     CandleUnit.MINUTE_30: {100: "약 2.1일", 200: "약 4.2일", 500: "약 10.4일"},
     CandleUnit.MINUTE_60: {100: "약 4.2일", 200: "약 8.3일", 500: "약 20.8일"},
     CandleUnit.MINUTE_240: {100: "약 16.7일", 200: "약 33일", 500: "약 83일"},
@@ -246,7 +246,7 @@ def test_the_tooltip_has_three_lines_from_the_spec_tables(unit, count):
     lines = candle_count_tooltip(unit, count).split("\n")
     assert lines == [
         f"예상 적중률(참고값): {HIT_RATES[unit]}. 공개 연구에서 오르내림을 맞힌 비율이고, "
-        "이 앱이 잰 값이 아닙니다. 수익을 뜻하지 않습니다.",
+        "이 앱이 잰 값이 아니에요. 수익을 뜻하지 않아요.",
         f"뜻: {MEANINGS[count]}",
         f"덮는 기간: {PERIODS[unit][count]}",
     ]
@@ -255,8 +255,8 @@ def test_the_tooltip_has_three_lines_from_the_spec_tables(unit, count):
 def test_the_tooltip_example_of_the_spec():
     assert candle_count_tooltip(CandleUnit.MINUTE_60, 200).split("\n") == [
         "예상 적중률(참고값): 50~55%. 공개 연구에서 오르내림을 맞힌 비율이고, "
-        "이 앱이 잰 값이 아닙니다. 수익을 뜻하지 않습니다.",
-        "뜻: 거래소에서 한 번에 받는 가장 많은 개수입니다.",
+        "이 앱이 잰 값이 아니에요. 수익을 뜻하지 않아요.",
+        "뜻: 거래소에서 한 번에 받는 가장 많은 개수예요.",
         "덮는 기간: 약 8.3일",
     ]
 

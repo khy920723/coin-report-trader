@@ -500,7 +500,7 @@ class ReportScreen(QWidget):
         diff = NO_VALUE if last.diff is None else self._percent(last.diff)
         body.addWidget(_line(f"차이: {diff}"))
         hit = NO_VALUE if last.hit is None else last.hit.value
-        body.addWidget(_line(f"오름·내림 예측: {hit}"))
+        body.addWidget(_line(f"방향 예측: {hit}"))
 
     @staticmethod
     def _percent(value) -> str:

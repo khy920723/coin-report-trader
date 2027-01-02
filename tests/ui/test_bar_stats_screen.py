@@ -27,7 +27,7 @@ from coin_report_trader.ui.info_icon import InfoIcon
 
 AAA = "KRW-AAA"
 BBB = "KRW-BBB"
-DISCLAIMER = "봉 통계는 계산 결과일 뿐이고, 이득을 보장하지 않습니다."
+DISCLAIMER = "시세 통계는 계산 결과일 뿐이고, 이득을 보장하지 않아요."
 INSUFFICIENT = "봉이 모자람"
 FETCHED_AT = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)  # 한국 시간 2026-01-02 10:30
 UNTIL = datetime(2026, 1, 2, 2, 0, tzinfo=UTC)
@@ -235,7 +235,7 @@ def _open(window: MainWindow, *views: CoinView, coins=(AAA,)) -> QWidget:
 def test_the_card_shows_the_unit_and_count_then_five_elements_then_the_disclaimer(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _view())
-    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "60분봉 5개"
+    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "시세 5개"
     assert _card_rows(screen) == [
         "전체 변화 +32.00%",
         "추세 기울기 +4.81%",
@@ -272,7 +272,7 @@ def test_a_negative_change_has_a_minus_and_the_card_uses_the_chosen_unit_name(ma
         vs_mean=Decimal("0"),
     )
     screen = _open(window, _view(stats=stats))
-    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "일봉 5개"
+    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "시세 5개"
     assert _card_rows(screen)[:3] == [
         "전체 변화 -5.00%",
         "추세 기울기 -1.20%",
@@ -283,8 +283,8 @@ def test_a_negative_change_has_a_minus_and_the_card_uses_the_chosen_unit_name(ma
 def test_an_incomplete_last_bar_still_shows_its_line_under_the_stats(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _view(last_incomplete=True))
-    assert _text(screen, f"statusCoinIncomplete_{AAA}") == "마지막 봉은 미완성입니다"
-    assert _text(screen, "statusStatsIncomplete") == "마지막 봉은 미완성입니다"
+    assert _text(screen, f"statusCoinIncomplete_{AAA}") == "마지막 시세는 미완성이에요"
+    assert _text(screen, "statusStatsIncomplete") == "마지막 시세는 미완성이에요"
 
 
 def test_too_few_bars_with_some_saved_show_insufficient_for_every_element(make_window):
@@ -292,7 +292,7 @@ def test_too_few_bars_with_some_saved_show_insufficient_for_every_element(make_w
     view = _view(stats=_short(bars=3), state=LoadState.NO_DATA)
     screen = _open(window, view)
     assert _text(screen, f"statusCoinStatsHeader_{AAA}") == (
-        "60분봉 봉이 모자람(완성된 봉 3개 / 고른 개수 5개)"
+        "봉이 모자람(완성된 봉 3개 / 고른 개수 5개)"
     )
     assert _card_rows(screen) == [
         "전체 변화 봉이 모자람",
@@ -303,7 +303,7 @@ def test_too_few_bars_with_some_saved_show_insufficient_for_every_element(make_w
     ]
     assert _text(screen, f"statusCoinNote_{AAA}") is None  # 요소마다의 글이 있어 하나는 없다
     assert _tip(screen, f"statusCoinDisclaimer_{AAA}") == DISCLAIMER
-    assert _text(screen, f"statusCoinStatsHeader_{AAA}") != "60분봉 5개"
+    assert _text(screen, f"statusCoinStatsHeader_{AAA}") != "시세 5개"
 
 
 def test_too_few_bars_with_none_saved_show_one_insufficient_line_when_fetched(make_window):
@@ -329,8 +329,8 @@ def test_no_bars_yet_and_never_fetched_says_so(make_window):
         fetched_at=None,
     )
     screen = _open(window, view)
-    assert _text(screen, f"statusCoinNote_{AAA}") == "아직 받은 봉이 없습니다."
-    assert _text(screen, "statusStatsNote") == "아직 받은 봉이 없습니다."
+    assert _text(screen, f"statusCoinNote_{AAA}") == "아직 받은 시세가 없어요."
+    assert _text(screen, "statusStatsNote") == "아직 받은 시세가 없어요."
     assert _text(screen, "statusStatsFetched") is None
     assert not _shown(screen, f"statusCoinStats_{AAA}")
 
@@ -338,7 +338,7 @@ def test_no_bars_yet_and_never_fetched_says_so(make_window):
 def test_receiving_keeps_the_saved_stats_and_adds_the_receiving_line(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _view(state=LoadState.LOADING))
-    assert _text(screen, f"statusCoinNote_{AAA}") == "봉을 받는 중입니다."
+    assert _text(screen, f"statusCoinNote_{AAA}") == "시세를 받는 중이에요."
     assert _card_rows(screen)[0] == "전체 변화 +32.00%"
     assert _find(screen, QWidget, f"statusCoinStats_{AAA}").isEnabled()
     assert _table(screen)[4] == ("전체 변화", "+32.00%")
@@ -352,8 +352,8 @@ def test_receiving_without_saved_stats_shows_only_the_receiving_line(make_window
         fetched_at=None,
     )
     screen = _open(window, view)
-    assert _text(screen, f"statusCoinNote_{AAA}") == "봉을 받는 중입니다."
-    assert _text(screen, "statusStatsNote") == "봉을 받는 중입니다."
+    assert _text(screen, f"statusCoinNote_{AAA}") == "시세를 받는 중이에요."
+    assert _text(screen, "statusStatsNote") == "시세를 받는 중이에요."
     assert not _shown(screen, f"statusCoinStats_{AAA}")
     assert not _shown(screen, "statusStatsTable")
 
@@ -361,8 +361,8 @@ def test_receiving_without_saved_stats_shows_only_the_receiving_line(make_window
 def test_a_failed_receive_dims_the_saved_stats_and_shows_retry(make_window, actions):
     window = make_window(actions)
     screen = _open(window, _view(state=LoadState.FAILED, error_name="네트워크 끊김"))
-    assert _text(screen, f"statusCoinNote_{AAA}") == "봉을 받지 못했습니다(네트워크 끊김)."
-    assert _text(screen, "statusStatsNote") == "봉을 받지 못했습니다(네트워크 끊김)."
+    assert _text(screen, f"statusCoinNote_{AAA}") == "시세를 받지 못했어요(네트워크 끊김)."
+    assert _text(screen, "statusStatsNote") == "시세를 받지 못했어요(네트워크 끊김)."
     assert _shown(screen, f"statusCoinStats_{AAA}")
     assert not _find(screen, QWidget, f"statusCoinStats_{AAA}").isEnabled()
     assert _shown(screen, "statusStatsTable")
@@ -383,7 +383,7 @@ def test_a_failed_receive_without_saved_stats_shows_only_the_line(make_window):
         fetched_at=None,
     )
     screen = _open(window, view)
-    assert _text(screen, f"statusCoinNote_{AAA}") == "봉을 받지 못했습니다(DB 오류)."
+    assert _text(screen, f"statusCoinNote_{AAA}") == "시세를 받지 못했어요(DB 오류)."
     assert not _shown(screen, f"statusCoinStats_{AAA}")
     assert not _shown(screen, "statusStatsTable")
     assert _tip(screen, f"statusCoinDisclaimer_{AAA}") == DISCLAIMER
@@ -393,7 +393,7 @@ def test_a_blocked_receive_shows_the_blocked_line_with_the_saved_stats_dim(make_
     window = make_window(FakeActions())
     view = _view(state=LoadState.FAILED, error_name="일시 차단", blocked_until=UNTIL)
     screen = _open(window, view)
-    blocked = "거래소가 잠시 요청을 막았습니다. 11:00 뒤에 다시 받습니다."
+    blocked = "거래소가 잠시 요청을 막았어요. 11:00 뒤에 다시 받아요."
     assert _text(screen, f"statusCoinNote_{AAA}") == blocked
     assert _text(screen, "statusStatsNote") == blocked
     assert not _find(screen, QWidget, f"statusCoinStats_{AAA}").isEnabled()
@@ -406,8 +406,8 @@ def test_a_blocked_receive_shows_the_blocked_line_with_the_saved_stats_dim(make_
 def test_the_stats_place_has_a_summary_a_table_and_the_disclaimer_by_the_title(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _view())
-    assert _find(screen, QLabel, "statusStatsTitle").text() == "봉 통계"
-    assert _text(screen, "statusStatsSummary") == "60분봉 · 고른 개수 5개"
+    assert _find(screen, QLabel, "statusStatsTitle").text() == "시세 통계"
+    assert _text(screen, "statusStatsSummary") == "시세 5개"
     assert [_find(screen, QLabel, f"statusStatsHeader_{i}").text() for i in range(2)] == [
         "항목",
         "값",
@@ -460,7 +460,7 @@ def test_too_few_bars_make_the_bar_count_row_say_the_chosen_count(make_window):
     window = make_window(FakeActions())
     view = _view(stats=_short(bars=3), state=LoadState.NO_DATA)
     screen = _open(window, view)
-    assert _text(screen, "statusStatsSummary") == "60분봉 · 고른 개수 5개"
+    assert _text(screen, "statusStatsSummary") == "시세 5개"
     rows = _table(screen)
     assert rows[0] == ("쓴 봉 수", "3개(고른 개수 5개)")
     assert [value for _title, value in rows[1:]] == [INSUFFICIENT] * 12
@@ -473,8 +473,8 @@ def test_every_bar_is_counted_as_n_when_there_are_enough(make_window):
     stats = _stats(bar_count=200, requested_count=200)
     screen = _open(window, _view(stats=stats))
     assert _table(screen)[0] == ("쓴 봉 수", "200개")
-    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "60분봉 200개"
-    assert _text(screen, "statusStatsSummary") == "60분봉 · 고른 개수 200개"
+    assert _text(screen, f"statusCoinStatsHeader_{AAA}") == "시세 200개"
+    assert _text(screen, "statusStatsSummary") == "시세 200개"
 
 
 def test_the_stats_place_follows_the_chosen_coin(make_window):
@@ -483,14 +483,14 @@ def test_the_stats_place_follows_the_chosen_coin(make_window):
         BBB, unit=CandleUnit.DAY, requested_count=100, bar_count=100, change=Decimal("-0.2")
     )
     screen = _open(window, _view(), _view(BBB, stats=day), coins=(AAA, BBB))
-    assert _text(screen, "statusStatsSummary") == "60분봉 · 고른 개수 5개"
+    assert _text(screen, "statusStatsSummary") == "시세 5개"
     assert dict(_table(screen))["전체 변화"] == "+32.00%"
     chooser = _find(screen, QComboBox, "statusStatsCoin")
     chooser.setCurrentIndex(1)
-    assert _text(screen, "statusStatsSummary") == "일봉 · 고른 개수 100개"
+    assert _text(screen, "statusStatsSummary") == "시세 100개"
     assert dict(_table(screen))["전체 변화"] == "-20.00%"
     assert dict(_table(screen))["쓴 봉 수"] == "100개"
-    assert _text(screen, f"statusCoinStatsHeader_{BBB}") == "일봉 100개"
+    assert _text(screen, f"statusCoinStatsHeader_{BBB}") == "시세 100개"
 
 
 def test_the_disclaimer_is_only_missing_before_the_first_value_of_a_coin(make_window):
@@ -512,7 +512,7 @@ def test_nothing_of_the_old_table_or_indicator_is_drawn_without_stats(make_windo
     assert _tip(screen, "statusStatsDisclaimer") == DISCLAIMER
     assert _tip(screen, f"statusCoinDisclaimer_{AAA}") == DISCLAIMER
     assert not _shown(screen, f"statusCoinStats_{AAA}")
-    assert _find(screen, QLabel, "statusStatsTitle").text() == "봉 통계"
+    assert _find(screen, QLabel, "statusStatsTitle").text() == "시세 통계"
     names = [label.objectName() for label in screen.findChildren(QLabel)]
     assert not [name for name in names if "Indicator" in name]
     assert sorted(name for name in names if name.startswith("statusStatsHeader_")) == [

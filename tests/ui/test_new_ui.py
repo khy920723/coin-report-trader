@@ -37,13 +37,13 @@ from coin_report_trader.ui import (
 from coin_report_trader.ui.cards import MIN_CARD_WIDTH, Card, CardGrid
 from coin_report_trader.ui.info_icon import InfoIcon
 
-ADVICE = "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
-CANDLE_NOTE = "봉 통계를 셈할 봉의 단위와 개수입니다."
-KEEP = "생긴 때부터 고른 기간이 지난 알림은 영구히 지워집니다."
-SHORTEN = "기간을 줄이면 새 기간이 지난 알림도 지워집니다."
-DISCLAIMER = "봉 통계는 계산 결과일 뿐이고, 이득을 보장하지 않습니다."
-NOT_SET = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다."
-OFFLINE_START = "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다."
+ADVICE = "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요."
+CANDLE_NOTE = "시세 통계를 셈할 시세의 단위와 개수예요."
+KEEP = "생긴 때부터 고른 기간이 지난 알림은 영구히 지워져요."
+SHORTEN = "기간을 줄이면 새 기간이 지난 알림도 지워져요."
+DISCLAIMER = "시세 통계는 계산 결과일 뿐이고, 이득을 보장하지 않아요."
+NOT_SET = "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요."
+OFFLINE_START = "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않아요."
 FETCHED_AT = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)
 MOVED = (ADVICE, CANDLE_NOTE, KEEP, SHORTEN, DISCLAIMER, NOT_SET)
 
@@ -304,12 +304,12 @@ def test_saved_message_is_the_ok_color_and_a_failure_is_the_error_color(window):
     settings = screen_widget(window, ScreenId.SETTINGS)
     message = settings.findChild(QLabel, "settingsMessage")
     assert message is not None
-    window.apply(SaveResult("settings", ok=True, message="저장했습니다."))
-    assert message.text() == "저장했습니다."
+    window.apply(SaveResult("settings", ok=True, message="저장했어요."))
+    assert message.text() == "저장했어요."
     assert message.property(theme.OK_PROPERTY) is True
     assert message.property("tone") == "normal"
-    window.apply(SaveResult("settings", ok=False, message="저장하지 못했습니다."))
-    assert message.text() == "저장하지 못했습니다."
+    window.apply(SaveResult("settings", ok=False, message="저장하지 못했어요."))
+    assert message.text() == "저장하지 못했어요."
     assert message.property(theme.OK_PROPERTY) is False
     assert message.property("tone") == "warning"
     assert theme.ERROR in message.styleSheet()

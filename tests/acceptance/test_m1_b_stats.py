@@ -106,7 +106,7 @@ def test_b4_gaps_are_not_filled_and_too_few_bars_are_not_computed(qapp: QApplica
     assert all(getattr(short, column) is None for column in VALUE_COLUMNS)
     view = CoinView(AAA, LoadState.NO_DATA, fetched_at=now, stats=short, as_of=now)
     text = short_header_on_screen(qapp, view, 200, HOUR)
-    assert text == "60분봉 봉이 모자람(완성된 봉 4개 / 고른 개수 200개)"
+    assert text == "봉이 모자람(완성된 봉 4개 / 고른 개수 200개)"
 
 
 @pytest.mark.scenario("B5")

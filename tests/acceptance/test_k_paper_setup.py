@@ -64,10 +64,10 @@ from coin_report_trader.ui import (
 from coin_report_trader.ui.texts import AUTOSTART_LABEL, RESTART_CONFIRM_TITLE
 
 D = Decimal
-LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있습니다."
+LOCK_TEXT = "실거래는 고른 코인이 모두 모의 회차 {}회를 채운 뒤에 켤 수 있어요."
 # 판 1.3.0(화면 개편 명세 2절 A): 사용 안내 화면은 도움말 화면 맨 위 카드로 옮겼다.
 TITLES = ["현황", "모의매매", "매매(실거래)", "보고서", "기록", "계정", "설정", "도움말"]
-CONNECT = "업비트에 연결하지 못했습니다({}). 키, 허용 IP, 권한을 확인하세요."
+CONNECT = "업비트에 연결하지 못했어요({}). 키, 허용 IP, 권한을 확인하세요."
 COUNTED = ("orders", "fills", "rounds", "reports", "pauses", "setting_events")
 FUNDS = "paperSetPaperFunds"
 
@@ -353,8 +353,8 @@ def test_k5_lowering_funds_below_the_floor_is_refused_and_the_floor_is_saved(
     live.click("paperSetSave")
     assert result(live).ok is False
     wanted = (
-        "가상 자금을 줄이면 쓸 수 있는 가상 원화가 모자랍니다. "
-        "줄일 수 있는 가장 작은 값은 950,000원입니다."
+        "가상 자금을 줄이면 쓸 수 있는 가상 원화가 모자라요. "
+        "줄일 수 있는 가장 작은 값은 950,000원이에요."
     )
     assert has_text(live, ScreenId.PAPER, wanted)
     assert paper_rows(live) == before
@@ -399,8 +399,8 @@ def test_k6_cancel_changes_nothing_and_restart_clears_the_account_but_keeps_the_
     restart(live, cancel)
     assert [title for title, _ in cancel.asked] == [RESTART_CONFIRM_TITLE]
     body = cancel.asked[0][1]
-    assert "걸린 모의 주문은 취소됩니다" in body
-    assert "지난 거래와 보고서 기록은 지워지지 않습니다" in body
+    assert "걸린 모의 주문은 취소돼요" in body
+    assert "지난 거래와 보고서 기록은 지워지지 않아요" in body
     for name, rows in cells.items():  # 취소를 누르면 아무것도 바뀌지 않는다
         assert live.rig.query(f"SELECT * FROM {name} ORDER BY 1") == rows, name
     before = row_counts(live)
@@ -484,7 +484,7 @@ def test_k8_restart_is_dim_while_live_runs_and_says_why(build: Callable[..., Liv
     live.select(ScreenId.PAPER)
     assert not live.button("paperRestart").isEnabled()
     assert live.label("paperRestartNote") == (
-        "실거래 중에는 처음부터 다시 시작할 수 없습니다. 실거래를 끈 뒤에 하세요."
+        "실거래 중에는 처음부터 다시 시작할 수 없어요. 실거래를 끈 뒤에 하세요."
     )
     live.rig.worker.restart_paper_setup()  # 직접 불러도 아무것도 지워지지 않는다
     live.settle()
@@ -504,7 +504,7 @@ def test_k8_an_order_that_cannot_be_cancelled_stops_the_restart_and_nothing_is_c
     restart(live, Confirm(True))
     assert set(old_pauses) <= set(live.rig.query("SELECT * FROM pauses"))
     assert live.label("paperRestartMessage") == (
-        "취소하지 못한 모의 주문이 있어 다시 시작하지 못했습니다. 잠시 뒤 다시 누르세요."
+        "취소하지 못한 모의 주문이 있어 다시 시작하지 못했어요. 잠시 뒤 다시 누르세요."
     )
     for name, rows in cells.items():
         assert live.rig.query(f"SELECT * FROM {name}") == rows, name
@@ -554,7 +554,7 @@ def test_k9_the_paper_buttons_are_dim_while_live_runs(build: Callable[..., LiveW
     live.select(ScreenId.PAPER)
     assert not live.button("paperPause").isEnabled()
     assert not live.button("paperResume").isEnabled()
-    assert live.label("paperPauseLiveNote") == "지금은 실거래가 돌고 있습니다."
+    assert live.label("paperPauseLiveNote") == "지금은 실거래가 돌고 있어요."
 
 
 # --- K10~K13: 실거래 매매 설정 ---
@@ -717,7 +717,7 @@ def test_k13_a_budget_over_the_account_total_is_refused_and_a_lower_one_does_not
     live.click("liveSetSave")
     assert result(live).ok is False
     wanted = (
-        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 300,000원, 합 250,000원)"
+        "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요(예산 300,000원, 합 250,000원)"
     )
     assert has_text(live, ScreenId.LIVE, wanted)
     assert live.rig.query("SELECT value FROM settings WHERE key = 'live_budget'") == [("250000",)]
@@ -766,7 +766,7 @@ def test_k14_a_coin_or_method_without_enough_paper_rounds_is_refused_while_live_
     live.rig.worker.save_live_settings(more)
     live.settle()
     assert result(live).ok is False
-    assert "BBB의 모의 회차가 모자랍니다(3/30)" in " ".join(result(live).field_errors.values())
+    assert "BBB의 모의 회차가 모자라요(3/30)" in " ".join(result(live).field_errors.values())
     # KRW-AAA의 매매 방식을 모의에서 센 적이 없는 방식으로 바꿈
     coin = replace(base.trade.coin(AAA), method=TradeMethod.MEAN_REVERSION)
     trade = replace(base.trade, coin_settings={**base.trade.coin_settings, AAA: coin})
@@ -775,7 +775,7 @@ def test_k14_a_coin_or_method_without_enough_paper_rounds_is_refused_while_live_
     )
     live.settle()
     assert result(live).ok is False
-    assert "모의 회차가 모자랍니다(0/30)" in " ".join(result(live).field_errors.values())
+    assert "모의 회차가 모자라요(0/30)" in " ".join(result(live).field_errors.values())
     assert live.rig.query("SELECT value FROM settings WHERE key = 'live_coins'") == []
 
 

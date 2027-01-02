@@ -162,7 +162,7 @@ class TodayPanel(Card):
         self._pnl.setText(signed_won(view.realized_pnl))
         self._limit.setText(f" / 하루 손실 한도 {won(view.daily_loss_limit)}원")
         self._used.setText(
-            f"전체 매수 원가와 걸린 매수 주문 {won(view.used)}원 / 예산 {won(view.budget)}원"
+            f"예산 중 쓴 돈 {won(view.used)}원 / {won(view.budget)}원"
         )
         krw_name = LIVE_KRW_LABEL if live else "가상 원화"
         self._krw.setText(f"{krw_name} {won(view.paper_krw)}원")
@@ -270,7 +270,7 @@ class PerformancePanel(Card):
             row = rows[index]
             if row.countable:
                 hit = f"{format_percent(Decimal(row.hits) / Decimal(row.countable), signed=False)}"
-                hit += f" ({row.hits}/{row.countable})"
+                hit += f" ({row.countable}번 중 {row.hits}번)"
             else:
                 hit = NO_VALUE
             texts = (
@@ -351,7 +351,7 @@ class CoinTradeBox(QWidget):
         if holding is not None and holding.qty > 0:
             self._show(
                 self._holding,
-                f"보유 {_qty(holding.qty)} · 팔 수 있음 {_qty(view.sellable_qty)}",
+                f"보유 {_qty(holding.qty)} (지금 팔 수 있는 양 {_qty(view.sellable_qty)})",
             )
             avg = holding.avg_price
             if avg is None or avg == 0:

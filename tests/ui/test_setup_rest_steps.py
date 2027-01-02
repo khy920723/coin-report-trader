@@ -43,7 +43,7 @@ A, B, C = "KRW-AAA", "KRW-BBB", "KRW-CCC"
 TODAY = date(2026, 12, 4)
 FAKE_ACCESS = "TESTACCESSKEY00000000000000000001"
 FAKE_SECRET = "TESTSECRETKEY00000000000000000002"
-START_REASON = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었습니다'를 고르면 누를 수 있습니다."
+START_REASON = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었어요'를 고르면 누를 수 있어요."
 BALANCED = {
     "session": ("haiku", "low"),
     "search": ("haiku", "medium"),
@@ -153,13 +153,13 @@ def test_s6_defaults_names_labels_and_texts(flow: SetupFlow) -> None:
             .endswith("노력 값*")
         )
     assert child(flow, QLabel, "firstSetupAiNote").text() == (
-        "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠집니다."
+        "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠져요."
     )
     tip = child(flow, InfoIcon, "firstSetupAiInfo").toolTip()
     for line in (
-        "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 씁니다.",
-        "절약형: 한도를 아끼는 구성입니다.",
-        "정밀형: 판별에 더 무거운 모델을 씁니다.",
+        "균형형: 코인 세션과 검색 판별은 가볍게, 최종 예측은 가장 무겁게 써요.",
+        "절약형: 한도를 아끼는 구성이에요.",
+        "정밀형: 판별에 더 무거운 모델을 써요.",
     ):
         assert line in tip
     assert child(flow, QLabel, "firstSetupAiTitle").text() == "Claude 모델 구성"
@@ -190,7 +190,7 @@ def test_s6_editing_a_slot_makes_it_custom_and_equal_values_pick_the_profile(
     assert customized.isHidden()
     set_combo(flow, "firstSetupAiModel_candle", "opus")
     assert checked_profile(flow) == "custom"
-    assert customized.text() == "칸을 바꿔서 '사용자 지정'이 되었습니다."
+    assert customized.text() == "칸을 바꿔서 '사용자 지정'이 되었어요."
     assert not customized.isHidden()
     assert flow.values.get(A, "ai_candle_model") == "opus"
     set_combo(flow, "firstSetupAiModel_candle", "sonnet")  # 네 칸이 균형형과 같아진다
@@ -244,7 +244,7 @@ def test_s6_asks_before_turning_per_coin_off_with_different_values(
     child(flow, QRadioButton, f"firstSetupAiProfile_{B}_precise").click()
     box.click()
     assert len(asked) == 1
-    assert asked[0][1:3] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
+    assert asked[0][1:3] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰여요.")
     assert box.isChecked()
 
 
@@ -263,7 +263,7 @@ def test_s6_without_a_model_list_blanks_the_defaults_and_blocks_next(flow: Setup
     go(flow, 6)
     flow.values.set_models(())
     flow.current.on_enter()
-    assert child(flow, QLabel, "firstSetupAiModelsMissing").text() == "모델 목록을 받지 못했습니다."
+    assert child(flow, QLabel, "firstSetupAiModelsMissing").text() == "모델 목록을 받지 못했어요."
     assert not child(flow, QLabel, "firstSetupAiModelsMissing").isHidden()
     assert child(flow, QComboBox, "firstSetupAiModel_final").currentIndex() == -1
     assert not flow.next.isEnabled()
@@ -307,7 +307,7 @@ def test_s7_defaults_and_names(flow: SetupFlow) -> None:
     ]
     assert backup.currentText() == "30일"
     assert child(flow, QLabel, "firstSetupSellTitle").text() == "'팔지'와 감내할 손해"
-    assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
+    assert "예시 값이고 투자 판단이 아니에요." in flow.info.toolTip()
     assert flow.next.isEnabled()
 
 
@@ -399,10 +399,10 @@ def test_s8_fields_names_notes_and_buttons(flow: SetupFlow) -> None:
     )
     assert child(flow, QPushButton, "firstSetupKeySet").text() == "키 넣기"
     assert child(flow, QLabel, "firstSetupKeyNoteStore").text() == (
-        "키는 Windows 자격 증명 관리자에만 두고 화면, 파일, 로그, 알림에 쓰지 않습니다."
+        "키는 Windows 자격 증명 관리자에만 두고 화면, 파일, 로그, 알림에 쓰지 않아요."
     )
     assert child(flow, QLabel, "firstSetupKeyNoteCheck").text() == (
-        "키가 업비트에서 맞는 키인지는 이 단계에서 보지 않고 실거래를 켤 때 봅니다."
+        "키가 업비트에서 맞는 키인지는 이 단계에서 보지 않고 실거래를 켤 때 봐요."
     )
     assert child(flow, QLabel, "firstSetupKeyTitle").text() == "업비트 키"
     assert child(flow, InfoIcon, "firstSetupKeyInfo").toolTip()
@@ -436,9 +436,9 @@ def test_s8_wrong_shapes_and_future_date_show_errors_and_send_nothing(flow: Setu
         child(flow, QDateEdit, "firstSetupKeyCreated").date().addDays(1)
     )
     child(flow, QPushButton, "firstSetupKeySet").click()
-    assert error(flow, "firstSetupKeyAccessError") == "키의 꼴이 맞지 않습니다."
-    assert error(flow, "firstSetupKeySecretError") == "키의 꼴이 맞지 않습니다."
-    assert error(flow, "firstSetupKeyCreatedError") == "만든 날이 오늘보다 뒤입니다."
+    assert error(flow, "firstSetupKeyAccessError") == "키의 꼴이 맞지 않아요."
+    assert error(flow, "firstSetupKeySecretError") == "키의 꼴이 맞지 않아요."
+    assert error(flow, "firstSetupKeyCreatedError") == "만든 날이 오늘보다 뒤예요."
     assert sent == []
     assert flow.values.key_entry is None
 
@@ -582,7 +582,7 @@ def test_s9_edit_buttons_go_to_that_step_and_keep_values(flow: SetupFlow) -> Non
 def test_s9_start_needs_the_read_checkbox(flow: SetupFlow) -> None:
     finish(flow, A)
     read = child(flow, QCheckBox, "firstSetupRead")
-    assert read.text() == "꼭 읽을 글을 읽었습니다"
+    assert read.text() == "꼭 읽을 글을 읽었어요"
     assert not read.isChecked()
     assert flow.next.text() == "모의매매 시작"
     assert not flow.next.isEnabled()

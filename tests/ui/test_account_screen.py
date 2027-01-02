@@ -299,12 +299,12 @@ def test_the_summary_info_has_the_four_lines(window):
     window.apply(_view())
     tip = _find(_account(window), QWidget, "accountSummaryInfo").toolTip()
     for line in (
-        "업비트 계정에서 읽은 값입니다. 모의매매의 가상 계정은 현황에 있습니다.",
-        "이 화면은 보기만 하고 주문하지 않습니다. "
-        "실제 보유의 손절은 실거래 중에 고른 코인에만 걸립니다.",
-        "계정 화면만 쓰려면 키에 자산조회 권한만 있으면 됩니다.",
+        "업비트 계정에서 읽은 값이에요. 모의매매의 가상 계정은 현황에 있어요.",
+        "이 화면은 보기만 하고 주문하지 않아요. "
+        "실제 보유의 손절은 실거래 중에 고른 코인에만 걸려요.",
+        "계정 화면만 쓰려면 키에 자산조회 권한만 있으면 돼요.",
         "원화 마켓이 없는 코인과 계좌 조회에 들지 않는 자산은 총자산에 들지 않아 업비트 앱의 값과 "
-        "다를 수 있습니다.",
+        "다를 수 있어요.",
     ):
         assert line in tip
 
@@ -336,7 +336,7 @@ def test_before_the_first_setup_only_one_line_shows(window):
     select_screen(window, ScreenId.ACCOUNT)
     screen = _account(window)
     message = _find(screen, QLabel, "accountMessage")
-    assert message.text() == "처음 설정을 마치면 계정을 볼 수 있습니다."
+    assert message.text() == "처음 설정을 마치면 계정을 볼 수 있어요."
     assert not message.isHidden()
     assert _find(screen, QWidget, "accountSummary").isHidden()
     assert _find(screen, QWidget, "accountTableCard").isHidden()
@@ -349,7 +349,7 @@ def test_without_a_key_the_go_key_button_opens_the_key_group(window, actions):
     window.apply(UpbitKeyView(False, None, None, True, None))
     select_screen(window, ScreenId.ACCOUNT)
     screen = _account(window)
-    assert _text(window, "accountMessage") == "업비트 키가 없습니다"
+    assert _text(window, "accountMessage") == "업비트 키가 없어요"
     go = _find(screen, QPushButton, "accountGoKey")
     assert go.text() == "업비트 키 넣으러 가기"
     assert not go.isHidden()
@@ -371,7 +371,7 @@ def test_a_state_from_the_backend_wins_over_the_key_guess(window):
     _done(window)
     window.apply(UpbitKeyView(False, None, None, True, None))
     window.apply(_view(AccountState.NO_KEY, rows=(), krw_available=None))
-    assert _text(window, "accountMessage") == "업비트 키가 없습니다"
+    assert _text(window, "accountMessage") == "업비트 키가 없어요"
     assert not _find(_account(window), QPushButton, "accountGoKey").isHidden()
 
 
@@ -574,7 +574,7 @@ def test_a_changed_average_gets_a_star_and_a_tip(window):
     window.apply(_view(rows=(_row("AAA", avg_modified=True), _row("BBB"))))
     assert _cell(window, 0, 2) == "1,000*"
     tip = _table(window).item(0, 2).toolTip()
-    assert tip == "업비트가 이 평균 매수가를 고쳤다고 알렸습니다."
+    assert tip == "업비트가 이 평균 매수가를 고쳤다고 알렸어요."
     assert _cell(window, 1, 2) == "1,000"
     assert _table(window).item(1, 2).toolTip() == ""
 
@@ -612,7 +612,7 @@ def test_no_holdings_says_so_in_the_table_place(window):
     _done(window)
     window.apply(_view(rows=(), excluded_value=0, excluded_pnl=0))
     note = _find(_account(window), QLabel, "accountTableNote")
-    assert note.text() == "보유한 코인이 없습니다."
+    assert note.text() == "보유한 코인이 없어요."
     assert not note.isHidden()
     assert _table(window).isHidden()
     assert not _find(_account(window), QWidget, "accountSummary").isHidden()
@@ -628,7 +628,7 @@ def test_a_failed_read_keeps_the_last_values_dim_with_the_error_line(window):
     _done(window)
     window.apply(_view(AccountState.FAILED, error_name="키 만료"))
     message = _find(_account(window), QLabel, "accountMessage")
-    assert message.text() == "계정을 읽지 못했습니다(마지막으로 읽은 시각 10:29). 키 만료"
+    assert message.text() == "계정을 읽지 못했어요(마지막으로 읽은 시각 10:29). 키 만료"
     assert message.property("tone") == "warning"
     assert theme.ERROR.lower() in message.styleSheet().lower()
     summary = _find(_account(window), QWidget, "accountSummary")
@@ -655,7 +655,7 @@ def test_a_failed_first_read_has_a_dash_for_the_time_and_no_values(window):
         )
     )
     assert _text(window, "accountMessage") == (
-        "계정을 읽지 못했습니다(마지막으로 읽은 시각 -). 응답 형식 오류"
+        "계정을 읽지 못했어요(마지막으로 읽은 시각 -). 응답 형식 오류"
     )
     assert _find(_account(window), QWidget, "accountSummary").isHidden()
     assert _find(_account(window), QWidget, "accountTableCard").isHidden()
@@ -665,7 +665,7 @@ def test_a_blocked_read_keeps_the_values_dim_and_says_why(window):
     _done(window)
     window.apply(_view(AccountState.BLOCKED))
     message = _find(_account(window), QLabel, "accountMessage")
-    assert message.text() == "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않습니다."
+    assert message.text() == "오류 멈춤(일시 차단) 동안에는 계정을 읽지 않아요."
     assert not _find(_account(window), QLabel, "accountTotalAssets").isEnabled()
     assert not _table(window).isEnabled()
     assert not _find(_account(window), QPushButton, "accountRefresh").isEnabled()

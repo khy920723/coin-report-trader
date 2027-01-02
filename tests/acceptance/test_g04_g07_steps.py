@@ -58,7 +58,7 @@ from coin_report_trader.ui.texts import START_REASON
 D = Decimal
 RANGE_TEXT = "100,000원에서 100,000,000원 사이로 넣으세요."  # 명세 6절의 G6의 글 그대로
 ASK_TITLE = "모든 코인에 같게 할까요?"  # 명세 3.2.2와 6절의 G7의 글 그대로
-ASK_BODY = "맨 위 코인의 값이 모든 코인에 쓰입니다."
+ASK_BODY = "맨 위 코인의 값이 모든 코인에 쓰여요."
 
 
 @pytest.fixture
@@ -178,7 +178,7 @@ def test_g4_the_start_button_needs_the_read_box_and_nothing_is_saved_before_it(
     assert settings_rows(opened.rig).get("budget") is None
     check = opened.first.findChild(QCheckBox, "firstSetupRead")
     assert check is not None
-    assert check.text() == "꼭 읽을 글을 읽었습니다"
+    assert check.text() == "꼭 읽을 글을 읽었어요"
     check.setChecked(True)
     assert flow.next.isEnabled()
     assert (
@@ -246,9 +246,9 @@ def test_g5_a_lopsided_split_shows_the_minimum_budget_and_blocks_next(
     set_ratios(first, (BBB, "80"), (DDD, "10"), (AAA, "10"))
     hint = label_text(first, "firstSetupMinBudgetHint")  # 예산 칸 곁의 글
     error = label_text(first, "firstSetupBudgetError")  # 칸 아래의 글
-    assert hint == "이 값으로 시작하려면 예산이 275,000원 이상이어야 합니다."
+    assert hint == "이 값으로 시작하려면 예산이 275,000원 이상이어야 해요."
     assert hint == text_min_budget_hint(D(MIN_FOR_80_10_10))
-    assert error == "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 합니다."
+    assert error == "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 해요."
     assert error == text_min_budget_error(D(MIN_FOR_80_10_10))
     label = first.findChild(QLabel, "firstSetupBudgetError")
     assert label is not None

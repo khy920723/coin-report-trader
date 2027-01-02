@@ -50,8 +50,8 @@ NOW = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)
 COINS = ("KRW-AAA", "KRW-BBB")
 QUIT_TITLE = "프로그램을 끝낼까요?"
 QUIT_BODY = (
-    "끝내도 보유와 걸어 둔 주문은 그대로 남습니다. "
-    "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있습니다."
+    "끝내도 보유와 걸어 둔 주문은 그대로 남아요. "
+    "꺼져 있는 동안에는 손절이 없고, 걸어 둔 주문이 체결될 수 있어요."
 )
 
 
@@ -539,7 +539,7 @@ def test_same_for_all_asks_through_the_window_handler_and_cancel_keeps(window):
     box = _differ(screen)
     box.click()
     assert confirm.asked == [
-        ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
+        ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰여요.")
     ]
     assert box.isChecked()
     assert _find(screen, QLineEdit, f"paperSetAddRatio_{B}").text() == "21"
@@ -566,7 +566,7 @@ def test_same_for_all_without_a_handler_calls_ask_confirm(window, monkeypatch):
     box = _differ(screen)
     box.click()
     assert len(asked) == 1
-    assert asked[0][1:3] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.")
+    assert asked[0][1:3] == ("모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰여요.")
 
 
 def test_the_first_setup_steps_also_follow_the_window_handler(window):

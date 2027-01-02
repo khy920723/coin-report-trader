@@ -131,7 +131,7 @@ def test_steps_show_one_at_a_time_with_names_and_infos(flow: SetupFlow) -> None:
         2: "예산과 투자 비율",
         3: "매매 방식과 매수 비율",
         4: "손절과 한도",
-        5: "봉 단위와 봉 개수",
+        5: "시세 단위와 시세 개수",
     }
     for number in range(2, 6):
         flow.next.click()
@@ -217,7 +217,7 @@ def test_quotes_are_not_read_while_hidden_or_minimized(flow: SetupFlow, actions:
 
 
 def test_retry_asks_for_the_market_list(flow: SetupFlow, actions: Actions) -> None:
-    flow.show_mode(PickerMode(PickerKind.FAILED, "받지 못했습니다.", retry=True))
+    flow.show_mode(PickerMode(PickerKind.FAILED, "받지 못했어요.", retry=True))
     child(flow, QPushButton, "setupCoinsRetry").click()
     assert actions.markets == 1
 
@@ -250,10 +250,10 @@ def test_s2_defaults_and_ratio_split(flow: SetupFlow) -> None:
     assert child(flow, QLabel, "firstSetupCoinRatioSum").text().endswith("100.00%")
     assert child(flow, QLabel, f"firstSetupCoinBudget_{A}").text() == "코인 예산 333,400원"
     assert flow.next.isEnabled()
-    assert "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없습니다." in (
+    assert "가상 자금은 모의매매를 시작한 뒤에는 고칠 수 없어요." in (
         child(flow, QLabel, "setupBudgetNote").text()
     )
-    assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
+    assert "예시 값이고 투자 판단이 아니에요." in flow.info.toolTip()
 
 
 @pytest.mark.parametrize(
@@ -274,7 +274,7 @@ def test_min_budget_is_shown_and_blocks_next(
     flow.values.budget = budget  # 범위(10만 원) 아래라도 최소 예산 글은 셈에서 나온다
     flow.values.changed.emit()
     hint = child(flow, QLabel, "firstSetupMinBudgetHint")
-    assert hint.text() == f"이 값으로 시작하려면 예산이 {needed}원 이상이어야 합니다."
+    assert hint.text() == f"이 값으로 시작하려면 예산이 {needed}원 이상이어야 해요."
     assert not flow.next.isEnabled()
 
 
@@ -286,13 +286,13 @@ def test_min_budget_error_under_the_budget_field(flow: SetupFlow) -> None:
     type_into(flow, f"firstSetupCoinRatio_{C}", "10")
     type_into(flow, "firstSetupBudget", "100,000")
     assert error(flow, "firstSetupBudgetError") == (
-        "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 합니다."
+        "지금 고른 코인과 비율로는 예산이 275,000원 이상이어야 해요."
     )
     assert not flow.next.isEnabled()
     assert flow.reason_label.text() == error(flow, "firstSetupBudgetError")
     assert (
         child(flow, QLabel, "firstSetupMinBudgetHint").text()
-        == "이 값으로 시작하려면 예산이 275,000원 이상이어야 합니다."
+        == "이 값으로 시작하려면 예산이 275,000원 이상이어야 해요."
     )
     type_into(flow, "firstSetupBudget", "275,000")
     assert flow.next.isEnabled()
@@ -312,7 +312,7 @@ def test_default_budget_floor_passes_with_equal_split_of_three(flow: SetupFlow) 
     [
         ("99,999", "100,000원에서 100,000,000원 사이로 넣으세요."),
         ("100,000,001", "100,000원에서 100,000,000원 사이로 넣으세요."),
-        ("", "이 값을 넣어야 합니다."),
+        ("", "이 값을 넣어야 해요."),
         ("abc", "숫자로 넣으세요."),
         ("1000.5", "정수로 넣으세요."),
     ],
@@ -343,7 +343,7 @@ def test_ratio_sum_must_be_100(flow: SetupFlow) -> None:
     go(flow, 2)
     type_into(flow, f"firstSetupCoinRatio_{A}", "60")
     assert error(flow, "firstSetupCoinRatioSumError") == (
-        "코인별 투자 비율의 합이 100%여야 합니다(지금 110.00%)."
+        "코인별 투자 비율의 합이 100%여야 해요(지금 110.00%)."
     )
     assert child(flow, QLabel, "firstSetupCoinRatioSum").text().endswith("110.00%")
     assert not flow.next.isEnabled()
@@ -357,7 +357,7 @@ def test_ratio_sum_must_be_100(flow: SetupFlow) -> None:
     [
         ("0", "0보다 큰 값을 넣으세요."),
         ("12.345", "소수 둘째 자리까지 넣으세요."),
-        ("", "이 값을 넣어야 합니다."),
+        ("", "이 값을 넣어야 해요."),
     ],
 )
 def test_ratio_field_ranges(flow: SetupFlow, value: str, expected: str) -> None:
@@ -404,7 +404,7 @@ def test_s3_defaults(flow: SetupFlow) -> None:
     assert child(flow, QLabel, f"firstSetupCoinBuy_{A}").text() == (
         "AAA: 첫 매수 금액 125,000원, 추가 한 번 100,000원"
     )
-    assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
+    assert "예시 값이고 투자 판단이 아니에요." in flow.info.toolTip()
     assert flow.next.isEnabled()
 
 
@@ -473,7 +473,7 @@ def test_turning_off_with_different_values_asks_and_cancel_keeps(
     assert len(asked) == 1
     assert asked[0][1:] == (
         "모든 코인에 같게 할까요?",
-        "맨 위 코인의 값이 모든 코인에 쓰입니다.",
+        "맨 위 코인의 값이 모든 코인에 쓰여요.",
         "확인",
     )
     assert box.isChecked()
@@ -501,7 +501,7 @@ def test_the_confirm_box_default_button_is_cancel(flow: SetupFlow) -> None:
     from coin_report_trader.ui.dialogs import build_confirm_box
 
     box = build_confirm_box(
-        flow, "모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰입니다.", "확인"
+        flow, "모든 코인에 같게 할까요?", "맨 위 코인의 값이 모든 코인에 쓰여요.", "확인"
     )
     assert box.defaultButton().text() == "취소"
 
@@ -534,7 +534,7 @@ def test_first_buy_floor_is_checked_per_coin(flow: SetupFlow) -> None:
     flow.values.budget = "100,000"
     flow.values.changed.emit()
     message = error(flow, "firstSetupFirstRatioError")
-    assert message == "AAA: 첫 매수 금액(3,334원)이 하한(5,790원)보다 작습니다."
+    assert message == "AAA: 첫 매수 금액(3,334원)이 하한(5,790원)보다 작아요."
     assert not flow.next.isEnabled()
     assert flow.reason_label.text() == message
 
@@ -546,12 +546,12 @@ def test_add_amount_floor_and_sum_are_checked(flow: SetupFlow) -> None:
     flow.values.changed.emit()
     type_into(flow, "firstSetupAddRatio", "5")
     assert error(flow, "firstSetupAddRatioError") == (
-        "AAA: 추가 한 번의 금액(5,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작습니다."
+        "AAA: 추가 한 번의 금액(5,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작아요."
     )
     type_into(flow, "firstSetupAddRatio", "80")
     assert (
         error(flow, "firstSetupAddRatioError")
-        == "첫 매수와 추가 한 번을 합친 금액이 AAA의 예산보다 큽니다."
+        == "첫 매수와 추가 한 번을 합친 금액이 AAA의 예산보다 커요."
     )
     type_into(flow, "firstSetupAddRatio", "75")  # 25 + 75 = 100은 예산 이하다
     assert error(flow, "firstSetupAddRatioError") is None
@@ -593,7 +593,7 @@ def test_only_the_chosen_methods_first_ratio_is_required(flow: SetupFlow) -> Non
     assert flow.next.isEnabled()  # 추세추종이라 평균회귀 칸은 보지 않는다
     child(flow, QRadioButton, "firstSetupMethod_mean_reversion").click()
     assert not flow.next.isEnabled()
-    assert error(flow, "firstSetupMrFirstRatioError") == "이 값을 넣어야 합니다."
+    assert error(flow, "firstSetupMrFirstRatioError") == "이 값을 넣어야 해요."
 
 
 def test_s2_result_is_recomputed_from_s3(flow: SetupFlow) -> None:
@@ -615,7 +615,7 @@ def test_s3_hint_beside_the_buy_ratio_fields(flow: SetupFlow) -> None:
     assert hint.isHidden()
     flow.values.budget = "80,000"
     flow.values.changed.emit()
-    assert hint.text() == "이 값으로 시작하려면 예산이 82,509원 이상이어야 합니다."
+    assert hint.text() == "이 값으로 시작하려면 예산이 82,509원 이상이어야 해요."
     assert not hint.isHidden()
 
 
@@ -629,10 +629,10 @@ def test_s4_defaults_and_ranges(flow: SetupFlow) -> None:
     assert text(flow, "firstSetupDailyLoss") == "3,000"
     assert text(flow, "firstSetupOrderInterval") == "60"
     assert child(flow, QRadioButton, "firstSetupPauseStop_keep").isChecked()
-    assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
+    assert "예시 값이고 투자 판단이 아니에요." in flow.info.toolTip()
     cases = [
-        ("firstSetupStopRatio", "0", "손절 비율은 0보다 크고 100%보다 작아야 합니다."),
-        ("firstSetupStopRatio", "100", "손절 비율은 0보다 크고 100%보다 작아야 합니다."),
+        ("firstSetupStopRatio", "0", "손절 비율은 0보다 크고 100%보다 작아야 해요."),
+        ("firstSetupStopRatio", "100", "손절 비율은 0보다 크고 100%보다 작아야 해요."),
         ("firstSetupDailyLoss", "0", "0보다 큰 값을 넣으세요."),
         ("firstSetupOrderInterval", "0", "1초에서 3,600초 사이로 넣으세요."),
         ("firstSetupOrderInterval", "3601", "1초에서 3,600초 사이로 넣으세요."),
@@ -678,7 +678,7 @@ def test_s5_defaults_and_tooltips_follow_the_unit(flow: SetupFlow) -> None:
     go(flow, 5)
     assert child(flow, QRadioButton, "firstSetupUnit_minute60").isChecked()
     assert child(flow, QRadioButton, "firstSetupCount_200").isChecked()
-    assert "예시 값이고 투자 판단이 아닙니다." in flow.info.toolTip()
+    assert "예시 값이고 투자 판단이 아니에요." in flow.info.toolTip()
     before = child(flow, QRadioButton, "firstSetupCount_200").toolTip()
     assert before
     child(flow, QRadioButton, "firstSetupUnit_day").click()
@@ -880,7 +880,7 @@ def test_s1_search_by_name_or_symbol_and_no_match(flow: SetupFlow) -> None:
     assert child(flow, QLabel, "setupCoinsNoMatch").isHidden()
     search.setText("없는코인")
     assert flow.coin_step.row_markets() == ()
-    assert child(flow, QLabel, "setupCoinsNoMatch").text() == "찾는 코인이 없습니다."
+    assert child(flow, QLabel, "setupCoinsNoMatch").text() == "찾는 코인이 없어요."
     assert not child(flow, QLabel, "setupCoinsNoMatch").isHidden()
     search.setText("")
     assert len(flow.coin_step.row_markets()) == 4
@@ -892,7 +892,7 @@ def test_s1_caution_note_appears_when_a_caution_coin_is_picked(flow: SetupFlow) 
     pick(flow, A)
     assert note.isHidden()
     pick(flow, B)
-    assert note.text() == "이 코인은 유의·주의 표시가 있어 새로 사지 않습니다."
+    assert note.text() == "이 코인은 유의·주의 표시가 있어 새로 사지 않아요."
     assert not note.isHidden()
     pick(flow, B)
     assert note.isHidden()
@@ -903,7 +903,7 @@ def test_s1_quote_failure_dims_last_values_and_says_why(flow: SetupFlow) -> None
     error_label = child(flow, QLabel, "setupQuoteError")
     assert error_label.isHidden()
     flow.set_quotes(CoinQuoteListView(error_name="Timeout"))
-    assert error_label.text() == "시세를 읽지 못했습니다(Timeout). 코인은 그대로 고를 수 있습니다."
+    assert error_label.text() == "시세를 읽지 못했어요(Timeout). 코인은 그대로 고를 수 있어요."
     assert not error_label.isHidden()
     assert cell(flow, 0, 2) == "1,234"  # 마지막 값이 남는다
     color = table_of(flow).item(0, 2).foreground().color().name()
@@ -922,11 +922,11 @@ def test_s1_never_read_shows_dashes_and_the_error(flow: SetupFlow) -> None:
 
 def test_s1_list_modes_show_a_single_message(flow: SetupFlow) -> None:
     pages = child(flow, QStackedWidget, "setupCoinPages")
-    flow.show_mode(PickerMode(PickerKind.LOADING, "코인 목록을 불러오는 중입니다."))
+    flow.show_mode(PickerMode(PickerKind.LOADING, "코인 목록을 불러오는 중이에요."))
     assert pages.currentIndex() == 0
-    assert child(flow, QLabel, "setupCoinsMessage").text() == "코인 목록을 불러오는 중입니다."
+    assert child(flow, QLabel, "setupCoinsMessage").text() == "코인 목록을 불러오는 중이에요."
     assert child(flow, QPushButton, "setupCoinsRetry").isHidden()
-    flow.show_mode(PickerMode(PickerKind.FAILED, "받지 못했습니다.", retry=True))
+    flow.show_mode(PickerMode(PickerKind.FAILED, "받지 못했어요.", retry=True))
     assert not child(flow, QPushButton, "setupCoinsRetry").isHidden()
     flow.show_mode(PickerMode(PickerKind.READY))
     assert pages.currentIndex() == 1
@@ -955,7 +955,7 @@ def test_labels_and_marks_follow_the_design(flow: SetupFlow) -> None:
     ]
     assert names == ["firstSetupMethod_trend", "firstSetupMethod_mean_reversion"]
     go(flow, 5)
-    assert child(flow, QLabel, "firstSetupCountLabel").text() == "봉 개수*"
+    assert child(flow, QLabel, "firstSetupCountLabel").text() == "시세 개수*"
 
 
 # --- 검토 보완: 글, 칸 순서, 금액 글의 자리, 카드 ---
@@ -1048,7 +1048,7 @@ def test_s1_has_the_search_label_in_front_of_the_search_box(flow: SetupFlow) -> 
         (2, "예산과 투자 비율", "Budget"),
         (3, "매수 비율", "Ratio"),
         (4, "손절과 한도", "Limits"),
-        (5, "봉 단위와 봉 개수", "Candle"),
+        (5, "시세 단위와 시세 개수", "Candle"),
     ],
 )
 def test_inputs_sit_in_a_titled_card_with_its_own_info(

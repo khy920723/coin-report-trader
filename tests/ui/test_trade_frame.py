@@ -284,7 +284,7 @@ def test_a_blocked_error_pause_cannot_be_resumed_until_the_time_with_the_note(wi
     note = _find(window, QLabel, "tradeBandResumeNote")
     assert not resume.isEnabled()
     assert not note.isHidden()
-    assert note.text() == "11:00 뒤에 풀 수 있습니다."
+    assert note.text() == "11:00 뒤에 풀 수 있어요."
     window.apply(
         _view(
             error_paused=True,
@@ -360,7 +360,7 @@ def test_sell_all_is_off_during_an_error_pause_with_the_note(window):
     window.apply(_view(error_paused=True, error_cause=ErrorPauseCause.UNEXPECTED))
     assert not _find(window, QPushButton, "sellAllButton").isEnabled()
     assert not note.isHidden()
-    assert note.text() == "오류 멈춤을 푼 뒤 누를 수 있습니다."
+    assert note.text() == "오류 멈춤을 푼 뒤 누를 수 있어요."
     window.apply(_view())
     assert _find(window, QPushButton, "sellAllButton").isEnabled()
     assert note.isHidden()
@@ -515,9 +515,9 @@ def test_the_status_title_has_the_info_icon_and_the_error_pause_line(window):
     icon = _find(status, InfoIcon, "statusIntroInfo")
     assert icon.toolTip() == "\n".join(
         (
-            "• PC가 꺼져 있으면 손절이 없습니다.",
-            "• 이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
-            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다.",
+            "• PC가 꺼져 있으면 손절이 없어요.",
+            "• 이 프로그램은 PC의 절전을 막지 않아요. 절전 중에는 판단과 손절이 멈춰요. "
+            "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돌아요.",
         )
     )
     assert icon.accessibleName() == "현황 설명"
@@ -533,13 +533,13 @@ def test_the_status_title_has_the_info_icon_and_the_error_pause_line(window):
     )
     assert not line.isHidden()
     assert line.text() == (
-        "오류 멈춤: 일시 차단. 지금 손절이 동작하지 않습니다. "
+        "오류 멈춤: 일시 차단. 지금 손절이 동작하지 않아요. "
         "취소하지 못한 주문: AAA 지정가 매수 990원 × 6.0"
     )
     window.apply(_view(error_paused=True, error_cause=ErrorPauseCause.SAVE))
     assert (
         line.text()
-        == "오류 멈춤: 저장 실패. 지금 손절이 동작하지 않습니다. 취소하지 못한 주문: 없음"
+        == "오류 멈춤: 저장 실패. 지금 손절이 동작하지 않아요. 취소하지 못한 주문: 없음"
     )
     window.apply(_view(error_paused=True, error_cause=ErrorPauseCause.UNEXPECTED))
     assert "예상하지 못한 오류" in line.text()
@@ -564,7 +564,7 @@ def test_the_today_summary_texts_and_trend_colors(window):
     assert pnl.property("trend") == "rise"
     assert _text(status, "statusTodayLimit") == " / 하루 손실 한도 3,000원"
     assert _text(status, "statusTodayUsed") == (
-        "전체 매수 원가와 걸린 매수 주문 45,000원 / 예산 100,000원"
+        "예산 중 쓴 돈 45,000원 / 100,000원"
     )
     assert _text(status, "statusTodayKrw") == "가상 원화 55,000원"
     window.apply(_today(realized_pnl=Decimal("-300")))
@@ -631,7 +631,7 @@ def test_a_coin_card_shows_the_third_stage_lines_of_a_holding(window):
     status = _status(window)
     window.apply(_coin())
     assert _coin_text(status, "statusCoinPrice_") == "현재가 1,050원"
-    assert _coin_text(status, "statusCoinHolding_") == "보유 10 · 팔 수 있음 10"
+    assert _coin_text(status, "statusCoinHolding_") == "보유 10 (지금 팔 수 있는 양 10)"
     assert _coin_text(status, "statusCoinAvg_") == "평균 매수가 1,000원"
     assert _coin_text(status, "statusCoinValue_") == "평가 금액 10,500원"
     assert _coin_text(status, "statusCoinStop_") == "손절선 950원"
@@ -669,7 +669,7 @@ def test_sellable_quantity_is_the_views_value_and_not_the_holding_quantity(windo
     _done(window)
     status = _status(window)
     window.apply(_coin(holding=_holding(qty="10"), sellable_qty=Decimal("7.5")))
-    assert _coin_text(status, "statusCoinHolding_") == "보유 10 · 팔 수 있음 7.5"
+    assert _coin_text(status, "statusCoinHolding_") == "보유 10 (지금 팔 수 있는 양 7.5)"
 
 
 def test_error_colored_and_caution_colored_lines(window):
@@ -700,7 +700,7 @@ def test_error_colored_and_caution_colored_lines(window):
     assert "#EDD05A" in _find(status, QLabel, "statusCoinSellAll_KRW-AAA").styleSheet()
     assert _coin_text(status, "statusCoinSellAll_") == "전량 매도: 다시 시도하는 중"
     assert _coin_text(status, "statusCoinDust_") == "팔 수 없는 잔량"
-    assert _coin_text(status, "statusCoinLast_") == "아직 판단이 없습니다."
+    assert _coin_text(status, "statusCoinLast_") == "아직 판단이 없어요."
     assert _coin_text(status, "statusCoinPrice_") == "현재가 -"
     tag = _find(status, QLabel, "statusCoinCaution_KRW-AAA")
     assert not tag.isHidden()
@@ -728,7 +728,7 @@ def test_several_open_orders_get_one_line_each(window):
             RoundNowView(None, None, NOW + timedelta(hours=1, minutes=30), False, NOW),
             "다음 회차 12:00",
         ),
-        (RoundNowView(13, RoundStage.ORDER, NOW, True, NOW), "멈춤 동안 회차를 돌리지 않습니다."),
+        (RoundNowView(13, RoundStage.ORDER, NOW, True, NOW), "멈춤 동안 회차를 돌리지 않아요."),
     ],
 )
 def test_the_current_round_texts(window, view, expected):
@@ -794,18 +794,19 @@ def test_the_performance_table_values_trend_colors_and_the_total_row(window):
         )
     )
     assert _cells(status, 0) == [
-        "AAA", "12", "63.64% (7/11)", "▲ +0.21%", "1.13%", "▲ +1,234원", "3/5", "▲ +450원", "",
+        "AAA", "12", "63.64% (11번 중 7번)", "▲ +0.21%", "1.13%", "▲ +1,234원",
+        "3/5", "▲ +450원", "",
     ]  # fmt: skip
     assert _cells(status, 1) == [
-        "BBB", "12", "50.00% (5/10)", "▼ -0.98%", "-", "▼ -300원", "1/3", "0원", "",
+        "BBB", "12", "50.00% (10번 중 5번)", "▼ -0.98%", "-", "▼ -300원", "1/3", "0원", "",
     ]  # fmt: skip
     assert _cells(status, 2) == [
-        "합계", "24", "57.14% (12/21)", "▲ +0.21%", "1.13%", "▲ +934원", "4/8", "▲ +450원",
+        "합계", "24", "57.14% (21번 중 12번)", "▲ +0.21%", "1.13%", "▲ +934원", "4/8", "▲ +450원",
         "▲ +0.50%",
     ]  # fmt: skip
     heads = [_text(status, f"statusPerformanceHeader_{c}") for c in range(9)]
     assert heads == [
-        "코인", "판단 회차", "오름·내림 맞음", "예측 차이 평균", "예측 차이 크기 평균",
+        "코인", "예측 횟수", "방향 맞춘 비율", "예측과 실제의 차이(평균)", "차이 크기 평균",
         "실현 손익", "이익 낸 매도", "평가 손익", "자산 변화",
     ]  # fmt: skip
     cell = lambda r, c: _find(status, QLabel, f"statusPerformanceCell_{r}_{c}")  # noqa: E731
@@ -824,10 +825,10 @@ def test_the_performance_table_before_the_first_judgment_says_so_and_has_the_inf
     window.apply(PerformanceView((empty,), NOW))
     note = _find(status, QLabel, "statusPerformanceEmpty")
     assert not note.isHidden()
-    assert note.text() == "아직 판단이 없습니다."
+    assert note.text() == "아직 판단이 없어요."
     assert _find(status, QScrollArea, "statusPerformanceScroll").isHidden()
     info = _find(status, InfoIcon, "statusPerformanceInfo")
-    assert info.toolTip() == "실거래를 켜는 기준이 아닙니다. 판단에 참고하는 값입니다."
+    assert info.toolTip() == "실거래를 켜는 기준이 아니에요. 판단에 참고하는 값이에요."
     assert info.accessibleName() == "모의 성적 설명"
 
 
@@ -1087,7 +1088,7 @@ def test_the_pause_line_is_at_the_top_while_paused_and_old_reports_stay(window):
     assert line.isHidden()
     window.apply(_view(user_paused=True))
     assert not line.isHidden()
-    assert line.text() == "멈춤 동안 새 보고서를 받지 않습니다."
+    assert line.text() == "멈춤 동안 새 보고서를 받지 않아요."
     assert _visible_label(screen, "reportMessage") is None  # 지난 보고서는 그대로 보인다
     assert not _find(screen, QWidget, "reportDecision").isHidden()
     window.apply(_view(error_paused=True, error_cause=ErrorPauseCause.SAVE))
@@ -1101,7 +1102,7 @@ def test_a_discarded_round_says_so_and_still_shows_the_usage(window):
     screen = _show_report(window, view, ReportState.DISCARDED)
     rounds = _find(screen, QListWidget, "reportRounds")
     assert rounds.item(0).text().endswith("멈춤으로 버림")
-    assert _visible_label(screen, "reportMessage") == "이 회차는 멈춤으로 버렸습니다."
+    assert _visible_label(screen, "reportMessage") == "이 회차는 멈춤으로 버렸어요."
     for name in ("reportDecision", "reportEvidence", "reportLastResult", "reportChecks"):
         assert _find(screen, QWidget, name).isHidden(), name
     assert _find(screen, QLabel, "reportOrder").isHidden()

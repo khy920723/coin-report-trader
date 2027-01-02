@@ -135,10 +135,10 @@ def _report(item: RoundItem, **changes) -> ReportView:
         "candle_judgment": CandleJudgment.UP,
         "direction": Direction.UP,
         "predicted_price": Decimal("1260"),
-        "predicted_reason": "봉 통계의 오름 쪽 요소가 많습니다.",
+        "predicted_reason": "봉 통계의 오름 쪽 요소가 많아요.",
         "buy_price": Decimal("1240"),
         "sell_price": None,
-        "result_text": "회차 11의 예측은 맞았습니다.",
+        "result_text": "회차 11의 예측은 맞았어요.",
         "last_result": LastResult(
             round_number=11,
             predicted_price=Decimal("1234"),
@@ -155,9 +155,9 @@ def _report(item: RoundItem, **changes) -> ReportView:
             ChecklistItem(2, "오른 봉 비율이 절반을 넘음", Belief.LOW, 4, 1),
         ),
         "evidence": (
-            EvidenceItem(AiSlot.SEARCH, 1, "공개 글에서 새 상장 소식이 이어졌습니다."),
-            EvidenceItem(AiSlot.CANDLE, 1, "오른 봉 비율이 절반을 넘습니다."),
-            EvidenceItem(AiSlot.FINAL, 1, "두 부분이 같은 쪽입니다."),
+            EvidenceItem(AiSlot.SEARCH, 1, "공개 글에서 새 상장 소식이 이어졌어요."),
+            EvidenceItem(AiSlot.CANDLE, 1, "오른 봉 비율이 절반을 넘어요."),
+            EvidenceItem(AiSlot.FINAL, 1, "두 부분이 같은 쪽이에요."),
         ),
         "sources": (SourceItem(1, "예시 글 하나", "https://example.com/a"),),
         "tokens": TokenUsage(12345, 2345, 34567, 4567),
@@ -245,7 +245,7 @@ def test_before_the_first_setup_the_coin_choice_is_empty_and_the_text_says_so(wi
     window.apply(SettingsView())
     screen = screen_widget(window, ScreenId.REPORTS)
     assert _coin_choices(screen) == []
-    assert _text(screen, "reportMessage") == "처음 설정을 마치면 보고서를 볼 수 있습니다."
+    assert _text(screen, "reportMessage") == "처음 설정을 마치면 보고서를 볼 수 있어요."
     select_screen(window, ScreenId.REPORTS)
     assert actions.reports == []  # 처음 설정을 마치기 전에는 부르지 않는다
 
@@ -362,14 +362,14 @@ def _show(window, item: RoundItem, **changes) -> QWidget:
 def test_no_reports_says_so_and_hides_the_detail(window):
     screen = _open(window)
     window.apply(_listing("KRW-AAA"))
-    assert _text(screen, "reportMessage") == "아직 받은 보고서가 없습니다."
+    assert _text(screen, "reportMessage") == "아직 받은 보고서가 없어요."
     assert screen.findChild(QWidget, "reportDecision").isHidden()
 
 
 def test_a_list_that_cannot_be_read_says_the_report_is_unreadable(window):
     screen = _open(window)
     window.apply(_listing("KRW-AAA", state=LoadState.FAILED))
-    assert _text(screen, "reportMessage") == "보고서를 읽지 못했습니다."
+    assert _text(screen, "reportMessage") == "보고서를 읽지 못했어요."
 
 
 def test_loading_says_so_until_the_report_comes(window):
@@ -388,7 +388,7 @@ def test_a_report_that_could_not_be_read_shows_the_error_text_and_asking_again_c
     window.apply(_report(_round(1)))
     window.apply(SaveResult("report", ok=False))
     message = screen.findChild(QLabel, "reportMessage")
-    assert message.text() == "보고서를 읽지 못했습니다."
+    assert message.text() == "보고서를 읽지 못했어요."
     assert message.property("tone") == "warning"
     assert screen.findChild(QWidget, "reportDecision").isHidden()
     screen.findChild(QListWidget, "reportRounds").setCurrentRow(1)  # 다시 고르면 다시 부른다
@@ -398,20 +398,20 @@ def test_a_report_that_could_not_be_read_shows_the_error_text_and_asking_again_c
 
 def test_running_failed_skipped_and_interrupted_show_one_text_instead_of_the_detail(window):
     cases = [
-        (_round(1, ReportState.RUNNING), "이 회차의 보고서를 만드는 중입니다."),
+        (_round(1, ReportState.RUNNING), "이 회차의 보고서를 만드는 중이에요."),
         (
             _round(1, ReportState.FAILED, failure="시간 초과"),
-            "이 회차에 이 코인의 보고서를 받지 못했습니다: 시간 초과",
+            "이 회차에 이 코인의 보고서를 받지 못했어요: 시간 초과",
         ),
         (
             _round(1, ReportState.ERROR, failure="저장 실패"),
-            "이 회차에 이 코인의 보고서를 받지 못했습니다: 저장 실패",
+            "이 회차에 이 코인의 보고서를 받지 못했어요: 저장 실패",
         ),
         (
             _round(1, ReportState.SKIPPED, failure="봉 통계를 만들지 못함"),
-            "이 회차에 이 코인은 쉬었습니다: 봉 통계를 만들지 못함",
+            "이 회차에 이 코인은 쉬었어요: 봉 통계를 만들지 못함",
         ),
-        (_round(1, ReportState.INTERRUPTED), "이 회차는 끝까지 가지 못했습니다(끊긴 회차)."),
+        (_round(1, ReportState.INTERRUPTED), "이 회차는 끝까지 가지 못했어요(끊긴 회차)."),
     ]
     for item, expected in cases:
         screen = _show(window, item, failure=item.failure)
@@ -441,7 +441,7 @@ def test_a_failed_round_still_shows_the_usage_and_the_failure_in_the_error_color
 
 def test_the_detail_shows_the_ai_mark_and_every_section_in_the_spec_order(window):
     screen = _show(window, _round(11))
-    assert _text(screen, "reportAiMark") == "AI가 쓴 글입니다. 틀릴 수 있습니다."
+    assert _text(screen, "reportAiMark") == "AI가 쓴 글이에요. 틀릴 수 있어요."
     names = [
         "reportLastResult",
         "reportChecks",
@@ -464,7 +464,7 @@ def test_the_last_result_shows_the_text_the_compared_lines_and_the_program_value
     lines = _lines(screen, "reportLastResult")
     assert lines == [
         "지난 판단의 결과",
-        "회차 11의 예측은 맞았습니다.",
+        "회차 11의 예측은 맞았어요.",
         "근거를 견준 결과(회차 11의 근거)",
         "봉 판별 1. 오른 봉 비율이 절반을 넘음 → 맞음",
         "최종 예측 1. 두 부분이 같은 쪽 → 가릴 수 없음",
@@ -472,7 +472,7 @@ def test_the_last_result_shows_the_text_the_compared_lines_and_the_program_value
         "지난 예측 가격(회차 11가 예측한 다음 회차 때의 값): 1,234원",
         "다음 회차 때의 실제 값: 1,250원",
         "차이: +1.30%",
-        "오름·내림 예측: 맞음",
+        "방향 예측: 맞음",
     ]
 
 
@@ -482,7 +482,7 @@ def test_missing_values_of_the_last_result_are_a_dash(window):
     lines = _lines(screen, "reportLastResult")
     assert "다음 회차 때의 실제 값: -" in lines
     assert "차이: -" in lines
-    assert "오름·내림 예측: -" in lines
+    assert "방향 예측: -" in lines
     assert not any("근거를 견준 결과" in line for line in lines)
 
 
@@ -516,7 +516,7 @@ def test_the_decision_shows_the_values_and_a_dash_for_a_missing_price(window):
         "판단",
         "최종 판단: 오를 것",
         "예측 가격(다음 회차 때의 값): 1,260원",
-        "예측 까닭: 봉 통계의 오름 쪽 요소가 많습니다.",
+        "예측 까닭: 봉 통계의 오름 쪽 요소가 많아요.",
         "매수 제안가: 1,240원",
         "매도 제안가: -",
     ]
@@ -540,11 +540,11 @@ def test_the_evidence_has_a_subtitle_per_part_with_its_lines(window):
     assert _lines(screen, "reportEvidence") == [
         "근거",
         "검색 판별: 긍정",
-        "1. 공개 글에서 새 상장 소식이 이어졌습니다.",
+        "1. 공개 글에서 새 상장 소식이 이어졌어요.",
         "봉 판별: 오름",
-        "1. 오른 봉 비율이 절반을 넘습니다.",
+        "1. 오른 봉 비율이 절반을 넘어요.",
         "최종 예측",
-        "1. 두 부분이 같은 쪽입니다.",
+        "1. 두 부분이 같은 쪽이에요.",
     ]
 
 
@@ -621,11 +621,11 @@ def test_the_two_icons_hold_the_moved_texts(window):
     # 판단의 'ⓘ'(`reportDecisionInfo`)는 3단계에서 없앴다(M3 명세 3.17.3).
     assert screen.findChild(InfoIcon, "reportDecisionInfo") is None
     for name, title, text in (
-        ("reportUsageInfo", "사용량과 걸린 시간", "부분마다의 토큰은 나눠 재지 못했습니다."),
+        ("reportUsageInfo", "사용량과 걸린 시간", "부분마다의 토큰은 나눠 재지 못했어요."),
         (
             "reportNoticesInfo",
             "꼭 읽을 글",
-            "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다.",
+            "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요.",
         ),
     ):
         icon = screen.findChild(InfoIcon, name)
@@ -634,7 +634,7 @@ def test_the_two_icons_hold_the_moved_texts(window):
         assert icon.accessibleName() == f"{title} 설명"
     texts = [label.text() for label in screen.findChildren(QLabel)]
     assert "예측 가격은 보여 주는 값이고 주문을 정하는 데 쓰지 않습니다." not in texts
-    assert "부분마다의 토큰은 나눠 재지 못했습니다." not in texts
+    assert "부분마다의 토큰은 나눠 재지 못했어요." not in texts
 
 
 def test_no_value_in_the_report_is_painted_with_the_rise_or_fall_color(window):
@@ -651,14 +651,14 @@ def test_no_value_in_the_report_is_painted_with_the_rise_or_fall_color(window):
     [
         (
             AiStatus.NOT_CHOSEN,
-            "설정에서 네 칸의 모델과 노력 값을 고르면 다음 회차부터 보고서를 만듭니다.",
+            "설정에서 네 칸의 모델과 노력 값을 고르면 다음 회차부터 보고서를 만들어요.",
             False,
         ),
-        (AiStatus.NOT_FOUND, "Claude Code를 찾지 못했거나 버전을 읽지 못해 AI를 껐습니다.", True),
-        (AiStatus.VERSION_OFF, "Claude Code 버전이 시험한 범위 밖이라 AI를 껐습니다.", True),
+        (AiStatus.NOT_FOUND, "Claude Code를 찾지 못했거나 버전을 읽지 못해 AI를 껐어요.", True),
+        (AiStatus.VERSION_OFF, "Claude Code 버전이 시험한 범위 밖이라 AI를 껐어요.", True),
         (
             AiStatus.ERROR_OFF,
-            "예상하지 못한 오류로 AI를 껐습니다. 프로그램을 다시 켜면 AI가 다시 돕니다.",
+            "예상하지 못한 오류로 AI를 껐어요. 프로그램을 다시 켜면 AI가 다시 돌아요.",
             True,
         ),
     ],

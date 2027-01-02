@@ -26,13 +26,13 @@ from coin_report_trader.ui import MainWindow, create_main_window, current_screen
 from coin_report_trader.ui.info_icon import InfoIcon
 
 LOADING = "불러오는 중"
-CANDLES_LOADING = "봉을 받는 중입니다."
-NO_CANDLES = "아직 받은 봉이 없습니다."
+CANDLES_LOADING = "시세를 받는 중이에요."
+NO_CANDLES = "아직 받은 시세가 없어요."
 INSUFFICIENT = "봉이 모자람"
-BEFORE_SETUP = "처음 설정을 마치면 여기에 코인별 현황이 보입니다."
-UNREADABLE = "설정을 읽지 못했습니다. 60분마다 다시 읽습니다."
-INCOMPLETE = "마지막 봉은 미완성입니다"
-DISCLAIMER = "봉 통계는 계산 결과일 뿐이고, 이득을 보장하지 않습니다."
+BEFORE_SETUP = "처음 설정을 마치면 여기에 코인별 현황이 보여요."
+UNREADABLE = "설정을 읽지 못했어요. 60분마다 다시 읽어요."
+INCOMPLETE = "마지막 시세는 미완성이에요"
+DISCLAIMER = "시세 통계는 계산 결과일 뿐이고, 이득을 보장하지 않아요."
 FETCHED_AT = datetime(2026, 1, 2, 1, 30, tzinfo=UTC)  # 한국 시간 2026-01-02 10:30
 FETCHED_LINE = "마지막으로 받은 때 2026-01-02 10:30"
 
@@ -401,7 +401,7 @@ def test_no_data_with_a_short_stats_but_never_fetched_has_no_fetched_line(make_w
 def test_failed_keeps_the_values_dimmed_with_the_error_note_and_one_retry_each(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _ready(state=LoadState.FAILED, error_name="네트워크 끊김"))
-    note = "봉을 받지 못했습니다(네트워크 끊김)."
+    note = "시세를 받지 못했어요(네트워크 끊김)."
     assert _text(screen, "statusCoinNote_KRW-AAA") == note
     assert _text(screen, "statusStatsNote") == note
     assert _shown(screen, "statusCoinStats_KRW-AAA")
@@ -417,7 +417,7 @@ def test_failed_keeps_the_values_dimmed_with_the_error_note_and_one_retry_each(m
 def test_failed_without_values_draws_no_rows_and_no_fetched_line_when_never_fetched(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _empty(state=LoadState.FAILED, error_name="DB 오류"))
-    note = "봉을 받지 못했습니다(DB 오류)."
+    note = "시세를 받지 못했어요(DB 오류)."
     assert _text(screen, "statusCoinNote_KRW-AAA") == note
     assert _text(screen, "statusStatsNote") == note
     assert not _shown(screen, "statusCoinStats_KRW-AAA")
@@ -433,7 +433,7 @@ def test_failed_without_values_draws_no_rows_and_no_fetched_line_when_never_fetc
 def test_failed_with_no_error_name_still_says_it_could_not_receive(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _empty(state=LoadState.FAILED))
-    assert _text(screen, "statusCoinNote_KRW-AAA") == "봉을 받지 못했습니다."
+    assert _text(screen, "statusCoinNote_KRW-AAA") == "시세를 받지 못했어요."
 
 
 @pytest.mark.parametrize(
@@ -453,11 +453,11 @@ def test_blocked_shows_only_the_blocked_line_with_the_when_text(make_window, as_
         as_of=as_of,
     )
     screen = _open(window, blocked)
-    line = f"거래소가 잠시 요청을 막았습니다. {shown} 뒤에 다시 받습니다."
+    line = f"거래소가 잠시 요청을 막았어요. {shown} 뒤에 다시 받아요."
     assert _text(screen, "statusCoinNote_KRW-AAA") == line
     assert _text(screen, "statusStatsNote") == line
     texts = [label.text() for label in screen.findChildren(QLabel) if not label.isHidden()]
-    assert not any("봉을 받지 못했습니다" in text for text in texts)
+    assert not any("시세를 받지 못했어요" in text for text in texts)
     assert not _find(screen, QWidget, "statusStatsTable").isEnabled()
     assert not _find(screen, QWidget, "statusCoinStats_KRW-AAA").isEnabled()
     assert _shown(screen, "statusCoinRetry_KRW-AAA")
@@ -473,7 +473,7 @@ def test_blocked_on_the_next_day_uses_the_date_form_from_b11(make_window):
         as_of=datetime(2026, 1, 1, 14, 50, tzinfo=UTC),
     )
     screen = _open(window, blocked)
-    expected = "거래소가 잠시 요청을 막았습니다. 2026-01-02 00:20 뒤에 다시 받습니다."
+    expected = "거래소가 잠시 요청을 막았어요. 2026-01-02 00:20 뒤에 다시 받아요."
     assert _text(screen, "statusCoinNote_KRW-AAA") == expected
     assert not _shown(screen, "statusCoinStats_KRW-AAA")
     assert not _shown(screen, "statusStatsTable")
@@ -482,7 +482,7 @@ def test_blocked_on_the_next_day_uses_the_date_form_from_b11(make_window):
 def test_blocked_without_a_usable_time_falls_back_to_the_failed_line(make_window):
     window = make_window(FakeActions())
     screen = _open(window, _empty(state=LoadState.FAILED, error_name="일시 차단"))
-    assert _text(screen, "statusCoinNote_KRW-AAA") == "봉을 받지 못했습니다(일시 차단)."
+    assert _text(screen, "statusCoinNote_KRW-AAA") == "시세를 받지 못했어요(일시 차단)."
     window.apply(
         _empty(
             state=LoadState.FAILED,
@@ -490,7 +490,7 @@ def test_blocked_without_a_usable_time_falls_back_to_the_failed_line(make_window
             blocked_until=datetime(2026, 1, 2, 1, 30),  # 시간대가 없다
         )
     )
-    assert _text(screen, "statusCoinNote_KRW-AAA") == "봉을 받지 못했습니다(일시 차단)."
+    assert _text(screen, "statusCoinNote_KRW-AAA") == "시세를 받지 못했어요(일시 차단)."
 
 
 def test_a_naive_fetched_at_hides_the_fetched_line_without_an_error(make_window):
@@ -529,13 +529,13 @@ def _no_values_cases() -> list:
             lambda **kw: _empty(
                 state=LoadState.FAILED, error_name="DB 오류", fetched_at=FETCHED_AT, **kw
             ),
-            "봉을 받지 못했습니다(DB 오류).",
+            "시세를 받지 못했어요(DB 오류).",
             True,
             True,
         ),
         (
             lambda **kw: _empty(state=LoadState.FAILED, fetched_at=FETCHED_AT, **blocked, **kw),
-            "거래소가 잠시 요청을 막았습니다. 10:30 뒤에 다시 받습니다.",
+            "거래소가 잠시 요청을 막았어요. 10:30 뒤에 다시 받아요.",
             True,
             True,
         ),
@@ -598,7 +598,7 @@ def test_without_actions_the_retry_button_calls_nothing(make_window):
     screen = _open(window, _ready(state=LoadState.FAILED, error_name="시간 초과"))
     _find(screen, QPushButton, "statusStatsRetry").click()
     _find(screen, QPushButton, "statusCoinRetry_KRW-AAA").click()
-    assert _text(screen, "statusCoinNote_KRW-AAA") == "봉을 받지 못했습니다(시간 초과)."
+    assert _text(screen, "statusCoinNote_KRW-AAA") == "시세를 받지 못했어요(시간 초과)."
 
 
 # --- 고른 코인이 바뀔 때, 다루지 않는 값 ---
@@ -650,7 +650,7 @@ def test_other_updates_do_not_disturb_the_status_screen(make_window, actions):
     screen = _open(window, _ready())
     window.apply(AlertsView(()))
     window.apply(WebhookView(AlertCategory.OTHER, saved=False))
-    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했습니다."))
+    window.apply(SaveResult("alert_delete", ok=False, message="지우지 못했어요."))
     window.apply(MarketsView(LoadState.READY, ()))
     assert _shown(screen, "statusCoinStats_KRW-AAA")
     assert actions.calls == []
@@ -672,7 +672,7 @@ def test_the_markets_blocked_line_uses_the_as_of_of_the_markets_view(make_window
     window.apply(SettingsView())
     screen = screen_widget(window, ScreenId.PAPER).setup
     until = datetime(2026, 1, 1, 15, 20, tzinfo=UTC)  # 한국 2026-01-02 00:20
-    blocked = "거래소가 잠시 요청을 막았습니다. {} 뒤에 다시 시도할 수 있습니다."
+    blocked = "거래소가 잠시 요청을 막았어요. {} 뒤에 다시 시도할 수 있어요."
     window.apply(MarketsView(LoadState.FAILED, (), "일시 차단", until))
     assert _text(screen, "setupCoinsMessage") == blocked.format("00:20")
     window.apply(

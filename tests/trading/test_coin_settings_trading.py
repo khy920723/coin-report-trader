@@ -432,7 +432,7 @@ def test_good_coin_values_pass_and_equal_values_match_the_whole_values() -> None
 
 def test_a_bad_value_of_one_coin_is_found() -> None:
     assert errors(trade({A: coin(), B: coin(stop_ratio=D(100))})) == {
-        "stop_ratio": "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+        "stop_ratio": "손절 비율은 0보다 크고 100%보다 작아야 해요."
     }
     assert errors(trade({A: coin(tolerance=D("2.5")), B: coin()})) == {
         "tolerance": "0%에서 2% 사이로 넣으세요."
@@ -460,7 +460,7 @@ def test_the_floors_use_the_stop_ratio_and_first_ratio_of_each_coin() -> None:
     assert bad["first_ratio"].startswith("BBB: 첫 매수 금액(2,500원)이 하한(")
     # 손절 비율이 큰 B의 하한은 5,000 ÷ 0.5 × 1.1 = 11,000원이라 10,000원 첫 매수가 걸린다.
     big_stop = errors(trade({A: coin(), B: coin(stop_ratio=D(50))}))
-    assert big_stop["first_ratio"] == "BBB: 첫 매수 금액(10,000원)이 하한(11,000원)보다 작습니다."
+    assert big_stop["first_ratio"] == "BBB: 첫 매수 금액(10,000원)이 하한(11,000원)보다 작아요."
 
 
 def test_the_unchosen_first_ratio_is_checked_per_coin_only_when_filled() -> None:
@@ -469,19 +469,19 @@ def test_the_unchosen_first_ratio_is_checked_per_coin_only_when_filled() -> None
     assert bad == {"mr_first_ratio": "0보다 큰 값을 넣으세요."}
     # 평균회귀를 고른 코인의 평균회귀 첫 매수 비율은 늘 본다.
     missing = errors(trade({A: coin(), B: coin(method=MR, mr_first_ratio=None)}))
-    assert missing == {"mr_first_ratio": "이 값을 넣어야 합니다."}
+    assert missing == {"mr_first_ratio": "이 값을 넣어야 해요."}
 
 
 def test_first_plus_add_over_the_coin_budget_is_found_per_coin() -> None:
     bad = errors(trade({A: coin(), B: coin(first_ratio=D(90), add_ratio=D(20))}))
     assert bad == {
-        "coin_ratio:KRW-BBB": "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 큽니다."
+        "coin_ratio:KRW-BBB": "첫 매수와 추가 한 번을 합친 금액이 BBB의 예산보다 커요."
     }
 
 
 def test_whole_values_without_coins_are_still_checked() -> None:
     assert errors(trade(stop_ratio=D(0)), coins=()) == {
-        "stop_ratio": "손절 비율은 0보다 크고 100%보다 작아야 합니다."
+        "stop_ratio": "손절 비율은 0보다 크고 100%보다 작아야 해요."
     }
 
 

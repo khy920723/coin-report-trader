@@ -27,10 +27,10 @@ from coin_report_trader.ui.cards import Card
 from coin_report_trader.ui.info_icon import InfoIcon
 
 INFO = (
-    "켜 두면 Windows에 로그인할 때 이 프로그램이 저절로 켜집니다. "
-    "작업 관리자의 '시작 앱'에서 끈 것은 이 칸이 되살리지 않습니다."
+    "켜 두면 Windows에 로그인할 때 이 프로그램이 저절로 켜져요. "
+    "작업 관리자의 '시작 앱'에서 끈 것은 이 칸이 되살리지 않아요."
 )
-UNSUPPORTED = "이 실행 방식에서는 고를 수 없습니다. 내려받은 exe로 켤 때만 고를 수 있습니다."
+UNSUPPORTED = "이 실행 방식에서는 고를 수 없어요. 내려받은 exe로 켤 때만 고를 수 있어요."
 LABEL = "PC를 켜면 자동으로 시작"
 MARKETS = tuple(Market(f"KRW-C{i}", f"가짜{i}", caution=False) for i in range(5))
 
@@ -282,25 +282,25 @@ def test_the_box_value_the_user_chose_is_kept_when_only_the_support_or_error_cha
 def test_the_error_text_is_shown_with_the_error_color_and_the_warning_tone(window):
     screen = _open(window, _view(autostart_supported=True))
     assert _message(screen).isHidden()
-    window.apply(_view(autostart_supported=True, autostart_error="시작 앱에 등록하지 못했습니다."))
+    window.apply(_view(autostart_supported=True, autostart_error="시작 앱에 등록하지 못했어요."))
     message = _message(screen)
     assert not message.isHidden()
-    assert message.text() == "시작 앱에 등록하지 못했습니다."
+    assert message.text() == "시작 앱에 등록하지 못했어요."
     assert message.property("tone") == "warning"
     assert theme.ERROR in message.styleSheet()
-    window.apply(_view(autostart_supported=True, autostart_error="시작 앱에서 지우지 못했습니다."))
-    assert message.text() == "시작 앱에서 지우지 못했습니다."
+    window.apply(_view(autostart_supported=True, autostart_error="시작 앱에서 지우지 못했어요."))
+    assert message.text() == "시작 앱에서 지우지 못했어요."
     window.apply(_view(autostart_supported=True, autostart_error=None))
     assert message.isHidden()
     assert message.text() == ""
 
 
 def test_the_message_is_under_the_check_box_and_is_not_an_icon_text(window):
-    error = "시작 앱에 등록하지 못했습니다."
+    error = "시작 앱에 등록하지 못했어요."
     screen = _open(window, _view(autostart_supported=True, autostart_error=error))
     box, message = _box(screen), _message(screen)
     assert message.parentWidget() is box.parentWidget()
     assert message.mapTo(screen, message.rect().topLeft()).y() >= box.mapTo(
         screen, box.rect().bottomLeft()
     ).y()
-    assert "시작 앱에 등록하지 못했습니다." not in _info(screen).toolTip()
+    assert "시작 앱에 등록하지 못했어요." not in _info(screen).toolTip()

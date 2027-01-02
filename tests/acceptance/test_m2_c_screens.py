@@ -58,31 +58,31 @@ from coin_report_trader.ui.info_icon import InfoIcon
 AAA, BBB = "KRW-AAA", "KRW-BBB"
 COINS = (AAA, BBB)
 CLOSE = datetime(2026, 1, 5, 4, tzinfo=UTC)
-START_REASON = "코인, 봉 단위, 알림 보관 기간과 여덟 칸의 모델·노력 값을 고르면 누를 수 있습니다."
+START_REASON = "코인, 시세 단위, 알림 보관 기간과 여덟 칸의 모델·노력 값을 고르면 누를 수 있어요."
 # 3단계의 처음 설정(M3 명세 3.11.3, 3.17.5. 17번부터 있다)의 글이다. 화면에 3단계 칸이 있으면
 # 이 글을 쓴다.
-START_REASON_M3 = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었습니다'를 고르면 누를 수 있습니다."
+START_REASON_M3 = "꼭 넣는 칸을 모두 채우고 '꼭 읽을 글을 읽었어요'를 고르면 누를 수 있어요."
 START_TEXT = "저장하고 시작"
 START_TEXT_M3 = "모의매매 시작"
-NOTICE_NA = "PC가 꺼져 있으면 손절이 없습니다."
+NOTICE_NA = "PC가 꺼져 있으면 손절이 없어요."
 NOTICE_DA = (
-    "이 프로그램은 PC의 절전을 막지 않습니다. 절전 중에는 판단과 손절이 멈춥니다. "
-    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돕니다."
+    "이 프로그램은 PC의 절전을 막지 않아요. 절전 중에는 판단과 손절이 멈춰요. "
+    "절전에서 돌아오면 거래소와 맞춰 본 뒤 놓친 회차를 한 번 돌아요."
 )
-NOTICE_RA = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문합니다."
+NOTICE_RA = "주문 전에 확인하는 단계 없이, 판단에 따라 자동으로 주문해요."
 NOTICE_MA = (
-    "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않습니다. 인터넷이 끊긴 "
-    "동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않습니다(알림센터에서 봅니다)."
+    "프로그램이나 PC가 꺼져 있거나 인터넷이 끊기면 디스코드 알림도 가지 않아요. 인터넷이 끊긴 "
+    "동안 보내지 못한 알림은 다시 이어져도 디스코드로 가지 않아요(알림센터에서 봐요)."
 )
 NOTICE_BA = (
-    "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않습니다(오류 알림의 주소가 비어 "
-    '있으면 오류 멈춤의 "지금 손절이 동작하지 않음"도 가지 않습니다).'
+    "디스코드 주소를 넣지 않은 분류의 알림은 디스코드로 가지 않아요(오류 알림의 주소가 비어 "
+    '있으면 오류 멈춤의 "지금 손절이 동작하지 않음"도 가지 않아요).'
 )
 NOTICE_SA = (
-    "개인용입니다. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, 자기 책임으로 "
-    "씁니다. 아무것도 보증하지 않습니다. 팔거나 돈을 받고 넘기지 않습니다."
+    "개인용이에요. 쓰는 사람은 각자 자기 업비트 키와 자기 Claude Code 로그인으로, 자기 책임으로 "
+    "써요. 아무것도 보증하지 않아요. 팔거나 돈을 받고 넘기지 않아요."
 )
-NOTICE_A = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠집니다."
+NOTICE_A = "앱의 AI 사용은 이 PC 사용자의 Claude 구독 사용 한도에서 빠져요."
 
 
 class Actions:
@@ -173,14 +173,14 @@ def ok_view(round_item: RoundItem) -> ReportView:
         candle_judgment=CandleJudgment.UP,
         direction=Direction.UP,
         predicted_price=Decimal("102"),
-        predicted_reason="오름 쪽 요소가 많습니다.",
+        predicted_reason="오름 쪽 요소가 많아요.",
         buy_price=Decimal("99"),
         sell_price=None,
-        result_text="회차 1의 예측은 맞았습니다.",
+        result_text="회차 1의 예측은 맞았어요.",
         last_result=LastResult(1, Decimal("102"), Decimal("101"), Decimal("-0.0098"), Verdict.HIT),
         compared=(ComparedItem(AiSlot.CANDLE, 1, "오른 봉이 많음", Verdict.HIT),),
         checklist=(ChecklistItem(1, "기울기가 오름 쪽", Belief.HIGH, 2, 1),),
-        evidence=(EvidenceItem(AiSlot.FINAL, 1, "두 부분이 같은 쪽입니다."),),
+        evidence=(EvidenceItem(AiSlot.FINAL, 1, "두 부분이 같은 쪽이에요."),),
         sources=(SourceItem(1, "예시 글", "https://example.com/a"),),
         tokens=TokenUsage(1500, 300, 300, 0),
         elapsed_report_seconds=10,
@@ -310,14 +310,14 @@ def test_c28_the_report_button_and_the_a26_line_open_that_coin_and_round(
 def test_c28_each_report_state_shows_the_spec_text(window: Any) -> None:
     screen = open_reports(window)
     window.apply(ReportListView(AAA, (), LoadState.READY))
-    assert find(screen, QLabel, "reportMessage").text() == "아직 받은 보고서가 없습니다."
+    assert find(screen, QLabel, "reportMessage").text() == "아직 받은 보고서가 없어요."
     cases = [
-        (item(1, ReportState.RUNNING), "이 회차의 보고서를 만드는 중입니다."),
+        (item(1, ReportState.RUNNING), "이 회차의 보고서를 만드는 중이에요."),
         (item(1, ReportState.FAILED, failure="형식 오류"),
-         "이 회차에 이 코인의 보고서를 받지 못했습니다: 형식 오류"),
+         "이 회차에 이 코인의 보고서를 받지 못했어요: 형식 오류"),
         (item(1, ReportState.SKIPPED, failure="현재가를 읽지 못함"),
-         "이 회차에 이 코인은 쉬었습니다: 현재가를 읽지 못함"),
-        (item(1, ReportState.INTERRUPTED), "이 회차는 끝까지 가지 못했습니다(끊긴 회차)."),
+         "이 회차에 이 코인은 쉬었어요: 현재가를 읽지 못함"),
+        (item(1, ReportState.INTERRUPTED), "이 회차는 끝까지 가지 못했어요(끊긴 회차)."),
     ]  # fmt: skip
     for round_item, expected in cases:
         window.apply(ReportListView(AAA, (round_item,), LoadState.READY))
@@ -362,14 +362,14 @@ def test_c28_the_read_first_icon_carries_the_notices_that_are_not_in_any_label(
     lines = icon.toolTip().split("\n")
     if trade_fields_exist(screen):  # 가, 나, 다, 라, 마, 바, 사, 아(M3 명세 3.17.5, M4 명세 3.9.4)
         assert len(lines) == 8
-        assert "투자 자문이 아닙니다" in lines[0]  # 가
+        assert "투자 자문이 아니에요" in lines[0]  # 가
         assert lines[1].removeprefix("• ") == NOTICE_NA  # 나
         assert lines[2].removeprefix("• ") == NOTICE_DA  # 다
         assert lines[3].removeprefix("• ") == NOTICE_RA  # 라
         lines_after = lines[4:]
     else:  # 17번 앞: 가, 마, 바, 사, 아(M2 명세 3.12.3)
         assert len(lines) == 5
-        assert "투자 자문이 아닙니다" in lines[0]  # 가
+        assert "투자 자문이 아니에요" in lines[0]  # 가
         lines_after = lines[1:]
     assert lines_after[0].removeprefix("• ") == NOTICE_MA  # 마(설계서 10.2)
     assert lines_after[1].removeprefix("• ") == NOTICE_BA  # 바(설계서 10.2)

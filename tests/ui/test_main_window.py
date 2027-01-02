@@ -66,7 +66,7 @@ def test_each_screen_shows_its_title(window):
 
 
 def test_no_screen_keeps_the_empty_body_any_more(window):
-    assert EMPTY_BODY == "이 화면은 아직 비어 있습니다."
+    assert EMPTY_BODY == "이 화면은 아직 비어 있어요."
     for screen_id in ScreenId:
         if screen_id in (ScreenId.PAPER, ScreenId.LIVE):
             continue  # 새 두 메뉴의 화면은 메뉴 나누기 7번이 채운다
@@ -77,7 +77,7 @@ def test_no_screen_keeps_the_empty_body_any_more(window):
 
 
 def test_only_first_setup_shows_advice_notice(window):
-    assert ADVICE_NOTICE == "이 프로그램은 투자 자문이 아닙니다. AI 판단은 틀릴 수 있습니다."
+    assert ADVICE_NOTICE == "이 프로그램은 투자 자문이 아니에요. AI 판단은 틀릴 수 있어요."
     for screen_id in ScreenId:
         widget = screen_widget(window, screen_id)
         # 늘 보이는 글 라벨은 없고, 처음 설정의 '꼭 읽을 글' 제목 옆 'ⓘ'의 툴팁이 가장 앞에 둔다

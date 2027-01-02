@@ -30,7 +30,7 @@ from coin_report_trader.vault import UPBIT_ACCESS_KEY_NAME, UPBIT_SECRET_KEY_NAM
 
 ACCOUNTS = ("GET", "/v1/accounts")
 CHANCE = ("GET", "/v1/orders/chance")
-CONNECT = "업비트에 연결하지 못했습니다({}). 키, 허용 IP, 권한을 확인하세요."
+CONNECT = "업비트에 연결하지 못했어요({}). 키, 허용 IP, 권한을 확인하세요."
 
 
 @pytest.fixture
@@ -62,13 +62,13 @@ def mode_messages(rig: LiveRig) -> list[str | None]:
 
 def test_f1_no_key_blocks_with_its_reason(build: Callable[..., LiveRig]) -> None:
     rig = started(build, key=False)
-    assert status(rig).blocks == ("업비트 키가 없습니다",)
+    assert status(rig).blocks == ("업비트 키가 없어요",)
     assert rig.sink.of(UpbitKeyView)[-1].present is False
 
 
 def test_f2_each_missing_condition_is_its_own_reason(build: Callable[..., LiveRig]) -> None:
     rig = started(build, rounds=29, sold=False, paused=False)
-    assert status(rig).blocks == ("KRW-AAA의 모의 회차가 모자랍니다(29/30)",)
+    assert status(rig).blocks == ("KRW-AAA의 모의 회차가 모자라요(29/30)",)
     assert status(rig).counts == ((AAA, 29, 30),)
     assert status(rig).sell_all_done is False
 
@@ -100,7 +100,7 @@ def test_saving_n_writes_the_setting_and_the_status_and_block_text_use_it(
     assert stored_n(rig) == '10'
     # 설정이 바뀌면 모두 0부터 다시 센다: 모자란 회차의 글이 새 N(10)을 쓴다
     assert status(rig).counts == ((AAA, 0, 10),)
-    assert "KRW-AAA의 모의 회차가 모자랍니다(0/10)" in status(rig).blocks
+    assert "KRW-AAA의 모의 회차가 모자라요(0/10)" in status(rig).blocks
 
 
 def test_saving_the_same_n_changes_nothing(build: Callable[..., LiveRig]) -> None:
@@ -132,7 +132,7 @@ def test_f21_missing_live_settings_block_and_paper_runs_on(
 ) -> None:
     rig = started(build, live=live)
     assert status(rig).blocks == (
-        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 합니다",
+        "실거래 설정(예산, 코인별 투자 비율, 하루 손실 한도)을 넣어야 해요",
     )
     assert rig.status().mode is Mode.PAPER
 
@@ -217,7 +217,7 @@ def test_f22_the_budget_must_fit_the_krw_and_the_holdings(
     assert bool(rig.sink.of(LiveConfirmView)) is confirmed
     if not confirmed:
         assert status(rig).blocks[-1] == (
-            "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 큽니다(예산 300,000원, 합 250,000원)"
+            "실거래 예산이 원화 잔고와 보유 평가 금액의 합보다 커요(예산 300,000원, 합 250,000원)"
         )
 
 
@@ -250,7 +250,7 @@ def test_an_unread_holding_price_does_not_turn_on(build: Callable[..., LiveRig])
     rig = started(build, holdings={"AAA": (Decimal(5), Decimal(900))})
     rig.quote.script(*[QuoteError("서버 오류")] * 3, kind="price", market=AAA)
     act(rig, rig.worker.prepare_live_on)
-    assert mode_messages(rig) == ["현재가를 읽지 못해 확인하지 못했습니다. 다시 누르세요."]
+    assert mode_messages(rig) == ["현재가를 읽지 못해 확인하지 못했어요. 다시 누르세요."]
 
 
 def test_a_holding_below_the_stop_line_asks_first_and_turns_on_after_the_confirm(
@@ -329,7 +329,7 @@ def test_turning_off_with_an_order_that_cannot_be_canceled_does_not_turn_off(
     act(rig, rig.worker.pause)
     act(rig, rig.worker.turn_live_off)
     assert rig.mode() == "live"
-    assert mode_messages(rig)[-1] == "취소하지 못한 주문이 있어 끄지 못했습니다."
+    assert mode_messages(rig)[-1] == "취소하지 못한 주문이 있어 끄지 못했어요."
 
 
 def test_turning_off_in_an_error_pause_lists_the_orders_left(
@@ -386,7 +386,7 @@ def test_f20_a_build_without_live_turns_a_live_mode_back_with_a20(
     rig = go_live(build)
     assert rig.mode() == "paper"
     assert "A-20" in rig.codes()
-    assert status(rig).blocks[0] == "이 판에서는 실거래를 켤 수 없습니다"
+    assert status(rig).blocks[0] == "이 판에서는 실거래를 켤 수 없어요"
     assert status(rig).allowed is False
     assert rig.upbit.requests == []
 
@@ -459,7 +459,7 @@ def test_a_key_cannot_be_changed_outside_a_pause(build: Callable[..., LiveRig]) 
     act(rig, lambda: rig.worker.save_upbit_key("A" * 30, "B" * 30, date(2026, 1, 2)))
     assert rig.vault.values == KEYS
     results = [r for r in rig.sink.of(SaveResult) if r.target == "upbit_key"]
-    assert results[-1].message == "멈춤 상태에서만 키를 고칠 수 있습니다."
+    assert results[-1].message == "멈춤 상태에서만 키를 고칠 수 있어요."
     assert rig.sink.of(UpbitKeyView)[-1].can_edit is False
 
 
@@ -476,7 +476,7 @@ def test_a_key_that_cannot_be_saved_or_deleted_is_a29_without_an_error_pause(
     rig = started(build)
     rig.vault.fail_delete()
     act(rig, rig.worker.delete_upbit_key)
-    assert rig.sink.of(UpbitKeyView)[-1].message == "키를 지우지 못했습니다."
+    assert rig.sink.of(UpbitKeyView)[-1].message == "키를 지우지 못했어요."
     rig.vault.heal()
     rig.vault.fail_set()
     act(rig, lambda: rig.worker.save_upbit_key("A" * 30, "B" * 30, date(2026, 1, 2)))
@@ -510,8 +510,8 @@ def test_f25_live_settings_are_saved_apart_from_the_paper_ones(
 def floors(coin: str) -> str:
     """코인 예산 10,000원에서 첫 매수 20%와 추가 한 번 10%의 하한 글(M3 명세 3.11.2)."""
     return (
-        f"{coin}: 첫 매수 금액(2,000원)이 하한(5,790원)보다 작습니다.\n"
-        f"{coin}: 추가 한 번의 금액(1,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작습니다."
+        f"{coin}: 첫 매수 금액(2,000원)이 하한(5,790원)보다 작아요.\n"
+        f"{coin}: 추가 한 번의 금액(1,000원)이 최소 주문 금액의 1.1배(5,500원)보다 작아요."
     )
 
 
@@ -527,7 +527,7 @@ def floors(coin: str) -> str:
         ),
         (
             LiveSettings(coin_ratios={AAA: Decimal(60), BBB: Decimal(30)}),
-            {"live_coin_ratios": "코인별 투자 비율의 합이 100%여야 합니다(지금 90.00%)."},
+            {"live_coin_ratios": "코인별 투자 비율의 합이 100%여야 해요(지금 90.00%)."},
         ),
         (
             LiveSettings(
@@ -567,12 +567,12 @@ def test_f17_live_refuses_a_new_coin_and_a_method_change(build: Callable[..., Li
     act(rig, rig.worker.refresh_markets)
     act(rig, lambda: rig.worker.save_settings((AAA, BBB), 30, first_setup=False))
     assert rig.sink.of(SaveResult)[-1].message == (
-        "실거래 중에는 새 코인을 고를 수 없습니다. 모의매매로 돌아가 모의 회차를 채우세요."
+        "실거래 중에는 새 코인을 고를 수 없어요. 모의매매로 돌아가 모의 회차를 채우세요."
     )
     trade = rig.worker._settings.trade
     changed = type(trade)(**{**trade.__dict__, "method": TradeMethod.MEAN_REVERSION})
     act(rig, lambda: rig.worker.save_settings((AAA,), 30, first_setup=False, trade=changed))
-    assert rig.sink.of(SaveResult)[-1].message == "모의매매에서만 바꿀 수 있습니다."
+    assert rig.sink.of(SaveResult)[-1].message == "모의매매에서만 바꿀 수 있어요."
     assert saved(rig).coins == (AAA,)
 
 

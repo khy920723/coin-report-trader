@@ -355,8 +355,8 @@ def test_the_new_texts_follow_the_spec() -> None:
     assert texts.ERROR_CLAUDE_NOT_FOUND == "Claude Code를 찾지 못함"
     assert texts.ERROR_VERSION_UNREADABLE == "버전을 읽지 못함"
     assert texts.error_version_out_of_range("2.2.1") == "버전 범위 밖(2.2.1)"
-    assert texts.AI_MARK_TEXT == "AI가 쓴 글입니다. 틀릴 수 있습니다."
-    assert texts.REPORT_UNREADABLE == "보고서를 읽지 못했습니다."
+    assert texts.AI_MARK_TEXT == "AI가 쓴 글이에요. 틀릴 수 있어요."
+    assert texts.REPORT_UNREADABLE == "보고서를 읽지 못했어요."
 
 
 def test_the_new_names_are_exported_from_core() -> None:

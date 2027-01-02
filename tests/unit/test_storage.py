@@ -374,7 +374,7 @@ def test_alert_columns_null_seen_and_discord_state(conn: sqlite3.Connection) -> 
     plain = _alert(conn, category=AlertCategory.LIMIT, coin=None)
     detailed = _alert(
         conn,
-        detail=AlertDetail("봉 받기", "KRW-AAA", "시간 초과", "내용", "다시 받습니다."),
+        detail=AlertDetail("봉 받기", "KRW-AAA", "시간 초과", "내용", "다시 받아요."),
         seen=True,
         discord_state=DiscordState.LOCAL_ONLY,
     )
@@ -384,13 +384,13 @@ def test_alert_columns_null_seen_and_discord_state(conn: sqlite3.Connection) -> 
         None, None, None, None, 0, "not_sent", None,
     )  # fmt: skip
     second = conn.execute("SELECT * FROM alerts WHERE id = ?", (detailed,)).fetchone()
-    assert second[7:] == ("봉 받기", "시간 초과", "내용", "다시 받습니다.", 1, "local_only", None)
+    assert second[7:] == ("봉 받기", "시간 초과", "내용", "다시 받아요.", 1, "local_only", None)
     shown = {a.id: a for a in alerts.list_alerts(conn)}
     assert shown[plain].detail is None
     assert shown[plain].coin is None
     assert not shown[plain].seen
     assert shown[detailed].detail == AlertDetail(
-        "봉 받기", "KRW-AAA", "시간 초과", "내용", "다시 받습니다."
+        "봉 받기", "KRW-AAA", "시간 초과", "내용", "다시 받아요."
     )
     assert shown[detailed].seen
     assert not shown[detailed].discord_failed

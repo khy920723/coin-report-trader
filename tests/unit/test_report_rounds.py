@@ -908,4 +908,4 @@ def test_a_round_skipped_before_the_startup_check_ends_keeps_the_startup_text(
         rig.round()
     texts = [record.getMessage() for record in caplog.records]
     assert any("소급 판정" in text for text in texts)
-    assert "멈춤 동안 회차를 돌리지 않습니다" not in texts
+    assert "멈춤 동안 회차를 돌리지 않아요" not in texts

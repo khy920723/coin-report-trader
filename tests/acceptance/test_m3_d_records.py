@@ -188,7 +188,7 @@ def test_d31_the_exported_file_has_a_bom_crlf_and_the_fixed_header(
     three_rounds(rig)
     path = tmp_path / "judgments.csv"
     result = export(rig, HistoryTab.JUDGMENTS, AAA, path)
-    assert (result.target, result.ok, result.message) == ("history_export", True, "내보냈습니다.")
+    assert (result.target, result.ok, result.message) == ("history_export", True, "내보냈어요.")
     raw = path.read_bytes()
     assert raw.startswith(BOM.encode("utf-8"))
     text = raw.decode("utf-8")
@@ -212,7 +212,7 @@ def test_d31_a_path_that_cannot_be_written_fails_without_an_a29_or_an_error_paus
     folder = tmp_path / "as-a-file"
     folder.mkdir()  # 폴더에는 쓸 수 없다
     result = export(rig, HistoryTab.JUDGMENTS, AAA, folder)
-    assert (result.ok, result.message) == (False, "내보내지 못했습니다.")
+    assert (result.ok, result.message) == (False, "내보내지 못했어요.")
     assert "A-29" not in all_codes(rig)
     assert status(rig).error_paused is False
     assert pauses(rig) == []

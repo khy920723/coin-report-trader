@@ -57,7 +57,7 @@ def _gui(argv: list[str], services: object | None = None) -> int:
         return run_gui(argv, services=services)  # type: ignore[arg-type]
     except Exception as exc:
         # 원인은 run_gui가 로그에 남긴다. 로그를 열기 전의 오류는 종류만 알린다.
-        _warn(f"{PROG}: 시작하지 못했습니다 ({type(exc).__name__})")
+        _warn(f"{PROG}: 시작하지 못했어요 ({type(exc).__name__})")
         return 1
 
 

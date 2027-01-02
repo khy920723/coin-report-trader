@@ -73,8 +73,8 @@ BEFORE_NEXT: Final = "다음 회차 전"
 """다음 회차 때가 아직 오지 않은 판단의 실제 값, 차이, 맞음·틀림 칸(3.15.1)."""
 STILL_PAUSED: Final = "멈춰 있음"
 NO_VALUE: Final = "-"
-EXPORT_OK: Final = "내보냈습니다."
-EXPORT_FAILED: Final = "내보내지 못했습니다."
+EXPORT_OK: Final = "내보냈어요."
+EXPORT_FAILED: Final = "내보내지 못했어요."
 BOM: Final = chr(0xFEFF)
 ROUND_RESULTS: Final = {"done": "끝남", "interrupted": "끊김", "discarded": "멈춤으로 버림"}
 """기록 화면의 회차 결과 글(3.5.3)."""
